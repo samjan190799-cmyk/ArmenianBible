@@ -1,5 +1,6 @@
 import UIKit
 import SwiftUI
+import UserNotifications
 
 // MARK: - Системный AppDelegate для инициализации сервисов до показа сцены
 final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -9,6 +10,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         application.beginReceivingRemoteControlEvents()
         PaperAppearance.apply()
+        // Нажатия на уведомления: делегат ставится до конца запуска, чтобы не потерять нажатие, открывшее приложение
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         return true
     }
 

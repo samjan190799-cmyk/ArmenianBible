@@ -178,35 +178,33 @@ extension BibleManager {
             }
         }
         
-        // 2. Вечерняя молитва и покой (на две недели вперёд)
+        // 2. Вечерняя молитва и покой (на две недели вперёд): настоящая молитва на этот день, та же, что на экране
+        //    молитв по часам вечером. Нажатие открывает экран молитв (NotificationRouter)
         if eveningNotificationsEnabled {
-            let eveningPool: [BibleVerse] = !BibleVerse.shortPsalms.isEmpty ? BibleVerse.shortPsalms : (!BibleVerse.shortPearls.isEmpty ? BibleVerse.shortPearls : BibleVerse.database)
-            if !eveningPool.isEmpty {
-                let timeComponents = calendar.dateComponents([.hour, .minute], from: eveningNotificationTime)
-                for dayOffset in 0..<14 {
-                    let verse = eveningPool.randomElement() ?? eveningPool[0]
-                    let content = UNMutableNotificationContent()
-                    content.title = appLanguage == .armenian ? "Երեկոյան աղոթք և խաղաղություն" : (appLanguage == .russian ? "Вечерняя молитва и покой" : "Evening Peace & Prayer")
-                    content.body = "\(verse.text(for: appLanguage)) (\(verse.reference(for: appLanguage)))"
-                    content.sound = .default
-                    
-                    guard let targetDate = calendar.date(byAdding: .day, value: dayOffset, to: now) else { continue }
-                    var components = calendar.dateComponents([.year, .month, .day], from: targetDate)
-                    components.hour = timeComponents.hour
-                    components.minute = timeComponents.minute
-                    
-                    if let scheduledDate = calendar.date(from: components), scheduledDate <= now {
-                        continue
-                    }
-                    
-                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-                    let request = UNNotificationRequest(
-                        identifier: "evening_verse_\(dayOffset)",
-                        content: content,
-                        trigger: trigger
-                    )
-                    UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+            let timeComponents = calendar.dateComponents([.hour, .minute], from: eveningNotificationTime)
+            for dayOffset in 0..<14 {
+                guard let targetDate = calendar.date(byAdding: .day, value: dayOffset, to: now),
+                      let prayer = PrayerHour.evening.prayer(forDay: VersePuzzleLogic.dayNumber(for: targetDate)) else { continue }
+                var components = calendar.dateComponents([.year, .month, .day], from: targetDate)
+                components.hour = timeComponents.hour
+                components.minute = timeComponents.minute
+
+                if let scheduledDate = calendar.date(from: components), scheduledDate <= now {
+                    continue
                 }
+
+                let content = UNMutableNotificationContent()
+                content.title = appLanguage == .armenian ? "Երեկոյան աղոթք և խաղաղություն" : (appLanguage == .russian ? "Вечерняя молитва и покой" : "Evening Peace & Prayer")
+                content.body = prayer.text(for: appLanguage)
+                content.sound = .default
+
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                let request = UNNotificationRequest(
+                    identifier: "evening_verse_\(dayOffset)",
+                    content: content,
+                    trigger: trigger
+                )
+                UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
             }
         }
         

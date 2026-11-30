@@ -158,6 +158,30 @@ for (const hour of hours) {
     }
   });
 }
+// --- Молитвы часов (PrayerHour.prayerStarts в PrayerHours.swift): каждое начало находит ровно одну молитву из BibleVerse.prayers
+const swift = (file) => readFileSync(new URL('Sources/' + file, root), 'utf8').replace(/\r\n/g, '\n');
+const prayers = swift('BibleVerseDatabase+Faith2.swift').split('BibleVerse(').slice(1)
+  .map((block) => block.slice(0, block.indexOf('\n        )')))
+  .filter((block) => /isPrayer:\s*true/.test(block))
+  .map((block) => ({ ru: block.match(/textRu:\s*"((?:\\.|[^"\\])*)"/)?.[1] || '', hy: block.match(/textHy:\s*"((?:\\.|[^"\\])*)"/)?.[1] || '' }));
+const lists = swift('PrayerHours.swift').match(/var prayerStarts: \[String\] \{([\s\S]*?)\n    \}/)?.[1] || '';
+const used = new Set();
+for (const hour of hours) {
+  const line = lists.match(new RegExp(`case \\.${hour}: return \\[(.*)\\]`))?.[1] || '';
+  const starts = [...line.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  if (starts.length < 3) fail(`молитвы часа ${hour}: в списке ${starts.length}, нужно не меньше 3`);
+  if (new Set(starts).size !== starts.length) fail(`молитвы часа ${hour}: в списке есть повтор`);
+  for (const start of starts) {
+    const found = prayers.filter((p) => p.ru.startsWith(start));
+    if (found.length !== 1) fail(`молитвы часа ${hour}: начало «${start}» находит ${found.length} молитв, нужна ровно одна`);
+    for (const p of found) {
+      used.add(p);
+      if (!/[Ա-֏]/.test(p.hy)) fail(`молитвы часа ${hour}: у «${start}» нет армянского текста`);
+    }
+  }
+}
+console.log(`молитв в приложении: ${prayers.length}; из них показываются по часам: ${used.size}`);
+
 const total = hours.reduce((s, h) => s + (table[h] || []).length, 0);
 console.log(`наборов: ${total} (${hours.map((h) => `${h} ${(table[h] || []).length}`).join(', ')}); глав проверено: ${seenChapters.size}; стихов: ${verses}; ошибок: ${errors}`);
 process.exit(errors ? 1 : 0);

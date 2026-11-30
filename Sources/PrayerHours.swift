@@ -3,10 +3,11 @@ import Combine
 import UserNotifications
 
 // MARK: - Молитвы по часам
-// Четыре короткие паузы в течение дня: утро, день, вечер, ночь. К каждой отрывок Писания из самой Библии приложения
-// и по желанию тихое напоминание. Тексты берутся из базы Библии, своих «молитв» приложение не сочиняет.
-// Каждый день отрывок новый (больше ста тридцати наборов, PrayerPassages.swift), а виден он только с назначенного часа:
-// до этого времени вместо молитвы закрытая карточка.
+// Четыре короткие паузы в течение дня: утро, день, вечер, ночь. Сначала молитва из самого приложения
+// (BibleVerse.prayers: «Отче наш», молитвы из молитвослова и святых отцов), ниже отрывок Писания из Библии приложения;
+// по желанию тихое напоминание. Своих молитв приложение не сочиняет.
+// Каждый день молитва и отрывок новые (отрывков больше ста тридцати наборов, PrayerPassages.swift), а видны они только
+// с назначенного часа: до этого времени вместо молитвы закрытая карточка.
 
 // MARK: Часы молитвы
 enum PrayerHour: String, CaseIterable, Identifiable {
@@ -92,6 +93,33 @@ enum PrayerHour: String, CaseIterable, Identifiable {
                 en: "Let the day go and lie down in peace"
             )
         }
+    }
+
+    /// Молитвы этого часа из BibleVerse.prayers: каждая узнаётся по началу русского текста
+    /// (scripts/prayer_passages_check.mjs проверяет, что каждое начало находит ровно одну молитву)
+    var prayerStarts: [String] {
+        switch self {
+        case .morning: return ["Слава Тебе, Господи Боже мой", "Отче наш", "Хранитель всех", "Господи Иисусе Христе, умножь", "Отец Небесный, благослови", "Благодарю Тебя"]
+        case .noon: return ["Отче наш", "Даруй нам мир Твой", "Господи и Владыка живота моего", "Исцели меня", "Господь сохранит тебя", "Господи Иисусе Христе, умножь"]
+        case .evening: return ["Господи Боже наш, если согрешил", "Благодарю Тебя", "Прими с благоволением", "Господи мой и Бог мой! Ради", "Даруй нам мир Твой", "Отец Небесный, благослови"]
+        case .night: return ["Господи Боже наш, если согрешил", "Хранитель всех", "Господи мой и Бог мой! Ради", "Отче наш", "Прими с благоволением"]
+        }
+    }
+
+    /// Молитва этого часа на заданный день: молитвы идут по кругу
+    func prayer(forDay day: Int) -> BibleVerse? {
+        let list = prayerStarts.compactMap { start in
+            BibleVerse.prayers.first { $0.textRu.hasPrefix(start) }
+        }
+        guard !list.isEmpty else { return nil }
+        let shift: Int
+        switch self {
+        case .morning: shift = 0
+        case .noon: shift = 2
+        case .evening: shift = 4
+        case .night: shift = 1
+        }
+        return list[((day + shift) % list.count + list.count) % list.count]
     }
 
     /// Все наборы отрывков этого часа (таблица в PrayerPassages.swift). Каждый набор показывается вместе
@@ -261,14 +289,23 @@ final class PrayerHoursStore: ObservableObject {
     /// Напоминание включать не обязательно: время работает и без него
     func isOpen(_ hour: PrayerHour, at date: Date = Date()) -> Bool {
         let now = Self.minutesOfDay(date)
-        if now >= reminderMinutes(for: hour) { return true }
+        if now >= openingMinutes(for: hour) { return true }
         return hour == .night && now < reminderMinutes(for: .morning)
+    }
+
+    /// Со скольки минут от полуночи открыта молитва этого часа. Вечерняя открывается и к приходу уведомления
+    /// «Вечерняя молитва и покой», если оно настроено раньше: нажатие на него не должно вести на закрытую карточку
+    func openingMinutes(for hour: PrayerHour) -> Int {
+        let own = reminderMinutes(for: hour)
+        let manager = BibleManager.shared
+        guard hour == .evening, manager.eveningNotificationsEnabled else { return own }
+        return min(own, Self.minutesOfDay(manager.eveningNotificationTime))
     }
 
     /// Через сколько минут молитва откроется; nil, если уже открыта
     func minutesUntilOpen(_ hour: PrayerHour, at date: Date = Date()) -> Int? {
         guard !isOpen(hour, at: date) else { return nil }
-        return max(1, reminderMinutes(for: hour) - Self.minutesOfDay(date))
+        return max(1, openingMinutes(for: hour) - Self.minutesOfDay(date))
     }
 
     private static func minutesOfDay(_ date: Date) -> Int {
@@ -382,13 +419,21 @@ struct PrayerHoursView: View {
     @ObservedObject private var manager = BibleManager.shared
     @ObservedObject private var store = PrayerHoursStore.shared
 
-    @State private var selected: PrayerHour = PrayerHour.current()
+    @State private var selected: PrayerHour
     @State private var passages: [PrayerPassageText] = []
     /// Текущее время: обновляется раз в несколько секунд, чтобы закрытая молитва раскрылась сама, когда придёт её час
     @State private var now = Date()
     private let clock = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+    /// Закрытие, когда экран показан поверх приложения по нажатию на уведомление (NotificationRouter)
+    private let onClose: (() -> Void)?
 
     private var language: AppLanguage { manager.appLanguage }
+
+    /// `initialHour`: час из уведомления; без него открывается тот, что идёт сейчас
+    init(initialHour: PrayerHour? = nil, onClose: (() -> Void)? = nil) {
+        self.onClose = onClose
+        _selected = State(initialValue: initialHour ?? PrayerHour.current())
+    }
 
     var body: some View {
         ZStack {
@@ -410,10 +455,19 @@ struct PrayerHoursView: View {
             }
         }
         .onAppear {
+            NotificationRouter.shared.visiblePrayerScreens += 1
             now = Date()
             store.refresh()
             loadPassages()
             Funnel.track("feature_used", ["feature": "prayer_hours_opened"])
+        }
+        .onDisappear {
+            NotificationRouter.shared.visiblePrayerScreens -= 1
+        }
+        .onReceive(NotificationRouter.shared.hourRequests) { hour in
+            now = Date()
+            store.refresh()
+            withAnimation(.easeInOut(duration: 0.3)) { selected = hour }
         }
         .onReceive(clock) { value in
             withAnimation(.easeInOut(duration: 0.5)) { now = value }
@@ -427,7 +481,11 @@ struct PrayerHoursView: View {
         HStack {
             Button {
                 Haptics.impact(.light)
-                dismiss()
+                if let onClose {
+                    onClose()
+                } else {
+                    dismiss()
+                }
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 24, weight: .medium))
@@ -515,7 +573,7 @@ struct PrayerHoursView: View {
 
     /// Закрытая карточка: ни отрывка, ни ссылки, ни приглашения, ни кнопки «Аминь», только час и сколько осталось
     private var lockedCard: some View {
-        let opensAt = store.reminderMinutes(for: selected)
+        let opensAt = store.openingMinutes(for: selected)
         let wait = store.minutesUntilOpen(selected, at: now) ?? 1
         return VStack(spacing: 16) {
             ZStack(alignment: .bottomTrailing) {
@@ -580,9 +638,10 @@ struct PrayerHoursView: View {
         return language.pick(hy: "Մնաց՝ \(mins) ր", ru: "Осталось \(mins) мин", en: "In \(mins) min")
     }
 
-    /// Открытая молитва: отрывок на сегодня и кнопка «Аминь»
+    /// Открытая молитва: молитва и отрывок Писания на сегодня, кнопка «Аминь»
     private var openCard: some View {
         let done = store.doneToday.contains(selected)
+        let prayer = selected.prayer(forDay: VersePuzzleLogic.dayNumber())
         return VStack(spacing: 16) {
             Image(systemName: selected.symbol)
                 .font(.system(size: 34))
@@ -596,6 +655,29 @@ struct PrayerHoursView: View {
                     .font(PaperFont.font(size: 13))
                     .foregroundColor(Paper.inkSecondary)
                     .multilineTextAlignment(.center)
+            }
+
+            if let prayer {
+                VStack(spacing: 8) {
+                    Text(prayer.text(for: language))
+                        .font(PaperFont.font(size: 18))
+                        .foregroundColor(Paper.ink)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(6)
+                    Text(prayer.reference(for: language))
+                        .font(PaperFont.font(size: 13, weight: .semibold))
+                        .foregroundColor(Paper.gold)
+                }
+
+                Rectangle()
+                    .fill(Paper.gold.opacity(0.3))
+                    .frame(height: 1)
+                    .padding(.horizontal, 24)
+
+                Text(language.pick(hy: "ԸՆԹԵՐՑՈՒՄ ՍՈՒՐԲ ԳՐՔԻՑ", ru: "ЧТЕНИЕ ИЗ ПИСАНИЯ", en: "SCRIPTURE READING"))
+                    .font(PaperFont.font(size: 11, weight: .semibold))
+                    .foregroundColor(Paper.inkSecondary)
+                    .tracking(1.0)
             }
 
             if passages.isEmpty {
