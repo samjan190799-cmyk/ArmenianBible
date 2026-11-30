@@ -682,6 +682,19 @@ extension SettingsView {
         Haptics.notify(.success)
     }
     
+    /// Цитата для макета экрана блокировки. Как в самом виджете: только из тех, что помещаются целиком выбранным шрифтом
+    private func lockPreviewVerse(language: AppLanguage) -> BibleVerse {
+        let design = AppGroupConstants.sharedLockScreenFontDesign().fontDesign
+        let pool = BibleVerse.quotes(
+            for: .lockScreen, lang: language, isPremium: true,
+            lockCategory: selectedLockCategory, homeCategory: selectedMediumCategory
+        )
+        let fitting = pool.filter { verse in
+            LockQuoteCard.fitsAtSmallestSize(verse.widgetText(for: language), design: design, widget: LockWidgetPreviewScene.widgetSize)
+        }
+        return fitting.randomElement() ?? BibleVerse.lockQuotes[0]
+    }
+
     // MARK: - Выбор стиха для текущего размера виджета в предпросмотре
     func pickVerseForCurrentSize(_ size: PreviewWidgetSize) {
         let lang = selectedWidgetLanguage.appLanguage ?? selectedLanguage
@@ -699,7 +712,7 @@ extension SettingsView {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             switch size {
             case .lockScreen:
-                previewVerse = pick(.lockScreen) ?? BibleVerse.shortPearls[0]
+                previewVerse = lockPreviewVerse(language: lang)
             case .small:
                 previewVerse = pick(.small) ?? BibleVerse.shortPearls[0]
             case .medium:

@@ -1,0 +1,68 @@
+name: Lock Quote Fit
+
+# Настоящими шрифтами iOS проверяет, что цитаты экрана блокировки помещаются в виджет целиком,
+# и сохраняет картинки со всеми цитатами. В TestFlight ничего не отправляет: пуш в feat/** и вручную.
+on:
+  push:
+    branches: [ "feat/**" ]
+    paths:
+      - "Sources/BibleVerse*.swift"
+      - "Sources/Quote*.swift"
+      - "Sources/LockScreenQuoteViews.swift"
+      - "Sources/KhachkarCross.swift"
+      - "Sources/ArmenianText.swift"
+      - "Sources/WidgetTypes.swift"
+      - "Tools/LockQuoteFitTest/**"
+      - ".github/workflows/lock-quote-fit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fit:
+    name: Цитаты экрана блокировки (симулятор iOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Компиляция
+        run: |
+          xcrun --sdk iphonesimulator swiftc -O \
+            -target arm64-apple-ios17.0-simulator \
+            Sources/AppTypes.swift Sources/AppGroupConstants.swift Sources/BibleVerse.swift Sources/BibleModels.swift \
+            Sources/WidgetTypes.swift Sources/WidgetPosterStyle.swift Sources/QuoteMood.swift Sources/QuoteTier.swift \
+            Sources/QuoteRotation.swift Sources/ArmenianText.swift Sources/LockScreenQuoteViews.swift Sources/KhachkarCross.swift \
+            Sources/BibleVerseDatabase*.swift Tools/LockQuoteFitTest/main.swift \
+            -o "$RUNNER_TEMP/lockfit"
+
+      - name: Запуск в симуляторе
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+              phones = [d for d in devices if "iOS" in runtime and d["name"].startswith("iPhone")]
+              if phones:
+                  print(phones[0]["udid"])
+                  break
+          ')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl spawn "$DEVICE" "$RUNNER_TEMP/lockfit" "$GITHUB_WORKSPACE/Sources/Fonts" "$RUNNER_TEMP/lock-quotes"
+
+      - name: Картинки креста и всех цитат
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lock-quotes
+          path: ${{ runner.temp }}/lock-quotes
+          if-no-files-found: warn

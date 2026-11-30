@@ -432,10 +432,10 @@ struct LockScreenPreviewCardView: View {
     let colorScheme: ColorScheme
     var accentHex: String = "6366F1"
 
-    /// Показываем виджет так, как он выглядит на экране блокировки: обои, часы и цитата с вертикальной чертой
+    /// Показываем виджет так, как он выглядит на экране блокировки: обои, часы, крест и цитата
     var body: some View {
         LockWidgetPreviewScene(
-            text: verse.text(for: language),
+            text: verse.widgetText(for: language),
             reference: verse.reference(for: language),
             design: AppGroupConstants.sharedLockScreenFontDesign().fontDesign
         )

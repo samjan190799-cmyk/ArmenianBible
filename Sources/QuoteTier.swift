@@ -106,7 +106,7 @@ extension BibleVerse {
     }
 
     /// Подборка цитат для места показа. Экран блокировки и малый виджет берут короткие подборки (lockCategory),
-    /// средний и большой — подборки домашних виджетов (homeCategory).
+    /// средний и большой — подборки домашних виджетов (homeCategory). У экрана блокировки свой набор цитат.
     static func quotes(
         for tier: QuoteTier,
         lang: AppLanguage,
@@ -114,9 +114,13 @@ extension BibleVerse {
         lockCategory: LockScreenCategory,
         homeCategory: HomeWidgetCategory
     ) -> [BibleVerse] {
+        let category = (isPremium || !lockCategory.isPremiumRequired) ? lockCategory : .pearls
         switch tier {
-        case .lockScreen, .small:
-            let category = (isPremium || !lockCategory.isPremiumRequired) ? lockCategory : .pearls
+        case .lockScreen:
+            // Свои цитаты, каждая помещается в виджет целиком (BibleVerseDatabase+LockQuotes.swift)
+            let pool = tier.pick(from: lockWidgetQuotes(for: category), lang: lang)
+            return pool.isEmpty ? lockQuotes : pool
+        case .small:
             var pool = tier.pick(from: lockScreenVerses(for: category), lang: lang)
             if pool.isEmpty { pool = tier.pick(from: shortPearls, lang: lang) }
             return pool.isEmpty ? shortPearls : pool
@@ -217,6 +221,7 @@ enum QuoteFit {
 
     /// `true`, если текст целиком помещается в `area` этим шрифтом: каждое слово по ширине и все строки по высоте.
     /// Когда места нет совсем (размер ещё неизвестен), отвечает `true`: прятать цитату из-за неизвестного размера нельзя.
+    /// Запас на расхождение с рисунком вызывающий задаёт сам, уменьшая `area`.
     static func fits(_ text: String, font: UIFont, lineSpacing: CGFloat, in area: CGSize) -> Bool {
         guard !text.isEmpty, area.width > slack * 2, area.height > slack * 2 else { return true }
         let width = area.width - slack
@@ -245,7 +250,7 @@ enum QuoteFit {
 /// Берёт самый крупный размер, при котором цитата помещается целиком: короткая фраза выходит огромной, длинная — помельче.
 /// Место задаёт вызывающий (frame с maxHeight: .infinity), поэтому на любом телефоне буквы максимально крупные.
 /// Помещается ли цитата, решает замер (`QuoteFit`) по ширине слов и высоте строк. Если не помещается и самым мелким
-/// размером, рисуется он, и текст обрезается: сюда цитаты, которые не помещаются, подборка виджета не пропускает.
+/// размером, рисуется он с уменьшением: сюда цитаты, которые не помещаются, подборка виджета не пропускает.
 struct FittedQuoteText: View {
     let text: String
     /// Размер для самой короткой фразы
@@ -257,6 +262,13 @@ struct FittedQuoteText: View {
     var lineSpacing: CGFloat = 2
     /// Где в отведённом месте стоит текст: сверху слева (по умолчанию) или по центру высоты
     var alignment: Alignment = .topLeading
+    /// Запас при подборе размера: на столько пунктов место считается меньше настоящего
+    var reserve: CGSize = .zero
+    /// Начертание для замера, если нужен запас по ширине букв (например, «жирный шрифт» в настройках телефона)
+    var measureWeight: Font.Weight? = nil
+    /// Наименьшее уменьшение, если замер всё же разошёлся с рисунком: SwiftUI сожмёт текст, а не поставит многоточие.
+    /// nil — как раньше: уменьшение только на самой мелкой ступени
+    var safetyScale: CGFloat? = nil
 
     /// Девять равных ступеней от крупного к мелкому
     private static let lastStep = 8
@@ -269,7 +281,8 @@ struct FittedQuoteText: View {
         (maxSize * scale(step)).rounded()
     }
 
-    private func label(_ step: Int) -> some View {
+    /// Текст на выбранной ступени. Доступен проверке (Tools/LockQuoteFitTest): она меряет то же, что рисуется
+    func label(_ step: Int) -> some View {
         let size = pointSize(step)
         let font: Font = design == .serif ? QuoteFont.serif(size: size, weight: weight) : .system(size: size, weight: weight, design: design)
         return Text(text)
@@ -280,10 +293,11 @@ struct FittedQuoteText: View {
     }
 
     /// Самая крупная ступень, на которой цитата помещается целиком; если таких нет, самая мелкая
-    private func bestStep(in area: CGSize) -> Int {
+    func bestStep(in area: CGSize) -> Int {
+        let measured = CGSize(width: area.width - reserve.width, height: area.height - reserve.height)
         for step in 0..<Self.lastStep {
-            let font = QuoteFont.uiFont(size: pointSize(step), weight: weight, design: design)
-            if QuoteFit.fits(text, font: font, lineSpacing: lineSpacing * scale(step), in: area) {
+            let font = QuoteFont.uiFont(size: pointSize(step), weight: measureWeight ?? weight, design: design)
+            if QuoteFit.fits(text, font: font, lineSpacing: lineSpacing * scale(step), in: measured) {
                 return step
             }
         }
@@ -294,7 +308,9 @@ struct FittedQuoteText: View {
         GeometryReader { geo in
             let step = bestStep(in: geo.size)
             Group {
-                if step == Self.lastStep {
+                if let safetyScale {
+                    label(step).minimumScaleFactor(safetyScale)
+                } else if step == Self.lastStep {
                     label(step).minimumScaleFactor(0.85)
                 } else {
                     label(step)

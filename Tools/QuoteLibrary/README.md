@@ -41,3 +41,15 @@ python -I Tools/QuoteLibrary/build_library.py write    # записать Source
 
 - Английская и армянская колонки местами сдвинуты (см. `Tools/RussianBible/README.md`); скрипт отсекает отрывки, где длины на трёх языках сильно расходятся, но не все сдвиги так видны.
 - Русская колонка — синодальный текст с его знаками препинания; отрезанный союз и заглавная буква — единственные правки текста.
+
+## Экран блокировки
+
+`Sources/BibleVerseDatabase+LockQuotes.swift` собирается `build_lock_quotes.py` (2026-11-30): короткие законченные вдохновляющие стихи из `bible.db`. Список мест и кусков лежит в скрипте, тексты берутся из базы (скрипт проверяет, что каждый кусок совпадает с ней буква в букву). Это вся подборка прямоугольного виджета экрана блокировки, кроме категории «в духе Нарекаци». Малый виджет по-прежнему берёт `shortPearls` и `lockPearls`.
+
+```bash
+python Tools/QuoteLibrary/build_lock_quotes.py report   # что получилось, без записи
+python Tools/QuoteLibrary/build_lock_quotes.py write    # записать Swift-файл и LOCK_QUOTES_REVIEW.md (на проверку глазами)
+python Tools/QuoteLibrary/check_lock_fit.py             # помещаются ли (приблизительно, нужен Pillow)
+```
+
+Точная проверка настоящими шрифтами iOS идёт на CI: `Tools/LockQuoteFitTest` (workflow Lock Quote Fit), там же картинки со всеми цитатами. Новую цитату добавлять только после обеих проверок.

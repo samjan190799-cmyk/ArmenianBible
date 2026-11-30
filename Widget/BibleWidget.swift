@@ -498,11 +498,23 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     /// Оставляет в подборке цитаты, которые помещаются в виджет целиком. Если таких меньше трёх (редкая категория или язык),
-    /// подборка остаётся как есть: фраза с обрезанным концом лучше, чем одна и та же цитата подряд.
+    /// к ним добавляются помещающиеся из общей подборки экрана блокировки: обрезанную фразу виджет не показывает никогда.
     private func onlyFitting(_ pool: [BibleVerse], family: WidgetFamily?, lang: AppLanguage, widgetSize: CGSize?) -> [BibleVerse] {
         guard family == .accessoryRectangular, widgetSize != nil else { return pool }
-        let fitting = pool.filter { fitsWidget($0, family: family, lang: lang, widgetSize: widgetSize) }
-        return fitting.count >= Self.minFittingQuotes ? fitting : pool
+        func fitting(_ verses: [BibleVerse]) -> [BibleVerse] {
+            verses.filter { fitsWidget($0, family: family, lang: lang, widgetSize: widgetSize) }
+        }
+        let own = fitting(pool)
+        if own.count >= Self.minFittingQuotes { return own }
+        let widened = own + fitting(BibleVerse.lockQuotes)
+        return widened.isEmpty ? BibleVerse.lockQuotes : widened
+    }
+
+    /// Тот же стих в подборке виджета: по английской подписи и английскому тексту (армянский приложение могло подставить из базы).
+    /// Стих экрана блокировки, записанный в общие настройки, берётся только из подборки: так на виджет не попадает
+    /// цитата из прежней версии или длиннее, чем он вмещает.
+    private static func matching(_ verse: BibleVerse, in pool: [BibleVerse]) -> BibleVerse? {
+        pool.first { $0.refEn == verse.refEn && $0.textEn == verse.textEn }
     }
 
     private func getSharedVerse(for configuration: ConfigurationAppIntent, family: WidgetFamily? = nil, widgetSize: CGSize? = nil) -> BibleVerse {
@@ -528,22 +540,28 @@ struct Provider: AppIntentTimelineProvider {
             return found
         }
 
-        // Отдельный текст для экрана блокировки или стих приложения (в том числе от ИИ или из SQLite):
-        // берём, только если он подходит по длине для этого размера. Стих из основного приложения в малый виджет не попадает.
-        let prefix = isLockScreen ? "currentLockScreen" : "currentVerse"
-        if let tier, let textHy = defaults.string(forKey: "\(prefix)TextHy"), !textHy.isEmpty {
+        // Экран блокировки: стих, записанный приложением или кнопкой «Следующий», только если он есть в подборке виджета
+        if isLockScreen {
+            if let external = externalLockVerse(), let known = Self.matching(external, in: database) {
+                return known
+            }
+            return database.randomElement() ?? fallback
+        }
+
+        // Стих приложения (в том числе от ИИ или из SQLite): берём, только если он подходит по длине для этого размера.
+        // Стих из основного приложения в малый виджет не попадает.
+        if let tier, let textHy = defaults.string(forKey: "currentVerseTextHy"), !textHy.isEmpty {
             let custom = BibleVerse(
                 id: idStr.flatMap { UUID(uuidString: $0) } ?? UUID(),
-                textHy: defaults.string(forKey: "\(prefix)TextHyEchmiadzin") ?? textHy,
-                textHyArarat: defaults.string(forKey: "\(prefix)TextHyArarat") ?? "",
-                textRu: defaults.string(forKey: "\(prefix)TextRu") ?? "",
-                textEn: defaults.string(forKey: "\(prefix)TextEn") ?? "",
-                refHy: defaults.string(forKey: "\(prefix)RefHy") ?? "",
-                refRu: defaults.string(forKey: "\(prefix)RefRu") ?? "",
-                refEn: defaults.string(forKey: "\(prefix)RefEn") ?? ""
+                textHy: defaults.string(forKey: "currentVerseTextHyEchmiadzin") ?? textHy,
+                textHyArarat: defaults.string(forKey: "currentVerseTextHyArarat") ?? "",
+                textRu: defaults.string(forKey: "currentVerseTextRu") ?? "",
+                textEn: defaults.string(forKey: "currentVerseTextEn") ?? "",
+                refHy: defaults.string(forKey: "currentVerseRefHy") ?? "",
+                refRu: defaults.string(forKey: "currentVerseRefRu") ?? "",
+                refEn: defaults.string(forKey: "currentVerseRefEn") ?? ""
             )
-            if tier.limit.contains(custom.text(for: lang).count),
-               fitsWidget(custom, family: family, lang: lang, widgetSize: widgetSize) {
+            if tier.limit.contains(custom.text(for: lang).count) {
                 return custom
             }
         }
@@ -614,8 +632,9 @@ struct Provider: AppIntentTimelineProvider {
             start = min(Date(timeIntervalSince1970: slot.since), now)
         }
         // 2. Цитату мог поставить не виджет, а человек кнопкой «Следующий» или приложение: тогда она стоит с этого момента
-        if tier == .lockScreen, let external = externalLockVerse(), external.rotationKey != current?.rotationKey {
-            current = external
+        if tier == .lockScreen, let external = externalLockVerse(), let known = Self.matching(external, in: pool),
+           known.rotationKey != current?.rotationKey {
+            current = known
             start = now
         }
         // 3. Цитата стоит свой шаг. Просроченную и не подходящую по длине или месту заменяем
@@ -904,7 +923,7 @@ struct BibleWidgetEntryView: View {
         Group {
             switch family {
             case .accessoryRectangular:
-                // Прямоугольный виджет на экране блокировки: вертикальная черта и цитата без подписи (LockScreenQuoteViews.swift);
+                // Прямоугольный виджет на экране блокировки: узорный крест и цитата без подписи (LockScreenQuoteViews.swift);
                 // цитата — самая крупная, при которой помещается
                 LockQuoteCard(
                     text: entry.verse.widgetText(for: getLanguage()),

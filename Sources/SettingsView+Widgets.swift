@@ -523,6 +523,7 @@ extension SettingsView {
                                         Haptics.impact(.light)
                                         selectedLockFontDesign = design
                                         manager.setLockScreenFontDesign(design)
+                                        pickVerseForCurrentSize(.lockScreen)
                                     } label: {
                                         VStack(spacing: 3) {
                                             Text(design.previewText)

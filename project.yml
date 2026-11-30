@@ -105,7 +105,9 @@ targets:
       - path: Sources/QuoteMood.swift
       - path: Sources/ArmenianText.swift
       - path: Sources/BibleVerseDatabase+LockPearls.swift
+      - path: Sources/BibleVerseDatabase+LockQuotes.swift
       - path: Sources/LockScreenQuoteViews.swift
+      - path: Sources/KhachkarCross.swift
       - path: Sources/PrayerCandleModels.swift
       - path: Sources/CandleRenderer.swift
       - path: Sources/CandleActivityAttributes.swift

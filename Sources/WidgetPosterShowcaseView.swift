@@ -95,7 +95,7 @@ private struct LockWidgetMock: View {
 
     var body: some View {
         LockQuoteCard(
-            text: verse.text(for: language),
+            text: verse.widgetText(for: language),
             reference: verse.reference(for: language),
             design: .serif,
             forceMono: true
