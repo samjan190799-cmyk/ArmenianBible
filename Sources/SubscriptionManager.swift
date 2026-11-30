@@ -89,13 +89,13 @@ final class SubscriptionManager: ObservableObject {
         AppGroupConstants.sharedBool(forKey: "is_premium_active")
     }
 
-    /// Панель тестировщика (принудительный Premium/Free, переключатель Авто/Free/Pro) доступна ТОЛЬКО в отладочной сборке и на симуляторе.
-    /// В TestFlight и App Store её нет: проверка идёт флагом компиляции, а не чеком покупок (его видит и App Review);
-    /// флаги стираются при запуске, а статус определяет только StoreKit. Чтобы снова проверять лимиты в TestFlight,
-    /// верните здесь `Bundle.isTestFlightOrDebug`, но не в сборке для App Store.
+    /// Панель тестировщика (принудительный Premium/Free, переключатель Авто/Free/Pro) есть в отладочной сборке, на симуляторе
+    /// и в сборке TestFlight, собранной с флагом TESTER_PANEL (project.yml). У людей из App Store её нет даже с флагом:
+    /// там чек покупок не «песочный», флаги стираются при запуске, а статус определяет только StoreKit.
+    /// App Review тоже работает с «песочным» чеком и увидит панель, поэтому сборку для App Store делают БЕЗ флага.
     nonisolated static var devToolsAvailable: Bool {
-        #if DEBUG || targetEnvironment(simulator)
-        return true
+        #if DEBUG || targetEnvironment(simulator) || TESTER_PANEL
+        return Bundle.isTestFlightOrDebug
         #else
         return false
         #endif
