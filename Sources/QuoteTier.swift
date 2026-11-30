@@ -43,7 +43,7 @@ enum QuoteTier {
         }
     }
 
-    /// Имя места показа в общих настройках: от него зависят ключи памяти о показанных цитатах (`QuoteRotation`)
+    /// Имя места показа в общих настройках: у каждого своя очередь цитат (`QuoteSchedule`)
     var storageScope: String {
         switch self {
         case .lockScreen: return "lockScreen"
@@ -72,6 +72,22 @@ enum QuoteTier {
         if !near.isEmpty { return exact + near }
         let closest = sized.sorted { distance(of: $0.length) < distance(of: $1.length) }
         return closest.prefix(Self.enoughQuotes).map { $0.verse }
+    }
+}
+
+// MARK: - Ручная смена цитаты
+extension QuoteTier {
+    /// Сколько раз человек просил следующую цитату: прибавляется к номеру отрезка в `QuoteSchedule`
+    var shiftKey: String { "quoteShift_\(storageScope)" }
+
+    /// Переводит виджеты этих размеров к следующей цитате
+    static func advance(_ tiers: [QuoteTier]) {
+        for tier in tiers {
+            let next = AppGroupConstants.sharedDefaults.integer(forKey: tier.shiftKey) + 1
+            AppGroupConstants.syncToAll { defaults in
+                defaults.set(next, forKey: tier.shiftKey)
+            }
+        }
     }
 }
 
@@ -233,6 +249,11 @@ enum QuoteFit {
         }
 
         // 2. Все строки по высоте при этой ширине
+        return height(of: text, font: font, lineSpacing: lineSpacing, width: width) + slack <= area.height
+    }
+
+    /// Высота текста при переносе по словам в строки заданной ширины
+    static func height(of text: String, font: UIFont, lineSpacing: CGFloat, width: CGFloat) -> CGFloat {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = max(0, lineSpacing)  // UIKit отрицательный межстрочный интервал не принимает: замер чуть строже рисунка
         style.lineBreakMode = .byWordWrapping
@@ -242,7 +263,7 @@ enum QuoteFit {
             attributes: [.font: font, .paragraphStyle: style],
             context: nil
         )
-        return ceil(box.height) + slack <= area.height
+        return ceil(box.height)
     }
 }
 
@@ -302,6 +323,13 @@ struct FittedQuoteText: View {
             }
         }
         return Self.lastStep
+    }
+
+    /// Высота блока цитаты в этом месте: по ней рядом рисуется крест
+    func blockHeight(in area: CGSize) -> CGFloat {
+        let step = bestStep(in: area)
+        let font = QuoteFont.uiFont(size: pointSize(step), weight: weight, design: design)
+        return min(area.height, QuoteFit.height(of: text, font: font, lineSpacing: lineSpacing * scale(step), width: area.width))
     }
 
     var body: some View {

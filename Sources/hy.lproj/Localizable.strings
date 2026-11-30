@@ -45,8 +45,6 @@
 "interval_every_6_hours" = "6 ժամը մեկ";
 "interval_every_12_hours" = "12 ժամը մեկ";
 "interval_every_24_hours" = "Օրական 1 անգամ";
-"interval_on_screen_activation" = "Ակտիվացումով (հավելվածում)";
-"interval_on_tap_only" = "Միայն հպումով";
 
 /* Widget & Placeholders */
 "widget_title" = "Աստվածաշունչ";

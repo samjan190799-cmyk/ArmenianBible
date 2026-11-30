@@ -698,6 +698,8 @@ extension SettingsView {
                     
                     manager.setWidgetVisualStyle(selectedWidgetStyle)
                     manager.syncLockScreenWidget()
+                    // Как и раньше, кнопка меняет цитату на экране блокировки
+                    QuoteTier.advance([.lockScreen])
                     WidgetCenter.shared.reloadTimelines(ofKind: "BibleWidget")
                     WidgetCenter.shared.reloadAllTimelines()
                     

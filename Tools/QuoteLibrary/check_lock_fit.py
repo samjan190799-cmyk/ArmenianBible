@@ -6,8 +6,8 @@
 делает Tools/LockQuoteFitTest в симуляторе iOS (CI).
 
 Нужен Pillow. Запуск из корня репозитория:
-    python Tools/QuoteLibrary/check_lock_fit.py            # новые цитаты, оформление шириной 19 pt
-    python Tools/QuoteLibrary/check_lock_fit.py 9.5        # то же с прежней чертой шириной 9,5 pt
+    python Tools/QuoteLibrary/check_lock_fit.py            # новые цитаты, колонка креста с отступом 21 pt
+    python Tools/QuoteLibrary/check_lock_fit.py 9.5        # то же с прежней чертой шириной 9,5 pt (для сравнения)
 """
 import math
 import os
@@ -88,7 +88,7 @@ def largest(text, design, widget, decoration):
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
-    decoration = float(sys.argv[1]) if len(sys.argv) > 1 else 19.0
+    decoration = float(sys.argv[1]) if len(sys.argv) > 1 else 21.0
     quotes = build.load()
     required, filtered, histogram = {}, {}, {}
     passing = {(design, widget): 0 for design in STAND_INS for widget in SIZES}

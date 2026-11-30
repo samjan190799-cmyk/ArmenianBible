@@ -303,7 +303,6 @@ struct HomeView: View {
     @State private var shareItem: ShareItem? = nil
     @State private var isShowingWallpaperMaker = false
     
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     
     // MARK: - Палитра «Бумага и чернила» (см. PaperTheme.swift)
@@ -790,20 +789,6 @@ struct HomeView: View {
                     isShowingQuiz = true
                 } else if url.host == "settings" {
                     isShowingSettings = true
-                }
-            }
-        }
-        .onChange(of: scenePhase) { newPhase in
-            if newPhase == .active && manager.updateInterval == .onScreenActivation {
-                triggerHaptic(.light)
-                withAnimation(.easeOut(duration: 0.18)) {
-                    animateVerse = false
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                    manager.selectRandomVerse()
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        animateVerse = true
-                    }
                 }
             }
         }

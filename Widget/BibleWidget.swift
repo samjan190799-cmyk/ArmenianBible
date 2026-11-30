@@ -52,7 +52,7 @@ enum TextCategoryAppEnum: String, AppEnum {
     
     static var caseDisplayRepresentations: [TextCategoryAppEnum: DisplayRepresentation] {
         [
-            .pearls: DisplayRepresentation(title: "🕊️ Short Pearls (Free)", subtitle: "Ultra-compact inspiring verses (up to 45 chars)"),
+            .pearls: DisplayRepresentation(title: "Same as App", subtitle: "Lock screen category chosen in app Settings (Short Pearls by default)"),
             .narekatsi: DisplayRepresentation(title: "👑 Narekatsi Prayers (PRO)", subtitle: "Concise prayers of St. Gregory of Narek"),
             .psalms: DisplayRepresentation(title: "✝️ Psalms (PRO)", subtitle: "Short verses from Psalms"),
             .wisdom: DisplayRepresentation(title: "📖 Wisdom & Proverbs (PRO)", subtitle: "Short proverbs and wisdom"),
@@ -82,7 +82,9 @@ extension TextCategoryAppEnum {
     /// Короткая подборка для экрана блокировки и малого виджета; у остальных пунктов берётся категория из настроек приложения
     var lockCategory: LockScreenCategory? {
         switch self {
-        case .pearls: return .pearls
+        // «Как в приложении» (значение по умолчанию). Раньше это были «жемчужины», и выбор категории
+        // в настройках приложения не действовал ни на один виджет, который не настроили долгим нажатием
+        case .pearls: return nil
         case .narekatsi: return .narekatsi
         case .psalms: return .psalms
         case .wisdom: return .wisdom
@@ -195,32 +197,29 @@ struct NextVerseIntent: AppIntent {
         let lockVerse = (target == "lockScreen" || target == "all") ? pick(.lockScreen) : nil
 
         AppGroupConstants.syncToAll { defs in
-            // `id` стиха живёт до перезапуска процесса, виджет его не узнает. Поэтому для «Следующий» достаточно сбросить
-            // запись о текущей цитате: следующий график сам возьмёт следующую цитату по кругу, без повторов (QuoteRotation)
             if let v = smallVerse {
                 defs.set(v.id.uuidString, forKey: "currentSmallVerseId")
-                defs.removeObject(forKey: Provider.slotKey(for: .small))
             }
             if let v = mediumVerse {
                 defs.set(v.id.uuidString, forKey: "currentMediumVerseId")
-                defs.removeObject(forKey: Provider.slotKey(for: .medium))
             }
             if let v = largeVerse {
                 defs.set(v.id.uuidString, forKey: "currentLargeVerseId")
-                defs.removeObject(forKey: Provider.slotKey(for: .large))
             }
             if let v = lockVerse {
                 writeCurrentLockScreenVerse(v, to: defs)
             }
         }
+        // Виджет этого размера переходит к следующей цитате своей очереди (QuoteSchedule)
+        let tiers: [(String, QuoteTier)] = [("small", .small), ("medium", .medium), ("large", .large), ("lockScreen", .lockScreen)]
+        QuoteTier.advance(tiers.filter { target == $0.0 || target == "all" }.map { $0.1 })
 
         return .result()
     }
 }
 
-/// Записывает стих экрана блокировки в ключи, которые читают и приложение, и виджет.
-/// Армянский текст пишется во все три ключа: раньше «Следующий» обновлял только `…TextHy`, а виджет читал `…TextHyEchmiadzin`
-/// от прошлого стиха, и армянский текст не совпадал с подписью.
+/// Записывает стих экрана блокировки в общие настройки: их читают приложение и кнопка избранного.
+/// Армянский текст пишется во все три ключа, чтобы не остался текст от прошлого стиха.
 func writeCurrentLockScreenVerse(_ v: BibleVerse, to defs: UserDefaults) {
     defs.set(v.id.uuidString, forKey: "currentLockScreenVerseId")
     defs.set(v.textHy, forKey: "currentLockScreenTextHy")
@@ -411,31 +410,21 @@ struct Provider: AppIntentTimelineProvider {
         let widgetSize = context.displaySize
 
         let database = getFilteredDatabase(for: configuration.category.textCategory, configuration: configuration, family: family, lang: lang, widgetSize: widgetSize)
-        let fallback = database.first ?? BibleVerse.shortPearls[0]
 
-        let minutesStep = max(1, interval.minutes)
-        let stepSeconds = TimeInterval(minutesStep * 60)
-        let totalEntries = max(1, min(12, 1440 / minutesStep))
-
-        // Цитаты по записям графика: по кругу и без повторов (QuoteRotation), первая идёт сейчас
-        let schedule = scheduledQuotes(
-            pool: database,
-            fallback: fallback,
-            family: family,
-            lang: lang,
-            widgetSize: widgetSize,
-            count: totalEntries,
-            stepSeconds: stepSeconds,
-            now: now
-        )
+        // Цитата стоит свой отрезок времени (QuoteSchedule): отрезки начинаются в полночь и идут по выбранной частоте
+        let stepMinutes = max(1, interval.minutes)
+        let zone = TimeZone.current
+        let period = QuoteSchedule.period(at: now, stepMinutes: stepMinutes, timeZone: zone)
+        // Не меньше двух записей: при смене раз в день цитата сменится в полночь, даже если система задержит новый график
+        let totalEntries = max(2, min(24, 1440 / stepMinutes))
 
         var entries: [BibleWidgetEntry] = []
-        for (index, verse) in schedule.verses.enumerated() {
-            // Первая запись показывается сразу. Остальные сменяют друг друга каждые `stepSeconds`, считая от конца первой
-            let entryDate = index == 0 ? now : schedule.start.addingTimeInterval(TimeInterval(index) * stepSeconds)
+        for offset in 0..<totalEntries {
+            // Первая запись показывается сразу, остальные с начала своего отрезка
+            let entryDate = offset == 0 ? now : QuoteSchedule.start(of: period + offset, stepMinutes: stepMinutes, timeZone: zone)
             entries.append(BibleWidgetEntry(
                 date: entryDate,
-                verse: verse,
+                verse: scheduledVerse(in: database, family: family, period: period + offset),
                 configuration: configuration,
                 language: lang,
                 visualStyle: style,
@@ -443,13 +432,10 @@ struct Provider: AppIntentTimelineProvider {
             ))
         }
 
-        // Новый график нужен, когда последняя запись отстоит свой шаг. Раньше он просился ровно на время второй записи и каждый раз
-        // начинал заново с одного и того же сохранённого стиха, поэтому смена цитат почти не доходила до экрана.
-        // `.atEnd` не годится: при редкой смене в графике одна запись, и перезагрузка запросилась бы тут же, в цикле
-        let reloadDate = schedule.start.addingTimeInterval(TimeInterval(schedule.verses.count) * stepSeconds)
+        let reloadDate = QuoteSchedule.start(of: period + totalEntries, stepMinutes: stepMinutes, timeZone: zone)
         return Timeline(entries: entries, policy: .after(max(reloadDate, now.addingTimeInterval(60))))
     }
-    
+
     /// Подборка цитат для виджета: категория из настроек виджета, длина — по его размеру (QuoteTier)
     private func getFilteredDatabase(for category: TextCategory, configuration: ConfigurationAppIntent? = nil, family: WidgetFamily? = nil, lang: AppLanguage, widgetSize: CGSize? = nil) -> [BibleVerse] {
         guard let family, let tier = QuoteTier(family: family) else {
@@ -510,169 +496,21 @@ struct Provider: AppIntentTimelineProvider {
         return widened.isEmpty ? BibleVerse.lockQuotes : widened
     }
 
-    /// Тот же стих в подборке виджета: по английской подписи и английскому тексту (армянский приложение могло подставить из базы).
-    /// Стих экрана блокировки, записанный в общие настройки, берётся только из подборки: так на виджет не попадает
-    /// цитата из прежней версии или длиннее, чем он вмещает.
-    private static func matching(_ verse: BibleVerse, in pool: [BibleVerse]) -> BibleVerse? {
-        pool.first { $0.refEn == verse.refEn && $0.textEn == verse.textEn }
-    }
-
+    /// Цитата, которая сейчас по графику: для заготовки виджета и предпросмотра в галерее
     private func getSharedVerse(for configuration: ConfigurationAppIntent, family: WidgetFamily? = nil, widgetSize: CGSize? = nil) -> BibleVerse {
         let lang = configuration.language.appLanguage ?? getSharedLanguage()
         let database = getFilteredDatabase(for: configuration.category.textCategory, configuration: configuration, family: family, lang: lang, widgetSize: widgetSize)
-        let fallback = database.first ?? BibleVerse.shortPearls[0]
-        let defaults = AppGroupConstants.sharedDefaults
+        let stepMinutes = max(1, getSharedUpdateInterval().minutes)
+        let period = QuoteSchedule.period(at: Date(), stepMinutes: stepMinutes, timeZone: .current)
+        return scheduledVerse(in: database, family: family, period: period)
+    }
+
+    /// Цитата подборки на отрезке `period`. Нажатия «Следующий» сдвигают очередь вперёд (QuoteTier.advance)
+    private func scheduledVerse(in pool: [BibleVerse], family: WidgetFamily?, period: Int) -> BibleVerse {
+        guard !pool.isEmpty else { return BibleVerse.lockQuotes[0] }
         let tier = family.flatMap { QuoteTier(family: $0) }
-        let isLockScreen = (tier == .lockScreen)
-
-        let key: String
-        switch tier {
-        case .lockScreen?: key = "currentLockScreenVerseId"
-        case .small?: key = "currentSmallVerseId"
-        case .medium?: key = "currentMediumVerseId"
-        case .large?: key = "currentLargeVerseId"
-        case nil: key = "currentVerseId"
-        }
-
-        // Сохранённый стих этого размера: берём, только если он есть в подборке (а она уже отобрана по длине)
-        let idStr = defaults.string(forKey: key) ?? (isLockScreen ? nil : defaults.string(forKey: "currentVerseId"))
-        if let idStr, let uuid = UUID(uuidString: idStr), let found = database.first(where: { $0.id == uuid }) {
-            return found
-        }
-
-        // Экран блокировки: стих, записанный приложением или кнопкой «Следующий», только если он есть в подборке виджета
-        if isLockScreen {
-            if let external = externalLockVerse(), let known = Self.matching(external, in: database) {
-                return known
-            }
-            return database.randomElement() ?? fallback
-        }
-
-        // Стих приложения (в том числе от ИИ или из SQLite): берём, только если он подходит по длине для этого размера.
-        // Стих из основного приложения в малый виджет не попадает.
-        if let tier, let textHy = defaults.string(forKey: "currentVerseTextHy"), !textHy.isEmpty {
-            let custom = BibleVerse(
-                id: idStr.flatMap { UUID(uuidString: $0) } ?? UUID(),
-                textHy: defaults.string(forKey: "currentVerseTextHyEchmiadzin") ?? textHy,
-                textHyArarat: defaults.string(forKey: "currentVerseTextHyArarat") ?? "",
-                textRu: defaults.string(forKey: "currentVerseTextRu") ?? "",
-                textEn: defaults.string(forKey: "currentVerseTextEn") ?? "",
-                refHy: defaults.string(forKey: "currentVerseRefHy") ?? "",
-                refRu: defaults.string(forKey: "currentVerseRefRu") ?? "",
-                refEn: defaults.string(forKey: "currentVerseRefEn") ?? ""
-            )
-            if tier.limit.contains(custom.text(for: lang).count) {
-                return custom
-            }
-        }
-
-        return database.randomElement() ?? fallback
-    }
-
-    // MARK: Смена цитат
-
-    /// Цитата, которая сейчас на виджете: с какого момента она идёт и для какой подборки выбрана
-    private struct QuoteSlot: Codable {
-        var verse: BibleVerse
-        var since: Double
-        var signature: String
-    }
-
-    static func slotKey(for tier: QuoteTier) -> String { "quoteSlot_\(tier.storageScope)" }
-    static func historyKey(for tier: QuoteTier) -> String { "quoteHistory_\(tier.storageScope)" }
-
-    private func loadSlot(for tier: QuoteTier, from defaults: UserDefaults) -> QuoteSlot? {
-        guard let data = defaults.data(forKey: Self.slotKey(for: tier)) else { return nil }
-        return try? JSONDecoder().decode(QuoteSlot.self, from: data)
-    }
-
-    /// Стих экрана блокировки, который записало приложение или кнопка «Следующий»: он лежит в общих настройках текстом
-    private func externalLockVerse() -> BibleVerse? {
-        let defaults = AppGroupConstants.sharedDefaults
-        guard let textHy = defaults.string(forKey: "currentLockScreenTextHy"), !textHy.isEmpty else { return nil }
-        return BibleVerse(
-            id: defaults.string(forKey: "currentLockScreenVerseId").flatMap { UUID(uuidString: $0) } ?? UUID(),
-            textHy: defaults.string(forKey: "currentLockScreenTextHyEchmiadzin") ?? textHy,
-            textHyArarat: defaults.string(forKey: "currentLockScreenTextHyArarat") ?? "",
-            textRu: defaults.string(forKey: "currentLockScreenTextRu") ?? "",
-            textEn: defaults.string(forKey: "currentLockScreenTextEn") ?? "",
-            refHy: defaults.string(forKey: "currentLockScreenRefHy") ?? "",
-            refRu: defaults.string(forKey: "currentLockScreenRefRu") ?? "",
-            refEn: defaults.string(forKey: "currentLockScreenRefEn") ?? ""
-        )
-    }
-
-    /// Цитаты для записей графика по порядку смены (`QuoteRotation`) и время, с которого идёт первая из них.
-    ///
-    /// Цитата стоит на виджете один шаг (`stepSeconds`) и меняется на следующую по кругу: пока не показаны все цитаты подборки,
-    /// ни одна не повторяется. Что показано и с какого момента, лежит в общих настройках: виджет запускается заново на каждый
-    /// график, и по `id` стих не узнать (он новый в каждом запуске), поэтому всё держится на `rotationKey`.
-    private func scheduledQuotes(
-        pool: [BibleVerse],
-        fallback: BibleVerse,
-        family: WidgetFamily,
-        lang: AppLanguage,
-        widgetSize: CGSize,
-        count: Int,
-        stepSeconds: TimeInterval,
-        now: Date
-    ) -> (verses: [BibleVerse], start: Date) {
-        guard let tier = QuoteTier(family: family), !pool.isEmpty else {
-            return ((0..<count).map { _ in pool.randomElement() ?? fallback }, now)
-        }
-        let defaults = AppGroupConstants.sharedDefaults
-        // Подпись подборки: сменили категорию, язык или состав (избранное), и сохранённая цитата уже не из неё
-        let signature = QuoteKey.make(tier.storageScope, lang.rawValue, String(pool.count), pool.first?.rotationKey ?? "")
-
-        // 1. Что стоит сейчас
-        var current: BibleVerse?
-        var start = now
-        if let slot = loadSlot(for: tier, from: defaults), slot.signature == signature {
-            current = slot.verse
-            start = min(Date(timeIntervalSince1970: slot.since), now)
-        }
-        // 2. Цитату мог поставить не виджет, а человек кнопкой «Следующий» или приложение: тогда она стоит с этого момента
-        if tier == .lockScreen, let external = externalLockVerse(), let known = Self.matching(external, in: pool),
-           known.rotationKey != current?.rotationKey {
-            current = known
-            start = now
-        }
-        // 3. Цитата стоит свой шаг. Просроченную и не подходящую по длине или месту заменяем
-        if let verse = current {
-            let isFresh = now.timeIntervalSince(start) < stepSeconds
-            let isSuitable = tier.limit.contains(verse.text(for: lang).count)
-                && fitsWidget(verse, family: family, lang: lang, widgetSize: widgetSize)
-            if !isFresh || !isSuitable {
-                current = nil
-                start = now
-            }
-        }
-
-        // 4. Порядок показа: по кругу, без повторов
-        let history = defaults.stringArray(forKey: Self.historyKey(for: tier)) ?? []
-        var generator = SystemRandomNumberGenerator()
-        let byKey = Dictionary(pool.map { ($0.rotationKey, $0) }, uniquingKeysWith: { first, _ in first })
-        let plan = QuoteRotation.plan(
-            pool: pool.map { $0.rotationKey },
-            history: history,
-            first: current?.rotationKey,
-            count: count,
-            using: &generator
-        )
-        var verses = plan.order.map { byKey[$0] ?? fallback }
-        // Цитата от приложения может быть не из подборки: на первом месте показываем именно её
-        if let current, !verses.isEmpty { verses[0] = current }
-        guard let shownNow = verses.first else { return ([fallback], now) }
-
-        // 5. Запоминаем, что показано и с какого момента. Для экрана блокировки заодно пишем стих в те ключи, которые читает приложение
-        let slotData = try? JSONEncoder().encode(QuoteSlot(verse: shownNow, since: start.timeIntervalSince1970, signature: signature))
-        let pickedHere = (current == nil)
-        AppGroupConstants.syncToAll { defs in
-            defs.set(plan.history, forKey: Self.historyKey(for: tier))
-            if let slotData { defs.set(slotData, forKey: Self.slotKey(for: tier)) }
-            if pickedHere, tier == .lockScreen { writeCurrentLockScreenVerse(shownNow, to: defs) }
-        }
-        return (verses, start)
+        let shift = tier.map { AppGroupConstants.sharedDefaults.integer(forKey: $0.shiftKey) } ?? 0
+        return pool[QuoteSchedule.index(step: period + shift, count: pool.count, seed: tier?.storageScope ?? "")]
     }
 
     private func getSharedUpdateInterval() -> UpdateInterval {

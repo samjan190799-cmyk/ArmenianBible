@@ -45,8 +45,6 @@
 "interval_every_6_hours" = "Every 6 Hours";
 "interval_every_12_hours" = "Every 12 Hours";
 "interval_every_24_hours" = "Once a Day";
-"interval_on_screen_activation" = "On Activation (in App)";
-"interval_on_tap_only" = "Only on Tap";
 
 /* Widget & Placeholders */
 "widget_title" = "Armenian Bible";

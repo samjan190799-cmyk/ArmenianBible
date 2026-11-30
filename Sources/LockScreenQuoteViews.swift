@@ -16,8 +16,8 @@ private struct LockPalette {
     var caption: Color { ink.opacity(0.80) }
 }
 
-/// Прямоугольный виджет (около 160×72 pt): слева узкий хачкар, правее цитата максимально крупно на всю высоту,
-/// до трёх строк (подписи с номером нет: она отнимала место у третьей строки)
+/// Прямоугольный виджет (около 160×72 pt): слева узкий крест высотой с цитату, правее цитата максимально крупно
+/// на всю высоту, до трёх строк (подписи с номером нет: она отнимала место у третьей строки)
 struct LockQuoteCard: View {
     let text: String
     let reference: String
@@ -27,10 +27,11 @@ struct LockQuoteCard: View {
 
     // Размеры карточки. Их же использует подбор цитат в виджете (`quoteArea`, `fitsAtSmallestSize`),
     // поэтому менять их надо здесь, а не в разметке ниже: иначе подбор будет считать место по-старому.
-    /// Колонка креста 14×60: пропорции рисунка 28×120
-    static let crossWidth: CGFloat = 14
-    static let crossHeight: CGFloat = 60
-    static let columnSpacing: CGFloat = 5
+    /// Колонка креста
+    static let crossWidth: CGFloat = 17
+    /// Крест повторяет высоту цитаты в этих пределах: у одной строки не мельчает, у трёх не растягивается без меры
+    static let crossHeights: ClosedRange<CGFloat> = 34...60
+    static let columnSpacing: CGFloat = 4
     static let verticalPadding: CGFloat = 2
     static let maxFontSize: CGFloat = 24
     /// 0,5 даёт 12 pt: при таком размере в виджет высотой около 55 pt помещаются три строки (при 14 pt только две)
@@ -65,18 +66,30 @@ struct LockQuoteCard: View {
         LockPalette(mono: forceMono || renderingMode != .fullColor)
     }
 
-    var body: some View {
-        HStack(alignment: .center, spacing: Self.columnSpacing) {
-            KhachkarCross(variant: .slim, color: palette.rule)
-                .frame(width: Self.crossWidth)
-                .frame(maxHeight: Self.crossHeight)
-                .widgetAccentable()
+    /// Высота креста рядом с цитатой высотой `textHeight` в месте высотой `available`
+    static func crossHeight(forTextHeight textHeight: CGFloat, available: CGFloat) -> CGFloat {
+        // На 2 pt меньше блока текста: у строк есть пустые поля над и под буквами
+        min(max(textHeight - 2, crossHeights.lowerBound), min(crossHeights.upperBound, available))
+    }
 
-            // Номер цитаты с экрана убран: место отдано третьей строке. Ссылка остаётся в описании для VoiceOver.
-            // Текст стоит по центру высоты рядом с крестом: у короткой фразы внизу не остаётся пустого места
-            Self.quoteText(text, design: design)
-                .foregroundColor(palette.ink)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    var body: some View {
+        GeometryReader { geo in
+            let quote = Self.quoteText(text, design: design)
+            let textArea = CGSize(width: geo.size.width - Self.crossWidth - Self.columnSpacing, height: geo.size.height)
+            HStack(alignment: .center, spacing: Self.columnSpacing) {
+                KhachkarCross(variant: .slim, color: palette.rule)
+                    .frame(
+                        width: Self.crossWidth,
+                        height: Self.crossHeight(forTextHeight: quote.blockHeight(in: textArea), available: geo.size.height)
+                    )
+                    .widgetAccentable()
+
+                // Номер цитаты с экрана убран: место отдано третьей строке. Ссылка остаётся в описании для VoiceOver.
+                // Текст стоит по центру высоты рядом с крестом: у короткой фразы внизу не остаётся пустого места
+                quote
+                    .foregroundColor(palette.ink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
         }
         .padding(.vertical, Self.verticalPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

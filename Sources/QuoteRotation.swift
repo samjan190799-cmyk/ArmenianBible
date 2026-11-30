@@ -1,83 +1,62 @@
 import Foundation
 
 // MARK: - Порядок смены цитат в виджете
-/// Цитаты подборки идут по кругу в случайном порядке: пока не показаны все, ни одна не повторяется.
+/// Какая цитата стоит в виджете, определяют часы: сутки делятся по местному времени на отрезки выбранной длины
+/// (час, 6 или 12 часов, день), отрезки начинаются в полночь, и каждому соответствует своя цитата. Порядок внутри
+/// круга перемешан: пока не показаны все цитаты подборки, ни одна не повторяется.
 ///
-/// Почему не `randomElement()`: каждый новый график виджета начинался с сохранённого стиха, который сам виджет не менял,
-/// а остальные записи выбирались случайно с возвращением. К тому же у `BibleVerse` идентификатор новый в каждом запуске
-/// процесса, а виджет запускается заново на каждый график, поэтому по `id` стих не узнать. Выходило, что на экране
-/// чаще всего одни и те же цитаты. Здесь стихи узнаются по ключу из текста (`QuoteKey`), а память о показанном лежит в общих настройках.
+/// Раньше показанная цитата хранилась в общих настройках с момента первой записи графика. Любая перезагрузка виджета
+/// (из приложения или системой) считала её просроченной и брала новую, хотя на экране уже шла следующая по графику,
+/// а прямоугольный и круглый виджеты переписывали эту память друг у друга: цитаты менялись не с той частотой, что
+/// выбрана. Теперь памяти о показанном нет: один и тот же момент всегда даёт одну и ту же цитату.
 ///
-/// Файл знает только Foundation: его компилирует и проверяет тест на CI (`Tools/QuoteRotationTest`).
-enum QuoteRotation {
-    /// Что показывать и что запомнить
-    struct Plan<Key: Hashable> {
-        /// Порядок показа: первая цитата идёт сейчас, остальные по одной за каждый шаг смены
-        var order: [Key]
-        /// Память о показанном, от старых к новым: её надо сохранить и передать в следующий раз
-        var history: [Key]
+/// Файл знает только Foundation: его проверяет Tools/LockQuoteFitTest.
+enum QuoteSchedule {
+    /// Номер отрезка по местному времени: растёт на 1 при каждой смене цитаты
+    static func period(at date: Date, stepMinutes: Int, timeZone: TimeZone) -> Int {
+        let local = date.timeIntervalSince1970 + TimeInterval(timeZone.secondsFromGMT(for: date))
+        return Int((local / TimeInterval(max(1, stepMinutes) * 60)).rounded(.down))
     }
 
-    /// - Parameters:
-    ///   - pool: подборка (ключи цитат, повторы допустимы: они убираются)
-    ///   - history: что показывалось раньше, от старых к новым
-    ///   - first: цитата, которая уже стоит первой (её поставил человек кнопкой «Следующий» или приложение)
-    ///   - count: сколько цитат нужно
-    ///   - generator: источник случайности (в тесте подставляется предсказуемый)
-    static func plan<Key: Hashable, G: RandomNumberGenerator>(
-        pool: [Key],
-        history: [Key],
-        first: Key?,
-        count: Int,
-        using generator: inout G
-    ) -> Plan<Key> {
-        // Подборка без повторов, в исходном порядке
-        var unique: [Key] = []
-        var inPool = Set<Key>()
-        for key in pool {
-            if inPool.insert(key).inserted { unique.append(key) }
+    /// Момент начала отрезка
+    static func start(of period: Int, stepMinutes: Int, timeZone: TimeZone) -> Date {
+        let local = TimeInterval(period) * TimeInterval(max(1, stepMinutes) * 60)
+        // Смещение берётся на сам момент начала: это важно в день перехода на летнее время
+        let roughOffset = timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: local))
+        let rough = Date(timeIntervalSince1970: local - TimeInterval(roughOffset))
+        return Date(timeIntervalSince1970: local - TimeInterval(timeZone.secondsFromGMT(for: rough)))
+    }
+
+    /// Номер цитаты в подборке из `count` штук на шаге `step` (номер отрезка плюс нажатия «Следующий»)
+    static func index(step: Int, count: Int, seed: String) -> Int {
+        guard count > 1 else { return 0 }
+        let position = ((step % count) + count) % count
+        let cycle = (step - position) / count
+        return order(cycle: cycle, count: count, seed: seed)[position]
+    }
+
+    /// Порядок одного круга. Первая цитата круга не совпадает с последней в предыдущем
+    private static func order(cycle: Int, count: Int, seed: String) -> [Int] {
+        var result = shuffled(cycle: cycle, count: count, seed: seed)
+        if count > 2, result[0] == shuffled(cycle: cycle - 1, count: count, seed: seed)[count - 1] {
+            result.swapAt(0, 1)
         }
+        return result
+    }
 
-        guard count > 0, !unique.isEmpty else { return Plan(order: [], history: []) }
-
-        // Забываем то, чего в подборке уже нет (сменили категорию или язык), и повторы в памяти
-        var shown: [Key] = []
-        var seen = Set<Key>()
-        for key in history {
-            if inPool.contains(key), seen.insert(key).inserted { shown.append(key) }
+    /// Перемешивание Фишера — Йетса с предсказуемой случайностью (SplitMix64): одинаковое во всех запусках
+    private static func shuffled(cycle: Int, count: Int, seed: String) -> [Int] {
+        var state = UInt64(QuoteKey.make(seed, String(cycle)), radix: 16) ?? 0
+        var result = Array(0..<count)
+        for last in stride(from: count - 1, to: 0, by: -1) {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            mixed ^= mixed >> 31
+            result.swapAt(last, Int(mixed % UInt64(last + 1)))
         }
-
-        var order: [Key] = []
-
-        /// Запоминает показанное: самое свежее всегда в конце
-        func remember(_ key: Key) {
-            if !seen.insert(key).inserted { shown.removeAll { $0 == key } }
-            shown.append(key)
-        }
-
-        if let first {
-            order.append(first)
-            remember(first)
-        }
-
-        while order.count < count {
-            var candidates = unique.filter { !seen.contains($0) }
-            if candidates.isEmpty {
-                // Круг пройден. Начинаем новый, но то, что показали последним, сразу следом не ставим
-                let last = order.last ?? shown.last
-                shown = last.map { [$0] } ?? []
-                seen = Set(shown)
-                candidates = unique.filter { !seen.contains($0) }
-                if candidates.isEmpty { candidates = unique }  // подборка из одной цитаты
-            }
-            guard let next = candidates.randomElement(using: &generator) else { break }
-            order.append(next)
-            remember(next)
-        }
-
-        // Память не больше подборки: старше уже не нужна
-        if shown.count > unique.count { shown = Array(shown.suffix(unique.count)) }
-        return Plan(order: order, history: shown)
+        return result
     }
 }
 

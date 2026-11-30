@@ -8,6 +8,7 @@
 //   2. цитаты из BibleVerseDatabase+LockQuotes.swift проходят отбор на телефонах от 160×72 с обычными шрифтами
 //      (две самые длинные английские виджет может отсеять и там: они перечислены в `allowedToBeFiltered`);
 //   3. в любой комбинации остаётся хотя бы три цитаты.
+// Заодно проверяется порядок смены цитат (QuoteSchedule).
 // Картинки креста и всех цитат в том виде, в каком их рисует виджет, складываются в папку для просмотра глазами.
 
 import CoreText
@@ -78,8 +79,8 @@ func writePicture<Content: View>(_ content: Content, to url: URL) {
 func writeCross(to url: URL) {
     let sheet = HStack(spacing: 30) {
         KhachkarCross(variant: .full).frame(width: 360, height: 360)
-        KhachkarCross(variant: .slim).frame(width: 84, height: 360)
-        KhachkarCross(variant: .slim, color: Color(red: 0.88, green: 0.70, blue: 0.36)).frame(width: 84, height: 360)
+        KhachkarCross(variant: .slim).frame(width: 102, height: 276)
+        KhachkarCross(variant: .slim, color: Color(red: 0.88, green: 0.70, blue: 0.36)).frame(width: 102, height: 360)
     }
     .padding(30)
     .background(Color.black)
@@ -106,6 +107,49 @@ func writeSheet(_ quotes: [BibleVerse], text: @escaping (BibleVerse) -> String, 
     writePicture(sheet, to: url)
 }
 
+/// Порядок смены цитат: отрезки по местному времени, без повторов внутри круга, одинаковый ответ на одинаковый вопрос
+func scheduleProblems() -> [String] {
+    var problems: [String] = []
+    for identifier in ["Asia/Yerevan", "Europe/Berlin"] {
+        guard let zone = TimeZone(identifier: identifier) else { return ["нет часового пояса \(identifier)"] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        func moment(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)) ?? Date()
+        }
+        for step in [60, 360, 720, 1440] {
+            // Обычный день и день перехода на летнее время в Европе
+            for now in [moment(12, 1, 12, 54), moment(3, 29, 12, 54)] {
+                let period = QuoteSchedule.period(at: now, stepMinutes: step, timeZone: zone)
+                let start = QuoteSchedule.start(of: period, stepMinutes: step, timeZone: zone)
+                let next = QuoteSchedule.start(of: period + 1, stepMinutes: step, timeZone: zone)
+                let parts = calendar.dateComponents([.hour, .minute], from: next)
+                if !(start <= now && now < next) { problems.append("\(identifier) \(step): сейчас вне своего отрезка") }
+                if parts.minute != 0 || ((parts.hour ?? 0) * 60) % step != 0 {
+                    problems.append("\(identifier) \(step): смена не по часам: \(parts.hour ?? -1):\(parts.minute ?? -1)")
+                }
+            }
+        }
+        let day = { (date: Date) in QuoteSchedule.period(at: date, stepMinutes: 1440, timeZone: zone) }
+        if day(moment(12, 1, 0, 1)) != day(moment(12, 1, 23, 59)) || day(moment(12, 2, 0, 0)) != day(moment(12, 1, 23, 59)) + 1 {
+            problems.append("\(identifier): смена раз в день не в полночь")
+        }
+    }
+    for count in [3, 28, 119] {
+        var previous = -1
+        for cycle in 400..<430 {
+            let shown = (0..<count).map { QuoteSchedule.index(step: cycle * count + $0, count: count, seed: "lockScreen") }
+            if Set(shown).count != count { problems.append("круг из \(count): цитаты повторяются внутри круга") }
+            if shown.first == previous { problems.append("круг из \(count): одна и та же цитата дважды подряд") }
+            if shown != (0..<count).map({ QuoteSchedule.index(step: cycle * count + $0, count: count, seed: "lockScreen") }) {
+                problems.append("круг из \(count): разные ответы на один вопрос")
+            }
+            previous = shown.last ?? -1
+        }
+    }
+    return problems
+}
+
 @MainActor
 func run() -> Int32 {
     let arguments = CommandLine.arguments
@@ -122,7 +166,7 @@ func run() -> Int32 {
         }
     }
 
-    var failures: [String] = []
+    var failures: [String] = scheduleProblems()
 
     // Сама проверка должна уметь находить обрезку: заведомо длинный отрывок не помещается никуда
     let long = BibleVerse.libraryQuotes[0].textRu

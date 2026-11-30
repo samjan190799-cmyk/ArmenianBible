@@ -88,13 +88,13 @@ enum WidgetVisualStyle: String, CaseIterable, Identifiable, Codable {
 }
 
 // MARK: - Интервал обновления стихов
+/// Режимов «при активации» и «только по нажатию» больше нет: виджет всё равно менял цитату раз в час. Сохранённое
+/// значение такого режима читается как «каждый час»
 enum UpdateInterval: String, CaseIterable, Identifiable, Codable {
     case everyHour = "everyHour"
     case every6Hours = "every6Hours"
     case every12Hours = "every12Hours"
     case every24Hours = "every24Hours"
-    case onScreenActivation = "onScreenActivation"
-    case onTapOnly = "onTapOnly"
     
     var id: String { self.rawValue }
     
@@ -104,8 +104,6 @@ enum UpdateInterval: String, CaseIterable, Identifiable, Codable {
         case .every6Hours: return 360
         case .every12Hours: return 720
         case .every24Hours: return 1440
-        case .onScreenActivation: return 60
-        case .onTapOnly: return 60
         }
     }
     
@@ -115,8 +113,6 @@ enum UpdateInterval: String, CaseIterable, Identifiable, Codable {
         case .every6Hours: return "6 ժամը մեկ"
         case .every12Hours: return "12 ժամը մեկ"
         case .every24Hours: return "Օրական 1 անգամ"
-        case .onScreenActivation: return "Ակտիվացումով (հավելվածում)"
-        case .onTapOnly: return "Միայն հպումով"
         }
     }
     
@@ -126,8 +122,6 @@ enum UpdateInterval: String, CaseIterable, Identifiable, Codable {
         case .every6Hours: return "interval_every_6_hours".localized(for: language)
         case .every12Hours: return "interval_every_12_hours".localized(for: language)
         case .every24Hours: return "interval_every_24_hours".localized(for: language)
-        case .onScreenActivation: return "interval_on_screen_activation".localized(for: language)
-        case .onTapOnly: return "interval_on_tap_only".localized(for: language)
         }
     }
 }
