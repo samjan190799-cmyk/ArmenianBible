@@ -1335,8 +1335,8 @@ struct PremiumPromoBannerCardView: View {
                         .lineLimit(1)
 
                     Text(isPremium
-                         ? language.pick(hy: "Բոլոր 95 աուդիո գլուխները և AI-ն ապաբլոկավորված են", ru: "Все 95 аудио глав и ИИ разблокированы", en: "All 95 audio chapters and AI are unlocked")
-                         : language.pick(hy: "Բացեք Նարեկացու 95 աուդիո գլուխները և AI-ն", ru: "95 аудио глав Нарекаци и безлимитный ИИ", en: "95 Narekatsi audio chapters and unlimited AI"))
+                         ? language.pick(hy: "Նարեկացին ֆոնում և AI-ն ապաբլոկավորված են", ru: "Нарекаци в фоне и ИИ разблокированы", en: "Narekatsi in the background and AI are unlocked")
+                         : language.pick(hy: "Նարեկացին ֆոնում և անսահմանափակ AI", ru: "Нарекаци в фоне и безлимитный ИИ", en: "Background Narekatsi and unlimited AI"))
                         .font(PaperFont.font(size: 13))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(1)

@@ -441,7 +441,7 @@ struct SettingsView: View {
                     
                     Text(subscriptionManager.isPremium ?
                          selectedLanguage.pick(hy: "Կարգավիճակ՝ Ակտիվ (Բոլոր ֆունկցիաները բացված են)", ru: "Статус: Активен (Все функции открыты)", en: "Status: Active (all features unlocked)") :
-                         selectedLanguage.pick(hy: "Բացեք Նարեկացու 95 աուդիոները, անսահմանափակ AI-ն և PRO պաստառները", ru: "95 аудио Нарекаци, безлимитный ИИ и PRO обои", en: "95 Narekatsi audio chapters, unlimited AI and PRO wallpapers"))
+                         selectedLanguage.pick(hy: "Բացեք Նարեկացին ֆոնում, անսահմանափակ AI-ն և PRO պաստառները", ru: "Нарекаци в фоне, безлимитный ИИ и PRO обои", en: "Background Narekatsi, unlimited AI and PRO wallpapers"))
                         .font(PaperFont.font(size: 12))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(2)

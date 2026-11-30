@@ -462,9 +462,9 @@ struct PaywallView: View {
     
     private var headerSubtitle: String {
         language.pick(
-            hy: "Ձեռագիր և կոդեքս, Նարեկացի, սրբավայրերի քարտեզ և անսահմանափակ AI",
-            ru: "Рукопись и кодекс, Нарекаци, карта святынь и безлимитный ИИ",
-            en: "Manuscript & codex, Narekatsi, the map of sanctuaries and unlimited AI"
+            hy: "Ձեռագիր և կոդեքս, Նարեկացին ֆոնում, սրբավայրերի քարտեզ և անսահմանափակ AI",
+            ru: "Рукопись и кодекс, Нарекаци в фоне, карта святынь и безлимитный ИИ",
+            en: "Manuscript & codex, Narekatsi in the background, the map of sanctuaries and unlimited AI"
         )
     }
 
@@ -510,11 +510,12 @@ struct PaywallView: View {
                 id: "narek",
                 icon: "headphones",
                 color: Paper.lapis,
-                title: language.pick(hy: "Նարեկացի. 95 գլուխ աուդիո", ru: "Нарекаци: 95 глав аудио", en: "Narekatsi: 95 audio chapters"),
+                // Сами 95 глав открыты всем: подпиской закрыто только прослушивание в фоне и при выключенном экране
+                title: language.pick(hy: "Նարեկացին՝ անջատված էկրանով", ru: "Нарекаци с выключенным экраном", en: "Narekatsi with the screen off"),
                 subtitle: language.pick(
-                    hy: "Սոս Սարգսյան և Օլեգ Մոլենկո, անցանց: «Նարեկը մխիթարում է»՝ առանց օրական սահմանի",
-                    ru: "Сос Саргсян и о. Моленко, офлайн. «Нарек утешает» без дневного лимита",
-                    en: "Sos Sargsyan & Oleg Molenko, offline. “Narek Consoles” without a daily limit"
+                    hy: "Սոս Սարգսյանի և Օլեգ Մոլենկոյի ձայնագրությունները հնչում են ֆոնում և անջատված էկրանով: «Նարեկը մխիթարում է»՝ առանց օրական սահմանի",
+                    ru: "Записи Соса Саргсяна и о. Моленко играют в фоне и при выключенном экране. «Нарек утешает» без дневного лимита",
+                    en: "Sos Sargsyan & Oleg Molenko keep playing in the background and with the screen off. “Narek Consoles” without a daily limit"
                 )
             ),
             Feature(

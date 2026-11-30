@@ -51,7 +51,9 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     private var statusObservation: NSKeyValueObservation?
     private var timeObserverToken: Any?
 
-    @Published var isPlaying: Bool = false
+    @Published var isPlaying: Bool = false {
+        didSet { updateScreenAwake() }
+    }
     @Published var currentlyPlayingId: Int? = nil
     @Published var currentTime: Double = 0.0
     @Published var duration: Double = 0.0
@@ -69,7 +71,7 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     @Published var savedPrayerId: Int = 1
     @Published var savedTimeSeconds: Double = 0.0
 
-    /// Пользователь упёрся в бесплатный лимит — экран Нарека показывает оплату
+    /// Без Premium звук остановился в фоне: после возвращения экран Нарека один раз за запуск показывает оплату
     @Published var paywallRequested: Bool = false
 
     private let kSavedPrayerId = "narek_last_prayer_id"
@@ -85,6 +87,14 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     /// Пока плеер переходит к стартовой позиции, его время (0:00) нельзя считать настоящим
     private var isSeekPending = false
     private var lastPersistDate = Date.distantPast
+    /// Приложение на переднем плане (обновляется уведомлениями жизненного цикла)
+    private var isAppInForeground = true
+    /// Звук остановлен, потому что приложение без Premium ушло в фон
+    private var stoppedInBackground = false
+    /// Оплату после такой остановки уже предлагали в этом запуске
+    private var didOfferBackgroundPremium = false
+    /// Плеер сам запретил экрану гаснуть (и сам же разрешает снова)
+    private var keepsScreenAwake = false
 
     /// Длительности файлов озвучки (сек). Нужны, чтобы бегунок сразу показывал
     /// сохранённую позицию, ещё до загрузки плеера.
@@ -101,32 +111,23 @@ class NarekAudioPlayer: NSObject, ObservableObject {
         }
     }
 
-    // MARK: - Бесплатный лимит (защита внутри плеера, а не только на кнопках)
+    // MARK: - Фон и выключенный экран: только с Premium (защита внутри плеера, а не только на кнопках)
 
-    /// Без Premium доступна только глава 1: до начала главы 2 в файле озвучки.
-    /// Ограничение по времени файла, а не по номеру главы: файл идёт подряд и сам «перетекал» бы дальше.
-    private var isPremiumUser: Bool {
-        SubscriptionManager.premiumSnapshot
+    /// Все главы открыты всем. Подписка нужна, чтобы запись играла дальше в фоне и при выключенном экране;
+    /// без неё звук идёт только пока приложение открыто, в том числе с экрана блокировки и наушников его не запустить
+    private var backgroundPlaybackAllowed: Bool {
+        isAppInForeground || SubscriptionManager.premiumSnapshot
     }
 
-    private func freeLimitSeconds(for language: AppLanguage) -> Double {
-        NarekatsiDatabase.shared.prayers.first(where: { $0.id == 2 })?.audioTimestampSeconds(for: language) ?? 258.0
-    }
-
-    private func isPositionAllowed(_ seconds: Double, language: AppLanguage) -> Bool {
-        isPremiumUser || seconds < freeLimitSeconds(for: language) - 0.5
-    }
-
-    /// Дошли до конца бесплатной главы (или попытались выйти за неё): стоп, возврат к началу главы 1 и предложение оплаты.
-    private func stopAtFreeLimit() {
-        player?.pause()
-        player?.seek(to: .zero)
-        isPlaying = false
-        currentlyPlayingId = 1
-        currentTime = 0
-        savePlaybackState(refreshFromPlayer: false)
-        updateNowPlayingInfo()
-        paywallRequested = true
+    /// Без Premium звук идёт только при горящем экране, поэтому пока запись играет, не даём ему гаснуть самому
+    /// (заблокировать кнопкой можно: тогда звук встанет). С Premium экран гаснет как обычно, а звук играет дальше
+    private func updateScreenAwake() {
+        let needed = isPlaying && !SubscriptionManager.premiumSnapshot
+        guard needed != keepsScreenAwake else { return }
+        keepsScreenAwake = needed
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = needed
+        }
     }
 
     private func knownDuration(for language: AppLanguage) -> Double {
@@ -200,7 +201,6 @@ class NarekAudioPlayer: NSObject, ObservableObject {
               savedTimeSeconds > 1 else { return nil }
         // Дослушали файл до конца — начинаем главу заново
         guard savedTimeSeconds < knownDuration(for: language) - 3 else { return nil }
-        guard isPositionAllowed(savedTimeSeconds, language: language) else { return nil }
         return savedTimeSeconds
     }
 
@@ -223,13 +223,11 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     }
 
     func playPrayer(_ prayer: NarekPrayer, language: AppLanguage? = nil) {
+        guard backgroundPlaybackAllowed else { return }
+
         let lang = language ?? voiceLanguage
         // Позицию продолжения определяем до смены состояния
         let startTime = resumePosition(for: prayer, language: lang) ?? prayer.audioTimestampSeconds(for: lang)
-        guard isPositionAllowed(startTime, language: lang) else {
-            paywallRequested = true
-            return
-        }
 
         if let p = player, isLoadedVoice(lang) {
             voiceLanguage = lang
@@ -248,11 +246,9 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     }
 
     func play(prayer: NarekPrayer, language: AppLanguage, startAtSeconds: Double? = nil) {
+        guard backgroundPlaybackAllowed else { return }
+
         let startAt = startAtSeconds ?? prayer.audioTimestampSeconds(for: language)
-        guard isPositionAllowed(startAt, language: language) else {
-            paywallRequested = true
-            return
-        }
 
         Funnel.track("feature_used", ["feature": "narek_audio"])
         Task { @MainActor in PomegranateTreeManager.shared.record(.narek) }
@@ -346,12 +342,6 @@ class NarekAudioPlayer: NSObject, ObservableObject {
             guard let self = self, self.isPlaying, !self.isSeekPending else { return }
             let currentSec = time.seconds
             guard !currentSec.isNaN else { return }
-
-            // Бесплатный лимит (или Premium закончился прямо во время прослушивания)
-            if !self.isPositionAllowed(currentSec, language: self.voiceLanguage) {
-                self.stopAtFreeLimit()
-                return
-            }
             self.currentTime = currentSec
 
             // Сохраняем позицию на диск не чаще раза в 3 секунды: и память не потеряется,
@@ -421,11 +411,8 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     }
 
     func resume() {
-        // Без Premium дальше бесплатной главы продолжать нельзя
-        guard isPositionAllowed(currentTime, language: voiceLanguage) else {
-            paywallRequested = true
-            return
-        }
+        // Без Premium продолжить звук из фона или с экрана блокировки нельзя
+        guard backgroundPlaybackAllowed else { return }
 
         do {
             try AVAudioSession.sharedInstance().setCategory(
@@ -451,15 +438,6 @@ class NarekAudioPlayer: NSObject, ObservableObject {
 
     func seek(to seconds: Double) {
         let bounded = max(0, seconds)
-        // Перемотка за пределы бесплатной главы
-        guard isPositionAllowed(bounded, language: voiceLanguage) else {
-            if player != nil {
-                stopAtFreeLimit()
-            } else {
-                paywallRequested = true
-            }
-            return
-        }
         currentTime = bounded
         if let p = player {
             let targetTime = CMTime(seconds: bounded, preferredTimescale: 600)
@@ -497,11 +475,8 @@ class NarekAudioPlayer: NSObject, ObservableObject {
 
     /// Явный переход к другой главе (вперёд/назад) — всегда с её начала, без «продолжения».
     private func playChapterFromStart(_ prayer: NarekPrayer) {
+        guard backgroundPlaybackAllowed else { return }
         let start = prayer.audioTimestampSeconds(for: voiceLanguage)
-        guard isPositionAllowed(start, language: voiceLanguage) else {
-            paywallRequested = true
-            return
-        }
         if let p = player, isLoadedVoice(voiceLanguage) {
             currentlyPlayingId = prayer.id
             savedPrayerId = prayer.id
@@ -666,9 +641,18 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     @objc private func handleAppDidBecomeActive() {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            self.isAppInForeground = true
             // После возвращения показываем актуальную информацию в Центре управления
             if self.player != nil {
                 self.updateNowPlayingInfo()
+            }
+            // Объясняем остановку подпиской один раз за запуск, а не после каждого выключения экрана
+            if self.stoppedInBackground {
+                self.stoppedInBackground = false
+                if !self.didOfferBackgroundPremium && !SubscriptionManager.premiumSnapshot {
+                    self.didOfferBackgroundPremium = true
+                    self.paywallRequested = true
+                }
             }
         }
     }
@@ -676,12 +660,23 @@ class NarekAudioPlayer: NSObject, ObservableObject {
     @objc private func handleAppDidEnterBackground() {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            self.isAppInForeground = false
             self.savePlaybackState()
 
-            // Запись Нарека продолжает играть в фоне и при выключенном экране у всех (режим audio в
-            // UIBackgroundModes), поэтому на экране блокировки показываем текущую главу и позицию
-            if self.isPlaying {
-                self.updateNowPlayingInfo()
+            if SubscriptionManager.premiumSnapshot {
+                // С Premium запись играет дальше (режим audio в UIBackgroundModes):
+                // на экране блокировки показываем текущую главу и позицию
+                if self.isPlaying {
+                    self.updateNowPlayingInfo()
+                }
+            } else if self.player != nil {
+                // Без Premium звук останавливается, а плеер убирается с экрана блокировки
+                if self.isPlaying {
+                    self.pause()
+                    self.stoppedInBackground = true
+                }
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
         }
     }
@@ -744,7 +739,7 @@ class NarekAudioPlayer: NSObject, ObservableObject {
 
         commandCenter.playCommand.isEnabled = true
         commandCenter.playCommand.addTarget { [weak self] _ in
-            guard let self = self else { return .commandFailed }
+            guard let self = self, self.backgroundPlaybackAllowed else { return .commandFailed }
             DispatchQueue.main.async {
                 self.resume()
             }
@@ -757,7 +752,7 @@ class NarekAudioPlayer: NSObject, ObservableObject {
             DispatchQueue.main.async {
                 if self.isPlaying {
                     self.pause()
-                } else {
+                } else if self.backgroundPlaybackAllowed {
                     self.resume()
                 }
             }
@@ -766,7 +761,7 @@ class NarekAudioPlayer: NSObject, ObservableObject {
 
         commandCenter.nextTrackCommand.isEnabled = true
         commandCenter.nextTrackCommand.addTarget { [weak self] _ in
-            guard let self = self else { return .commandFailed }
+            guard let self = self, self.backgroundPlaybackAllowed else { return .commandFailed }
             DispatchQueue.main.async {
                 self.playNextPrayer()
             }

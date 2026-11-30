@@ -4,7 +4,6 @@ import SwiftUI
 struct NarekConsolationView: View {
     @ObservedObject private var manager = BibleManager.shared
     @ObservedObject private var subscription = SubscriptionManager.shared
-    @ObservedObject private var audioPlayer = NarekAudioPlayer.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var selectedThemes: Set<ConsolationTheme> = []
@@ -25,9 +24,6 @@ struct NarekConsolationView: View {
     private var language: AppLanguage { manager.appLanguage }
     private var isPremium: Bool { subscription.isPremium }
     private var current: NarekMatch? { matches.indices.contains(matchIndex) ? matches[matchIndex] : nil }
-
-    /// Озвучка есть на армянском и русском; англоязычному пользователю читает русский голос
-    private var voice: AppLanguage { language == .armenian ? .armenian : .russian }
 
     private var hasAIKey: Bool {
         !manager.effectiveAPIKey(for: manager.activeProvider).isEmpty
@@ -79,12 +75,6 @@ struct NarekConsolationView: View {
         }
         .fullScreenCover(item: $manuscriptLaunch) { launch in
             ManuscriptStudioView(source: launch.source)
-        }
-        .onReceive(audioPlayer.$paywallRequested) { requested in
-            if requested {
-                audioPlayer.paywallRequested = false
-                isShowingPaywall = true
-            }
         }
         .onAppear { runLaunchArguments() }
     }
@@ -439,16 +429,6 @@ struct NarekConsolationView: View {
         withAnimation(PaperMotion.appear) {
             matchIndex = (matchIndex + 1) % matches.count
         }
-    }
-
-    private func listen(_ match: NarekMatch) {
-        guard subscription.canPlayNarekAudio(prayerId: match.prayer.id) else {
-            Haptics.impact(.soft)
-            isShowingPaywall = true
-            return
-        }
-        Haptics.impact(.soft)
-        audioPlayer.togglePlay(prayer: match.prayer, language: voice)
     }
 
     private func openManuscript(_ match: NarekMatch) {

@@ -183,7 +183,8 @@ struct NarekatsiView: View {
                         NarekHeroPlayerCard(
                             prayer: currentOrLastPrayer,
                             audioPlayer: audioPlayer,
-                            isLocked: !subscriptionManager.canPlayNarekAudio(prayerId: currentOrLastPrayer.id),
+                            showsBackgroundOffer: !subscriptionManager.isPremium,
+                            language: manager.appLanguage,
                             accentColor: accentColor,
                             secondaryAccentColor: secondaryAccentColor,
                             cardBgColor: cardBackgroundColor,
@@ -214,15 +215,10 @@ struct NarekatsiView: View {
                                 let isCurrent = (audioPlayer.currentlyPlayingId == prayer.id) ||
                                                 (audioPlayer.currentlyPlayingId == nil && audioPlayer.savedPrayerId == prayer.id)
                                 let isThisPlaying = audioPlayer.isPlaying && audioPlayer.currentlyPlayingId == prayer.id
-                                let isChapterLocked = !subscriptionManager.canPlayNarekAudio(prayerId: prayer.id)
-                                
+
                                 Button {
                                     triggerHaptic(.light)
-                                    if isChapterLocked {
-                                        isShowingPaywall = true
-                                    } else {
-                                        audioPlayer.playPrayer(prayer, language: audioPlayer.voiceLanguage)
-                                    }
+                                    audioPlayer.playPrayer(prayer, language: audioPlayer.voiceLanguage)
                                 } label: {
                                     HStack(spacing: 14) {
                                         // Индикатор воспроизведения
@@ -233,10 +229,6 @@ struct NarekatsiView: View {
                                             
                                             if isThisPlaying {
                                                 AudioWaveformIndicator(isPlaying: true, color: accentColor)
-                                            } else if isChapterLocked {
-                                                Image(systemName: "lock.fill")
-                                                    .font(.system(size: 14, weight: .semibold))
-                                                    .foregroundColor(Paper.gold)
                                             } else {
                                                 Text("\(prayer.id)")
                                                     .font(PaperFont.font(size: 14, weight: .semibold).monospacedDigit())
@@ -249,36 +241,20 @@ struct NarekatsiView: View {
                                                 Text(prayer.chapterLabel(for: audioPlayer.voiceLanguage))
                                                     .font(PaperFont.font(size: 13, weight: .semibold))
                                                     .foregroundColor(isCurrent ? accentColor : primaryTextColor)
-                                                
-                                                if isChapterLocked {
-                                                    Text("PREMIUM")
-                                                        .font(PaperFont.font(size: 9, weight: .semibold))
-                                                        .tracking(0.8)
-                                                        .foregroundColor(Paper.gold)
-                                                        .padding(.horizontal, 6)
-                                                        .padding(.vertical, 2)
-                                                        .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                                                } else {
-                                                    Text("• \(prayer.timestampLabel(for: audioPlayer.voiceLanguage))")
-                                                        .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                                                        .foregroundColor(isCurrent ? accentColor.opacity(0.9) : Paper.inkSecondary)
-                                                }
+
+                                                Text("• \(prayer.timestampLabel(for: audioPlayer.voiceLanguage))")
+                                                    .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
+                                                    .foregroundColor(isCurrent ? accentColor.opacity(0.9) : Paper.inkSecondary)
                                             }
                                         }
-                                        
+
                                         Spacer()
-                                        
-                                        if isChapterLocked {
-                                            Image(systemName: "crown.fill")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(Paper.gold)
-                                        } else {
-                                            Image(systemName: isThisPlaying ? "pause.circle.fill" : (isCurrent ? "play.circle.fill" : "play.circle"))
-                                                .symbolReplace()
-                                                .animation(PaperMotion.animation(PaperMotion.press), value: isThisPlaying)
-                                                .font(.system(size: 24))
-                                                .foregroundColor(isCurrent ? accentColor : Paper.inkSecondary.opacity(0.5))
-                                        }
+
+                                        Image(systemName: isThisPlaying ? "pause.circle.fill" : (isCurrent ? "play.circle.fill" : "play.circle"))
+                                            .symbolReplace()
+                                            .animation(PaperMotion.animation(PaperMotion.press), value: isThisPlaying)
+                                            .font(.system(size: 24))
+                                            .foregroundColor(isCurrent ? accentColor : Paper.inkSecondary.opacity(0.5))
                                     }
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 10)
@@ -339,16 +315,11 @@ struct NarekatsiView: View {
         }
         .sheet(item: $readerChapter) { chapter in
             NarekChapterReaderView(startId: chapter.id) { id in
-                // «Слушать»: закрываем чтение и включаем армянскую запись этой главы (если она доступна)
+                // «Слушать»: закрываем чтение и включаем армянскую запись этой главы
                 readerChapter = nil
                 guard let prayer = NarekatsiDatabase.shared.prayers.first(where: { $0.id == id }) else { return }
                 subTab = 1
-                if subscriptionManager.canPlayNarekAudio(prayerId: id) {
-                    audioPlayer.playPrayer(prayer, language: .armenian)
-                } else {
-                    // Экран подписки показываем, когда шторка чтения уже закрылась
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { isShowingPaywall = true }
-                }
+                audioPlayer.playPrayer(prayer, language: .armenian)
             }
         }
         .onReceive(audioPlayer.$paywallRequested) { requested in
@@ -413,7 +384,9 @@ struct NarekatsiView: View {
 struct NarekHeroPlayerCard: View {
     let prayer: NarekPrayer
     @ObservedObject var audioPlayer: NarekAudioPlayer
-    let isLocked: Bool
+    /// Без Premium под плеером напоминаем, что в фоне и с выключенным экраном звук играет по подписке
+    let showsBackgroundOffer: Bool
+    let language: AppLanguage
     let accentColor: Color
     let secondaryAccentColor: Color
     let cardBgColor: Color
@@ -443,16 +416,8 @@ struct NarekHeroPlayerCard: View {
                         if audioPlayer.isPlaying {
                             AudioWaveformIndicator(isPlaying: true, color: accentColor)
                         }
-                        
-                        if isLocked {
-                            Text("PREMIUM")
-                                .font(PaperFont.font(size: 10, weight: .semibold))
-                                .tracking(0.8)
-                                .foregroundColor(Paper.gold)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                        } else if audioPlayer.isStreaming {
+
+                        if audioPlayer.isStreaming {
                             Text("narek_loading_audio".localized(for: audioPlayer.voiceLanguage))
                                 .font(PaperFont.font(size: 11, weight: .semibold))
                                 .foregroundColor(Paper.inkSecondary)
@@ -466,18 +431,14 @@ struct NarekHeroPlayerCard: View {
                 Menu {
                     Button {
                         audioPlayer.voiceLanguage = .armenian
-                        if !isLocked {
-                            audioPlayer.play(prayer: prayer, language: .armenian)
-                        }
+                        audioPlayer.play(prayer: prayer, language: .armenian)
                     } label: {
                         Label("🇦🇲 Սոս Սարգսյան (Հայերեն)", systemImage: audioPlayer.voiceLanguage == .armenian ? "checkmark" : "")
                     }
-                    
+
                     Button {
                         audioPlayer.voiceLanguage = .russian
-                        if !isLocked {
-                            audioPlayer.play(prayer: prayer, language: .russian)
-                        }
+                        audioPlayer.play(prayer: prayer, language: .russian)
                     } label: {
                         Label("🇷🇺 Олег Моленко (Русский)", systemImage: audioPlayer.voiceLanguage == .russian ? "checkmark" : "")
                     }
@@ -501,17 +462,12 @@ struct NarekHeroPlayerCard: View {
                 Slider(
                     value: Binding(
                         get: { audioPlayer.currentTime },
-                        set: { newVal in
-                            if !isLocked {
-                                audioPlayer.seek(to: newVal)
-                            }
-                        }
+                        set: { audioPlayer.seek(to: $0) }
                     ),
                     in: 0...max(audioPlayer.duration, 1.0)
                 )
                 .tint(accentColor)
-                .disabled(isLocked)
-                
+
                 HStack {
                     Text(formatTime(audioPlayer.currentTime))
                         .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
@@ -536,9 +492,7 @@ struct NarekHeroPlayerCard: View {
                 
                 // Перемотка назад на 15 сек
                 Button {
-                    if !isLocked {
-                        audioPlayer.skipBackward(seconds: 15)
-                    }
+                    audioPlayer.skipBackward(seconds: 15)
                 } label: {
                     Image(systemName: "gobackward.15")
                         .font(.system(size: 20))
@@ -547,39 +501,27 @@ struct NarekHeroPlayerCard: View {
                 
                 // Главная кнопка Play / Pause
                 Button {
-                    if isLocked {
-                        onShowPaywall()
-                    } else {
-                        audioPlayer.togglePlay(prayer: prayer)
-                    }
+                    audioPlayer.togglePlay(prayer: prayer)
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(isLocked ? Paper.gold : accentColor)
+                            .fill(accentColor)
                             .frame(width: 58, height: 58)
                             .shadow(color: Paper.shadow, radius: 8, y: 4)
 
-                        if isLocked {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundColor(Paper.onAccent)
-                        } else {
-                            Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
-                                .symbolReplace()
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundColor(Paper.onAccent)
-                                .offset(x: audioPlayer.isPlaying ? 0 : 2)
-                                .animation(PaperMotion.animation(PaperMotion.press), value: audioPlayer.isPlaying)
-                        }
+                        Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
+                            .symbolReplace()
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundColor(Paper.onAccent)
+                            .offset(x: audioPlayer.isPlaying ? 0 : 2)
+                            .animation(PaperMotion.animation(PaperMotion.press), value: audioPlayer.isPlaying)
                     }
                 }
                 .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
                 
                 // Перемотка вперед на 15 сек
                 Button {
-                    if !isLocked {
-                        audioPlayer.skipForward(seconds: 15)
-                    }
+                    audioPlayer.skipForward(seconds: 15)
                 } label: {
                     Image(systemName: "goforward.15")
                         .font(.system(size: 20))
@@ -704,6 +646,42 @@ struct NarekHeroPlayerCard: View {
                         .foregroundColor(Paper.inkSecondary)
                 }
                 .padding(.top, 2)
+            }
+
+            // Фон и выключенный экран по подписке: говорим заранее, а не только когда звук остановился
+            if showsBackgroundOffer {
+                Button {
+                    Haptics.impact(.light)
+                    onShowPaywall()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(language.pick(
+                            hy: "Ֆոնում և անջատված էկրանով լսելը՝ Luys Premium-ով",
+                            ru: "В фоне и с выключенным экраном: с Luys Premium",
+                            en: "Background and screen-off listening: Luys Premium"
+                        ))
+                        .font(PaperFont.font(size: 12, weight: .medium))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundColor(Paper.gold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Paper.gold.opacity(0.10))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Paper.gold.opacity(0.35), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(ScaleButtonStyle())
             }
         }
         .padding(18)

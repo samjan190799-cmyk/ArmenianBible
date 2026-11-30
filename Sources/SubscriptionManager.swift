@@ -510,12 +510,6 @@ final class SubscriptionManager: ObservableObject {
         return !category.isPremiumRequired
     }
     
-    /// Проверка доступа к аудио Нарекаци (Глава 1 бесплатна для всех, остальные 2-95 требуют Premium)
-    func canPlayNarekAudio(prayerId: Int) -> Bool {
-        if isPremium { return true }
-        return prayerId <= 1
-    }
-    
     private let kDailyAiBonusKey = "daily_ai_bonus_reward_count_key"
     private let kPermanentBonusAiQuestionsKey = "permanent_bonus_ai_questions_accumulated_key"
     
