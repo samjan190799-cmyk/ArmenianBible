@@ -56,14 +56,15 @@ struct BibleVerseText: Identifiable, Codable, Hashable {
         switch language {
         case .armenian:
             // Выбираем перевод по настройке пользователя
+            // (старые сохранения в Избранном могли сохраниться с пометками базы, поэтому чистим и здесь)
             switch BibleManager.shared.armenianEdition {
             case .ararat:
-                return textHyArarat.isEmpty ? textHy : textHyArarat
+                return VerseTextCleaner.clean(textHyArarat.isEmpty ? textHy : textHyArarat)
             case .echmiadzin, .grabar:
-                return textHy
+                return VerseTextCleaner.clean(textHy)
             }
-        case .russian: return textRu
-        case .english: return textEn
+        case .russian: return VerseTextCleaner.clean(textRu)
+        case .english: return VerseTextCleaner.clean(textEn)
         }
     }
     
@@ -105,6 +106,12 @@ class BibleDatabase {
     private func columnText(_ statement: OpaquePointer?, _ index: Int32) -> String {
         guard let statement, let cStr = sqlite3_column_text(statement, index) else { return "" }
         return String(cString: cStr)
+    }
+
+    /// Текст стиха из базы без служебных пометок ({nl}, {was}, примечания переводчиков), см. VerseTextCleaner.
+    /// Так он попадает и на экран, и в Избранное, и на виджет, и в поиск.
+    private func verseText(_ statement: OpaquePointer?, _ index: Int32) -> String {
+        VerseTextCleaner.clean(columnText(statement, index))
     }
     
     private init() {
@@ -293,10 +300,10 @@ class BibleDatabase {
             while sqlite3_step(statement) == SQLITE_ROW {
                 let id = Int(sqlite3_column_int(statement, 0))
                 let verseNum = Int(sqlite3_column_int(statement, 1))
-                let textHy = columnText(statement, 2)
-                let textRu = columnText(statement, 3)
-                let textEn = columnText(statement, 4)
-                let textHyArarat = columnText(statement, 5)
+                let textHy = verseText(statement, 2)
+                let textRu = verseText(statement, 3)
+                let textEn = verseText(statement, 4)
+                let textHyArarat = verseText(statement, 5)
                 
                 let verse = BibleVerseText(
                     id: id,
@@ -338,10 +345,10 @@ class BibleDatabase {
             
             if sqlite3_step(statement) == SQLITE_ROW {
                 let id = Int(sqlite3_column_int(statement, 0))
-                let textHy = columnText(statement, 1)
-                let textRu = columnText(statement, 2)
-                let textEn = columnText(statement, 3)
-                let textHyArarat = columnText(statement, 4)
+                let textHy = verseText(statement, 1)
+                let textRu = verseText(statement, 2)
+                let textEn = verseText(statement, 3)
+                let textHyArarat = verseText(statement, 4)
                 
                 verseText = BibleVerseText(
                     id: id,
@@ -426,10 +433,10 @@ class BibleDatabase {
                 let chapter = Int(sqlite3_column_int(statement, 4))
                 let verseNum = Int(sqlite3_column_int(statement, 5))
                 
-                let textHy = columnText(statement, 6)
-                let textRu = columnText(statement, 7)
-                let textEn = columnText(statement, 8)
-                let textHyArarat = columnText(statement, 9)
+                let textHy = verseText(statement, 6)
+                let textRu = verseText(statement, 7)
+                let textEn = verseText(statement, 8)
+                let textHyArarat = verseText(statement, 9)
                 
                 let bookName: String
                 let displayedText: String
@@ -521,10 +528,10 @@ class BibleDatabase {
                 let bNameEn = columnText(statement, 3)
                 let chapter = Int(sqlite3_column_int(statement, 4))
                 let verseNum = Int(sqlite3_column_int(statement, 5))
-                let textHy = columnText(statement, 6)
-                let textRu = columnText(statement, 7)
-                let textEn = columnText(statement, 8)
-                let textHyArarat = columnText(statement, 9)
+                let textHy = verseText(statement, 6)
+                let textRu = verseText(statement, 7)
+                let textEn = verseText(statement, 8)
+                let textHyArarat = verseText(statement, 9)
 
                 // Обрывок, зачин речи, перечень или пересказ события: пропускаем
                 guard VerseQuality.isMeaningful(textHy: textHy, textRu: textRu, textEn: textEn) else { continue }
@@ -610,8 +617,8 @@ class BibleDatabase {
             sqlite3_bind_int(statement, 4, Int32(verse))
             
             if sqlite3_step(statement) == SQLITE_ROW {
-                let textHy = columnText(statement, 0)
-                let textHyArarat = columnText(statement, 1)
+                let textHy = verseText(statement, 0)
+                let textHyArarat = verseText(statement, 1)
                 result = (textHy: textHy, textHyArarat: textHyArarat)
             }
         }
