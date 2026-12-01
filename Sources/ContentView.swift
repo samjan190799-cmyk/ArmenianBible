@@ -341,16 +341,11 @@ struct HomeView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
-                    // MARK: - Шапка: дата и кнопка настроек
-                    HStack(alignment: .center) {
-                        Text(todayTitle.uppercased())
-                            .font(PaperFont.font(size: 13, weight: .medium))
-                            .tracking(1.4)
-                            .foregroundColor(Paper.inkSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-
-                        Spacer()
+                    // MARK: - Шапка: дата с подсказками по очереди (HomeHeaderTicker.swift) и кнопка настроек
+                    HStack(alignment: .center, spacing: 12) {
+                        HomeHeaderTicker(dateTitle: todayTitle, language: manager.appLanguage) { hint in
+                            openHint(hint)
+                        }
 
                         Button {
                             triggerHaptic(.light)
@@ -794,6 +789,28 @@ struct HomeView: View {
         }
     }
     
+    // MARK: - Подсказка из шапки (HomeHints.swift)
+    private func openHint(_ hint: HomeHint) {
+        triggerHaptic(.soft)
+        switch hint.target {
+        case let .reading(bookId, chapter, verse):
+            manager.openBibleReader(bookId: bookId, chapter: chapter, verse: verse)
+        case .narek: manager.openNarekatsi()
+        case .assistant: manager.activeTabSelection = 2
+        case .prayerHours: isShowingPrayerHours = true
+        case .readingPlans: isShowingReadingPlans = true
+        case .puzzle: isShowingPuzzle = true
+        case .quiz: isShowingQuiz = true
+        case .tree: isShowingPomegranateSanctuary = true
+        case .candle: isShowingSanctuary = true
+        case .calendar: isShowingCalendar = true
+        case .consolation: isShowingConsolation = true
+        case .manuscript: isShowingCodex = true
+        case .map: isShowingSanctuaryMap = true
+        case .nativity: isShowingNativity = true
+        }
+    }
+
     // MARK: - Разделы главного экрана (переставляются за ручку: HomeSectionReorder.swift)
 
     @ViewBuilder

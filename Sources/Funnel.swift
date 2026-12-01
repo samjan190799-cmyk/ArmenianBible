@@ -36,6 +36,10 @@ enum Funnel {
 
     /// Событие с параметрами из белого списка. Вызывается откуда угодно: само уходит на свою очередь
     static func track(_ name: String, _ params: [String: String] = [:]) {
+        // Привычки для подсказок на Главной (HomeHints.swift): остаются на телефоне и не зависят от того, включена ли статистика
+        if name == "feature_used", let feature = params["feature"] {
+            HabitLog.record(feature: feature)
+        }
         guard AIProxy.isConfigured, isEnabled, !isSimulator else { return }
         let event: [String: Any] = ["name": name, "params": params, "ts": Int(Date().timeIntervalSince1970)]
         queue.async {
