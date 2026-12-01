@@ -53,6 +53,11 @@ final class CandleManager: ObservableObject {
     /// Форма свечи сама запускает остров, когда свеча долетит до него: анимация «свеча взлетает в остров»
     var defersIslandStart = false
 
+    /// Человек уже зажигал свечу (для подсказок на Главной)
+    var hasEverLit: Bool {
+        !activeCandles.isEmpty || UserDefaults.standard.object(forKey: kLastFreeCandleDateKey) != nil
+    }
+
     // MARK: - Проверка доступности бесплатной свечи дня
     func checkDailyFreeStatus() {
         guard let lastDate = UserDefaults.standard.object(forKey: kLastFreeCandleDateKey) as? Date else {

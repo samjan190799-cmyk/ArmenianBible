@@ -683,6 +683,12 @@ struct HomeView: View {
             isShowingRecap: $isShowingRecap,
             colorScheme: manager.appearanceMode.colorScheme
         ))
+        .modifier(HomeVisitMarks(
+            candle: isShowingSanctuary,
+            manuscript: isShowingCodex,
+            quiz: isShowingQuiz,
+            calendar: isShowingCalendar
+        ))
         .onReceive(PomegranateTreeManager.shared.$isShowingSanctuarySheet) { show in
             if show {
                 isShowingPomegranateSanctuary = true
@@ -792,9 +798,12 @@ struct HomeView: View {
     // MARK: - Подсказка из шапки (HomeHints.swift)
     private func openHint(_ hint: HomeHint) {
         triggerHaptic(.soft)
+        HabitLog.markVisited(hint.target.section)
         switch hint.target {
         case let .reading(bookId, chapter, verse):
             manager.openBibleReader(bookId: bookId, chapter: chapter, verse: verse)
+        case .bible: manager.openBibleReader()
+        case .recap: isShowingRecap = true
         case .narek: manager.openNarekatsi()
         case .assistant: manager.activeTabSelection = 2
         case .prayerHours: isShowingPrayerHours = true

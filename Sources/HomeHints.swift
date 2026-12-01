@@ -7,10 +7,11 @@ import Foundation
 /// Автоматические события (`tree_task`, `tree_perfect_day`, `app_open`) выбором человека не считаются.
 enum HabitLog {
     enum Habit: String, CaseIterable {
-        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, assistant
+        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, assistant, calendar, recap
     }
 
     private static let storageKey = "luys_habits_v1"
+    private static let visitedKey = "luys_visited_sections_v1"
     private static let halfLifeDays: Double = 7
     private static let lock = NSLock()
 
@@ -30,11 +31,14 @@ enum HabitLog {
         case "sanctuary_map": return Habit.map
         case "nativity": return .nativity
         case "ai_question": return .assistant
+        case "recap_opened": return .recap
         default: return nil
         }
     }
 
     static func record(feature: String, now: Date = Date()) {
+        // Вкладку помощника открыли, но ничего не спросили: это не привычка, но раздел уже не новый
+        if feature == "tab_ai" { markVisited(.assistant) }
         guard let habit = habit(forFeature: feature) else { return }
         lock.lock()
         defer { lock.unlock() }
@@ -42,6 +46,24 @@ enum HabitLog {
         let value = decayed(stored[habit.rawValue], now: now) + 1
         stored[habit.rawValue] = [value, now.timeIntervalSince1970]
         UserDefaults.standard.set(stored, forKey: storageKey)
+    }
+
+    /// Раздел открывали хотя бы раз: больше не предлагаем его как новый
+    static func markVisited(_ habit: Habit) {
+        lock.lock()
+        defer { lock.unlock() }
+        var list = UserDefaults.standard.stringArray(forKey: visitedKey) ?? []
+        guard !list.contains(habit.rawValue) else { return }
+        list.append(habit.rawValue)
+        UserDefaults.standard.set(list, forKey: visitedKey)
+    }
+
+    /// Разделы, где человек уже бывал: отмеченные и те, по которым есть привычка
+    static func visited() -> Set<Habit> {
+        lock.lock()
+        defer { lock.unlock() }
+        let marked = UserDefaults.standard.stringArray(forKey: visitedKey) ?? []
+        return Set((marked + Array(load().keys)).compactMap { Habit(rawValue: $0) })
     }
 
     /// Интерес к разделам на сейчас. Раздела нет в ответе — человек им не пользовался
@@ -71,7 +93,28 @@ enum HabitLog {
 // MARK: - Подсказка в шапке Главной
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
-    case narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, assistant
+    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, assistant, recap
+
+    /// Какой раздел открывает подсказка
+    var section: HabitLog.Habit {
+        switch self {
+        case .reading, .bible: return .reading
+        case .narek: return .narek
+        case .prayerHours: return .prayerHours
+        case .readingPlans: return .plan
+        case .puzzle: return .puzzle
+        case .quiz: return .quiz
+        case .tree: return .tree
+        case .candle: return .candle
+        case .calendar: return .calendar
+        case .consolation: return .consolation
+        case .manuscript: return .manuscript
+        case .map: return .map
+        case .nativity: return .nativity
+        case .assistant: return .assistant
+        case .recap: return .recap
+        }
+    }
 }
 
 struct HomeHint: Identifiable, Equatable {
@@ -85,22 +128,39 @@ struct HomeHint: Identifiable, Equatable {
 }
 
 // MARK: - Подбор подсказок
-/// Сначала то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым).
-/// Если своего меньше трёх, добавляется незнакомый раздел: каждый день начиная с другого.
+/// Своё — то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым), и в каждом круге
+/// раздел, где он ещё не был. Если своего меньше трёх, новыми разделами круг добирается до трёх.
 @MainActor
 enum HomeHintEngine {
-    static let maxHints = 3
+    static let maxOwnHints = 3
+    /// С какого нового раздела начинать следующий круг
+    private static let cursorKey = "luys_hint_new_cursor_v1"
 
     static func hints(language: AppLanguage, now: Date = Date()) -> [HomeHint] {
         let weights = HabitLog.weights(now: now)
         let own = ownHints(language: language, weights: weights, now: now)
             .sorted { $0.score > $1.score }
-            .prefix(maxHints)
+            .prefix(maxOwnHints)
             .map { $0.hint }
-        guard own.count < maxHints else { return own }
-        let fresh = discoveries(language: language, weights: weights, now: now)
+        let candidates = discoveries(language: language, now: now)
             .filter { candidate in !own.contains { $0.target == candidate.target } }
-        return own + Array(fresh.prefix(maxHints - own.count))
+        let fresh = takeInTurn(candidates, count: max(1, maxOwnHints - own.count))
+        guard let first = own.first else { return fresh }
+        // Самое важное своё первым, сразу за ним новое: до конца круга досматривают не все
+        var round = [first]
+        round.append(contentsOf: fresh.prefix(1))
+        round.append(contentsOf: own.dropFirst())
+        round.append(contentsOf: fresh.dropFirst())
+        return round
+    }
+
+    /// Берёт следующие по очереди, чтобы все новые места показались, а не одно и то же
+    private static func takeInTurn(_ list: [HomeHint], count: Int) -> [HomeHint] {
+        guard !list.isEmpty else { return [] }
+        let start = max(0, UserDefaults.standard.integer(forKey: cursorKey))
+        let amount = min(count, list.count)
+        UserDefaults.standard.set((start + amount) % 10_000, forKey: cursorKey)
+        return (0..<amount).map { list[(start + $0) % list.count] }
     }
 
     private struct Ranked {
@@ -264,45 +324,57 @@ enum HomeHintEngine {
         return result
     }
 
-    /// Разделы, в которые человек ещё не заходил. Начало списка сдвигается каждый день
-    private static func discoveries(language: AppLanguage, weights: [HabitLog.Habit: Double], now: Date) -> [HomeHint] {
+    /// Разделы, где человек ещё не был
+    private static func discoveries(language: AppLanguage, now: Date) -> [HomeHint] {
         let caption = language.pick(hy: "Փորձեք", ru: "Попробуйте", en: "Try this")
-        func hint(_ id: String, _ symbol: String, _ title: String, _ target: HomeHintTarget) -> HomeHint {
-            HomeHint(id: "new_\(id)", symbol: symbol, caption: caption, title: title, target: target)
+        let visited = HabitLog.visited()
+        var result: [HomeHint] = []
+        func add(_ symbol: String, _ title: String, _ target: HomeHintTarget) {
+            let section = target.section
+            guard !visited.contains(section), !hasTraces(section) else { return }
+            result.append(HomeHint(id: "new_\(section.rawValue)", symbol: symbol, caption: caption, title: title, target: target))
         }
 
-        var list: [(HabitLog.Habit, HomeHint)] = [
-            (.prayerHours, hint("prayer", "hands.sparkles",
-                                language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)),
-            (.puzzle, hint("puzzle", "puzzlepiece.extension",
-                           language.pick(hy: "Հավաքեք համարը", ru: "Соберите стих", en: "Verse puzzle"), .puzzle)),
-            (.consolation, hint("consolation", "heart.text.square",
-                                language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"), .consolation)),
-            (.narek, hint("narek", "headphones",
-                          language.pick(hy: "Լսեք Նարեկացի", ru: "Послушайте Нарекаци", en: "Listen to Narekatsi"), .narek)),
-            (.tree, hint("tree", "leaf", "pomegranate_sanctuary_title".localized(for: language), .tree)),
-            (.quiz, hint("quiz", "questionmark.circle", "quiz_title".localized(for: language), .quiz)),
-            (.map, hint("map", "map",
-                        language.pick(hy: "Սրբավայրերի քարտեզ", ru: "Карта святынь", en: "Map of Sanctuaries"), .map))
-        ]
-        // Мультфильм о Рождестве к месту с декабря по Крещение
+        // Мультфильм о Рождестве к месту в декабре и январе
         let month = Calendar(identifier: .gregorian).component(.month, from: now)
         if month == 12 || month == 1 {
-            list.insert((.nativity, hint("nativity", "star",
-                                         language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"), .nativity)), at: 0)
+            add("star", language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"), .nativity)
         }
+        add("hands.sparkles", language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)
+        add("puzzlepiece.extension", language.pick(hy: "Հավաքեք համարը", ru: "Соберите стих", en: "Verse puzzle"), .puzzle)
+        add("heart.text.square", language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"), .consolation)
+        add("headphones", language.pick(hy: "Լսեք Նարեկացի", ru: "Послушайте Нарекаци", en: "Listen to Narekatsi"), .narek)
+        add("leaf", "pomegranate_sanctuary_title".localized(for: language), .tree)
+        add("map", language.pick(hy: "Սրբավայրերի քարտեզ", ru: "Карта святынь", en: "Map of Sanctuaries"), .map)
+        add("flame", language.pick(hy: "Վառել մոմ", ru: "Зажечь свечу", en: "Light a candle"), .candle)
+        add("questionmark.circle", "quiz_title".localized(for: language), .quiz)
+        add("book.closed", language.pick(hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran"), .manuscript)
+        add("calendar.badge.clock", "reading_plans_title".localized(for: language), .readingPlans)
+        add("calendar", "church_calendar_title".localized(for: language), .calendar)
+        add("sparkles", language.pick(hy: "Հարցրեք օգնականին", ru: "Спросите помощника", en: "Ask the assistant"), .assistant)
+        add("book", language.pick(hy: "Բացեք Աստվածաշունչը", ru: "Откройте Библию", en: "Open the Bible"), .bible)
+        add("chart.bar", language.pick(hy: "Իմ ճանապարհը Luys-ի հետ", ru: "Мой путь с Luys", en: "My journey with Luys"), .recap)
+        return result
+    }
 
-        // Незнакомое: нет привычки, а у Нарека и игры ещё и нет сохранённого прогресса
-        var fresh: [HomeHint] = []
-        for (habit, candidate) in list where weights[habit] == nil {
-            if habit == .narek, NarekAudioPlayer.shared.savedTimeSeconds >= 20 { continue }
-            if habit == .puzzle, VersePuzzleStore.shared.completedLevels > 0 { continue }
-            fresh.append(candidate)
+    /// Человек бывал в разделе ещё до того, как приложение стало это запоминать: видно по сохранённому
+    private static func hasTraces(_ section: HabitLog.Habit) -> Bool {
+        let defaults = UserDefaults.standard
+        switch section {
+        case .reading: return BibleManager.shared.readingProgress.lastLocation != nil
+        case .narek: return NarekAudioPlayer.shared.savedTimeSeconds >= 20
+        case .puzzle: return VersePuzzleStore.shared.releasedLevels > 0 || VersePuzzleStore.shared.completedLevels > 0
+        case .quiz: return BibleManager.shared.quizBestScore > 0
+        case .plan: return ReadingPlanManager.shared.activePlanId != nil || !ReadingPlanManager.shared.completedDays.isEmpty
+        case .prayerHours: return PrayerHoursStore.hasHistory
+        case .candle: return CandleManager.shared.hasEverLit
+        case .manuscript: return !ManuscriptLibrary.shared.pages.isEmpty
+        case .consolation: return defaults.string(forKey: "taste_narek_consolation_date") != nil
+        case .tree: return PomegranateTreeManager.shared.perfectDays > 0
+        case .assistant: return !AIChatStore.shared.summaries.isEmpty
+        case .nativity: return defaults.object(forKey: "nativity_offer_last") != nil
+        case .map, .calendar, .recap: return false
         }
-
-        guard !fresh.isEmpty else { return [] }
-        let start = abs(VersePuzzleLogic.dayNumber(for: now)) % fresh.count
-        return Array(fresh[start...] + fresh[..<start])
     }
 
     /// День в том же виде, в каком его записывает план чтения (`ReadingPlanManager.recordStreakForToday`)

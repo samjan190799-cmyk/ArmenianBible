@@ -1,6 +1,23 @@
 import SwiftUI
 import UIKit
 
+// MARK: - Отметки «здесь уже бывал»
+/// Открытие этих окон нигде не записывается, поэтому отмечаем его с Главной: открытое больше не предлагается как новое
+struct HomeVisitMarks: ViewModifier {
+    let candle: Bool
+    let manuscript: Bool
+    let quiz: Bool
+    let calendar: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: candle) { if $0 { HabitLog.markVisited(.candle) } }
+            .onChange(of: manuscript) { if $0 { HabitLog.markVisited(.manuscript) } }
+            .onChange(of: quiz) { if $0 { HabitLog.markVisited(.quiz) } }
+            .onChange(of: calendar) { if $0 { HabitLog.markVisited(.calendar) } }
+    }
+}
+
 // MARK: - Шапка Главной: дата и подсказки по очереди
 /// При открытии всегда сначала дата. Потом она улетает вверх, а снизу на её место встаёт кнопка-подсказка
 /// (HomeHints.swift); после подсказок снова дата, и по кругу. Если включён VoiceOver, дата стоит на месте:

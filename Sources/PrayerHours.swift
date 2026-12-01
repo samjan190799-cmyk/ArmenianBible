@@ -256,6 +256,11 @@ final class PrayerHoursStore: ObservableObject {
         PrayerHour.allCases.contains { UserDefaults.standard.bool(forKey: enabledKey($0)) }
     }
 
+    /// Человек уже пользовался разделом: включал напоминание или хоть раз отмечал молитву
+    static var hasHistory: Bool {
+        hasEnabledReminders || UserDefaults.standard.object(forKey: "prayer_hours_done_day_v1") != nil
+    }
+
     /// Напоминания для планировщика. Повторяющиеся: в системе каждое занимает одну запись из 64 возможных
     static func reminderRequests(language: AppLanguage) -> [UNNotificationRequest] {
         let defaults = UserDefaults.standard
