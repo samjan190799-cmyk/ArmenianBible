@@ -88,6 +88,7 @@ targets:
       - path: Widget
       - path: Sources/BibleVerse.swift
       - path: Sources/BibleModels.swift
+      - path: Sources/VerseTextCleaner.swift
       - path: Sources/AppGroupConstants.swift
       - path: Sources/AppTypes.swift
       - path: Sources/WidgetTypes.swift

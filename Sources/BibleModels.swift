@@ -80,14 +80,14 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
         let savedLang = AppGroupConstants.sharedDefaults.string(forKey: "app_language")
         let lang = savedLang ?? Bundle.main.preferredLocalizations.first ?? "hy"
         if lang.hasPrefix("ru") || lang == "russian" {
-            return textRu
+            return VerseTextCleaner.clean(textRu)
         } else if lang.hasPrefix("en") || lang == "english" {
-            return textEn
+            return VerseTextCleaner.clean(textEn)
         } else {
             if isAraratEditionSelected() && !textHyArarat.isEmpty {
-                return textHyArarat
+                return VerseTextCleaner.clean(textHyArarat)
             }
-            return textHy
+            return VerseTextCleaner.clean(textHy)
         }
     }
     
@@ -104,14 +104,15 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
     }
     
     func text(for language: AppLanguage) -> String {
+        // Старые сохранения (Избранное, заметки, закреплённый стих) могли сохраниться вместе со служебными пометками базы
         switch language {
         case .armenian:
             if isAraratEditionSelected() && !textHyArarat.isEmpty {
-                return textHyArarat
+                return VerseTextCleaner.clean(textHyArarat)
             }
-            return textHy
-        case .russian: return textRu
-        case .english: return textEn
+            return VerseTextCleaner.clean(textHy)
+        case .russian: return VerseTextCleaner.clean(textRu)
+        case .english: return VerseTextCleaner.clean(textEn)
         }
     }
     
@@ -291,14 +292,15 @@ struct VerseAnnotation: Identifiable, Codable, Hashable {
     }
     
     func text(for language: AppLanguage) -> String {
+        // Старые сохранения (Избранное, заметки, закреплённый стих) могли сохраниться вместе со служебными пометками базы
         switch language {
         case .armenian:
             if isAraratEditionSelected() && !textHyArarat.isEmpty {
-                return textHyArarat
+                return VerseTextCleaner.clean(textHyArarat)
             }
-            return textHy
-        case .russian: return textRu
-        case .english: return textEn
+            return VerseTextCleaner.clean(textHy)
+        case .russian: return VerseTextCleaner.clean(textRu)
+        case .english: return VerseTextCleaner.clean(textEn)
         }
     }
     

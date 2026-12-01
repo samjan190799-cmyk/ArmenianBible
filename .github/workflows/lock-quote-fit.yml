@@ -40,7 +40,7 @@ jobs:
           xcrun --sdk iphonesimulator swiftc -O \
             -target arm64-apple-ios17.0-simulator \
             Sources/AppTypes.swift Sources/AppGroupConstants.swift Sources/BibleVerse.swift Sources/BibleModels.swift \
-            Sources/WidgetTypes.swift Sources/WidgetPosterStyle.swift Sources/QuoteMood.swift Sources/QuoteTier.swift \
+            Sources/VerseTextCleaner.swift Sources/WidgetTypes.swift Sources/WidgetPosterStyle.swift Sources/QuoteMood.swift Sources/QuoteTier.swift \
             Sources/QuoteRotation.swift Sources/ArmenianText.swift Sources/LockScreenQuoteViews.swift Sources/KhachkarCross.swift \
             Sources/BibleVerseDatabase*.swift Tools/LockQuoteFitTest/main.swift \
             -o "$RUNNER_TEMP/lockfit"

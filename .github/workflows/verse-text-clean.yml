@@ -1,0 +1,41 @@
+name: Verse Text Clean
+
+# Настоящий Swift-код очистки стихов (Sources/VerseTextCleaner.swift) гоняется по всей базе Библии:
+# в тексте не должно остаться служебных пометок ({nl}, {was}, примечаний переводчиков), стихи не должны опустеть.
+# В TestFlight ничего не отправляет: пуш в feat/** и вручную.
+on:
+  push:
+    branches: [ "feat/**" ]
+    paths:
+      - "Sources/VerseTextCleaner.swift"
+      - "Sources/bible.db"
+      - "Tools/VerseTextCleanCheck/**"
+      - ".github/workflows/verse-text-clean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    name: Очистка стихов (вся база)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Компиляция
+        run: |
+          swiftc -O Sources/VerseTextCleaner.swift Tools/VerseTextCleanCheck/main.swift -o "$RUNNER_TEMP/verse-clean-check"
+
+      - name: Запуск на всей базе
+        run: |
+          "$RUNNER_TEMP/verse-clean-check" "$GITHUB_WORKSPACE/Sources/bible.db"
