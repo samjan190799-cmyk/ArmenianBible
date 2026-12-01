@@ -110,7 +110,7 @@ class BibleDatabase {
 
     /// Текст стиха из базы без служебных пометок ({nl}, {was}, примечания переводчиков), см. VerseTextCleaner.
     /// Так он попадает и на экран, и в Избранное, и на виджет, и в поиск.
-    private func verseText(_ statement: OpaquePointer?, _ index: Int32) -> String {
+    private func verseColumn(_ statement: OpaquePointer?, _ index: Int32) -> String {
         VerseTextCleaner.clean(columnText(statement, index))
     }
     
@@ -300,10 +300,10 @@ class BibleDatabase {
             while sqlite3_step(statement) == SQLITE_ROW {
                 let id = Int(sqlite3_column_int(statement, 0))
                 let verseNum = Int(sqlite3_column_int(statement, 1))
-                let textHy = verseText(statement, 2)
-                let textRu = verseText(statement, 3)
-                let textEn = verseText(statement, 4)
-                let textHyArarat = verseText(statement, 5)
+                let textHy = verseColumn(statement, 2)
+                let textRu = verseColumn(statement, 3)
+                let textEn = verseColumn(statement, 4)
+                let textHyArarat = verseColumn(statement, 5)
                 
                 let verse = BibleVerseText(
                     id: id,
@@ -345,10 +345,10 @@ class BibleDatabase {
             
             if sqlite3_step(statement) == SQLITE_ROW {
                 let id = Int(sqlite3_column_int(statement, 0))
-                let textHy = verseText(statement, 1)
-                let textRu = verseText(statement, 2)
-                let textEn = verseText(statement, 3)
-                let textHyArarat = verseText(statement, 4)
+                let textHy = verseColumn(statement, 1)
+                let textRu = verseColumn(statement, 2)
+                let textEn = verseColumn(statement, 3)
+                let textHyArarat = verseColumn(statement, 4)
                 
                 verseText = BibleVerseText(
                     id: id,
@@ -433,10 +433,10 @@ class BibleDatabase {
                 let chapter = Int(sqlite3_column_int(statement, 4))
                 let verseNum = Int(sqlite3_column_int(statement, 5))
                 
-                let textHy = verseText(statement, 6)
-                let textRu = verseText(statement, 7)
-                let textEn = verseText(statement, 8)
-                let textHyArarat = verseText(statement, 9)
+                let textHy = verseColumn(statement, 6)
+                let textRu = verseColumn(statement, 7)
+                let textEn = verseColumn(statement, 8)
+                let textHyArarat = verseColumn(statement, 9)
                 
                 let bookName: String
                 let displayedText: String
@@ -528,10 +528,10 @@ class BibleDatabase {
                 let bNameEn = columnText(statement, 3)
                 let chapter = Int(sqlite3_column_int(statement, 4))
                 let verseNum = Int(sqlite3_column_int(statement, 5))
-                let textHy = verseText(statement, 6)
-                let textRu = verseText(statement, 7)
-                let textEn = verseText(statement, 8)
-                let textHyArarat = verseText(statement, 9)
+                let textHy = verseColumn(statement, 6)
+                let textRu = verseColumn(statement, 7)
+                let textEn = verseColumn(statement, 8)
+                let textHyArarat = verseColumn(statement, 9)
 
                 // Обрывок, зачин речи, перечень или пересказ события: пропускаем
                 guard VerseQuality.isMeaningful(textHy: textHy, textRu: textRu, textEn: textEn) else { continue }
@@ -617,8 +617,8 @@ class BibleDatabase {
             sqlite3_bind_int(statement, 4, Int32(verse))
             
             if sqlite3_step(statement) == SQLITE_ROW {
-                let textHy = verseText(statement, 0)
-                let textHyArarat = verseText(statement, 1)
+                let textHy = verseColumn(statement, 0)
+                let textHyArarat = verseColumn(statement, 1)
                 result = (textHy: textHy, textHyArarat: textHyArarat)
             }
         }
