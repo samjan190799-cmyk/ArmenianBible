@@ -47,12 +47,7 @@ final class AIChatStore: ObservableObject {
 
         loadIndex()
         migrateLegacyChatIfNeeded()
-
-        // Открывается последняя беседа: как раньше открывался единственный чат
-        if let latest = summaries.max(by: { $0.updatedAt < $1.updatedAt }) {
-            currentID = latest.id
-            messages = loadMessages(latest.id)
-        }
+        // Приложение открывается с чистым новым чатом, прежние беседы лежат в истории
     }
 
     // MARK: - Чтение

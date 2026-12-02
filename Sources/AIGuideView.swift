@@ -82,6 +82,7 @@ struct AIGuideView: View {
                         LazyVStack(spacing: 16) {
                             if store.messages.isEmpty {
                                 chatWelcomeView
+                                    .id("welcomeTop")
                             } else {
                                 ForEach(store.messages) { msg in
                                     AIChatBubbleRow(
@@ -133,15 +134,20 @@ struct AIGuideView: View {
                         .padding(.bottom, 12)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: store.messages.count) { _ in
+                    .onChange(of: store.messages.count) { count in
+                        guard count > 0 else { return }
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                             proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
                         }
                     }
                     .onChange(of: store.currentID) { _ in
-                        // Другая беседа: сразу к последнему сообщению, без анимации
+                        // Другая беседа: сразу к последнему сообщению, без анимации. Новый чат виден с начала
                         DispatchQueue.main.async {
-                            proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
+                            if store.messages.isEmpty {
+                                proxy.scrollTo("welcomeTop", anchor: .top)
+                            } else {
+                                proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
+                            }
                         }
                     }
                     .onChange(of: memoryNoteTick) { _ in
@@ -197,6 +203,7 @@ struct AIGuideView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCopiedToast)
             }
         }
+        .modifier(AIFreshChatOnOpen(store: store))
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "ai")
         }
@@ -724,5 +731,43 @@ extension AIGuideView {
     
     private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         manager.triggerHapticImpact(style)
+    }
+}
+
+// MARK: - Чистый чат при открытии
+/// Вкладка помощника открывается с новым чатом, прежние беседы остаются в истории. Так же после возвращения
+/// в приложение, если человека не было дольше десяти минут (на короткий выход за цитатой чат не теряется).
+/// Исключения: ответ ещё идёт или пришёл, пока человека не было
+private struct AIFreshChatOnOpen: ViewModifier {
+    @ObservedObject var store: AIChatStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var leftTabAt: Date? = nil
+    @State private var backgroundedAt: Date? = nil
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                startFresh(leftAt: leftTabAt)
+            }
+            .onDisappear {
+                leftTabAt = Date()
+            }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background {
+                    backgroundedAt = Date()
+                } else if phase == .active, let since = backgroundedAt {
+                    backgroundedAt = nil
+                    if Date().timeIntervalSince(since) > 600 {
+                        startFresh(leftAt: since)
+                    }
+                }
+            }
+    }
+
+    private func startFresh(leftAt: Date?) {
+        guard !store.isPending(store.currentID) else { return }
+        // Ответ пришёл, пока человека не было: сначала даём его прочитать
+        if let leftAt, let last = store.messages.last, !last.isUser, last.timestamp > leftAt { return }
+        store.startNewChat()
     }
 }
