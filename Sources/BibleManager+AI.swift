@@ -269,8 +269,9 @@ extension BibleManager {
     }
     
     // MARK: - Духовный ответчик ИИ по Библии
-    /// `history` — прошлые реплики этой же беседы (без нового вопроса): ИИ видит их как контекст
-    func askBibleAI(question: String, history: [AIChatMessage] = [], completion: @escaping (Result<BibleAnswer, Error>) -> Void) {
+    /// `history` — прошлые реплики этой же беседы (без нового вопроса): ИИ видит их как контекст.
+    /// `pastContext` — найденное на телефоне в других беседах (AIChatRecall.swift), пусто, если не прикладываем
+    func askBibleAI(question: String, history: [AIChatMessage] = [], pastContext: String = "", completion: @escaping (Result<BibleAnswer, Error>) -> Void) {
         let toneGuidance = aiTheologicalTone.promptGuidance(for: appLanguage)
         let contextBlock = BibleManager.conversationContext(from: history, language: appLanguage)
         // Указания и память человека уходят отдельно, в поле system (см. AIMemoryProtocol.swift)
@@ -295,7 +296,7 @@ extension BibleManager {
             prompt = "You are a Bible expert and spiritual guide. The user asks: \"\(question)\". \(toneGuidance) Provide a \(detail)wise, and comforting answer in English based on the Holy Scriptures. At the very end of your response, include one key Bible verse in the following exact format:\nVERSE_START\n[Verse Text] | [Reference]\nVERSE_END"
         }
 
-        generateTextFromAI(prompt: contextBlock + prompt, systemPrompt: memory.system, task: .chat) { [weak self] result in
+        generateTextFromAI(prompt: pastContext + contextBlock + prompt, systemPrompt: memory.system, task: .chat) { [weak self] result in
             guard let self = self else { return }
             switch result {
             case .success(let rawText):

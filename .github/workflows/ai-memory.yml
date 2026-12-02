@@ -1,6 +1,6 @@
 name: AI Memory Check
 
-# Настоящий Swift-код памяти ИИ-чата (разбор ответа, хранилище, лимиты запроса) без симулятора и без сети.
+# Настоящий Swift-код памяти ИИ-чата (разбор ответа, хранилище, поиск по прошлым беседам, лимиты запроса) без симулятора и без сети.
 # В TestFlight ничего не отправляет: пуш в feat/** и вручную.
 on:
   push:
@@ -8,6 +8,7 @@ on:
     paths:
       - "Sources/AIMemoryProtocol.swift"
       - "Sources/AIMemoryStore.swift"
+      - "Sources/AIChatRecall.swift"
       - "Tools/AIMemoryCheck/**"
       - ".github/workflows/ai-memory.yml"
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
 
       - name: Компиляция
         run: |
-          swiftc -O Sources/AIMemoryProtocol.swift Sources/AIMemoryStore.swift Tools/AIMemoryCheck/main.swift -o "$RUNNER_TEMP/ai-memory-check"
+          swiftc -O Sources/AIMemoryProtocol.swift Sources/AIMemoryStore.swift Sources/AIChatRecall.swift Tools/AIMemoryCheck/main.swift -o "$RUNNER_TEMP/ai-memory-check"
 
       - name: Проверки
         run: |

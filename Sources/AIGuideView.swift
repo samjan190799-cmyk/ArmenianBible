@@ -513,17 +513,31 @@ extension AIGuideView {
         }
         let targetChatID = chatID
 
-        manager.askBibleAI(question: trimmed, history: history) { result in
+        Task { @MainActor in
+            // Что вспомнить из других бесед (и, в первый раз, спросить об этом согласие)
+            let past = await recallPastChats(question: trimmed, excluding: targetChatID)
+            sendToAI(trimmed, history: history, past: past, chatID: targetChatID)
+        }
+    }
+
+    /// Сам запрос к ИИ и всё, что делается с ответом
+    private func sendToAI(_ question: String, history: [AIChatMessage], past: AIRecallResult, chatID targetChatID: UUID) {
+        manager.askBibleAI(question: question, history: history, pastContext: past.block) { result in
             DispatchQueue.main.async {
                 self.store.setPending(false, for: targetChatID)
                 switch result {
                 case .success(let answer):
                     self.subscriptionManager.recordAiQuestionUsed()
-                    let aiMessage = AIChatMessage(
+                    var aiMessage = AIChatMessage(
                         isUser: false,
                         text: answer.answerText,
                         verse: answer.verse
                     )
+                    // Под ответом названы беседы, места из которых приложены к вопросу
+                    if !past.usedChatIDs.isEmpty {
+                        aiMessage.memoryNote = AIMemoryNote(recalledIDs: past.usedChatIDs)
+                        Funnel.track("feature_used", ["feature": "ai_recall_used"])
+                    }
                     // Ответ возвращается в ту беседу, где задан вопрос, даже если человек уже открыл другую
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
                         _ = self.store.addMessage(aiMessage, to: targetChatID)
@@ -531,7 +545,7 @@ extension AIGuideView {
                     if let reply = answer.memory {
                         let messageID = aiMessage.id
                         Task { @MainActor in
-                            await self.applyMemory(reply, messageID: messageID, chatID: targetChatID)
+                            await self.applyMemory(reply, messageID: messageID, chatID: targetChatID, recalled: past.usedChatIDs)
                         }
                     }
                 case .failure(let error):
@@ -542,11 +556,37 @@ extension AIGuideView {
             }
         }
     }
+
+    // MARK: - Прошлые беседы
+    /// Подходящие места из других бесед: только по подписке, при включённой памяти и после согласия.
+    /// Поиск идёт на телефоне и вне главного потока (AIChatRecall.swift)
+    @MainActor
+    private func recallPastChats(question: String, excluding chatID: UUID) async -> AIRecallResult {
+        let memory = AIMemoryStore.shared
+        let limit = AIChatRecall.limit(forQuestionLength: question.utf16.count)
+        guard limit > 0, SubscriptionManager.premiumSnapshot, memory.isEnabled, memory.recall != false else { return .empty }
+        let sources = store.recallSources(excluding: chatID)
+        guard !sources.isEmpty else { return .empty }
+
+        if memory.recall == nil {
+            // Спрашиваем один раз; без «да» прошлые беседы не отправляются. Пока человек не согласился на сам ИИ,
+            // не спрашиваем: два окна подряд на один вопрос ни к чему, спросим со следующего
+            guard AIServerConsent.isGiven else { return .empty }
+            if let agreed = await AIServerConsent.askRecall() {
+                memory.setRecall(agreed)
+            }
+        }
+        guard memory.recall == true else { return .empty }
+
+        return await Task.detached(priority: .userInitiated) {
+            AIChatRecall.result(question: question, chats: AIChatRecall.load(sources), now: Date(), limit: limit)
+        }.value
+    }
     
     // MARK: - Память и указания
     /// Выполняет то, о чём человек попросил в сообщении: «отвечай короче», «запомни, что…», «забудь…»
     @MainActor
-    private func applyMemory(_ reply: AIMemoryReply, messageID: UUID, chatID: UUID) async {
+    private func applyMemory(_ reply: AIMemoryReply, messageID: UUID, chatID: UUID, recalled: [UUID]) async {
         var commands = reply.commands
         var isDeclined = false
         // Без согласия хранить и отправлять ничего не запоминаем; забыть можно и без него
@@ -571,7 +611,8 @@ extension AIGuideView {
             removedCount: outcome.removed.count,
             needsPremium: outcome.needsPremium,
             isFull: outcome.isFull,
-            isDeclined: isDeclined
+            isDeclined: isDeclined,
+            recalledIDs: recalled
         )
         guard !note.isEmpty else { return }
         store.setMemoryNote(note, messageID: messageID, chatID: chatID)

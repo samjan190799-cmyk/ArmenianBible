@@ -17,7 +17,7 @@ enum AIServerConsent {
     static func ensure() async -> Bool {
         let language = BibleManager.shared.appLanguage
         // Новый армянский текст написал не носитель языка: его надо показать носителю до выпуска в App Store
-        return await ask(
+        let answer = await ask(
             storageKey: storageKey,
             title: language.pick(hy: "Հարց ԱԲ-ին", ru: "Вопрос к ИИ", en: "Question for AI"),
             message: language.pick(
@@ -26,12 +26,13 @@ enum AIServerConsent {
                 en: "To answer, your question (and, in the chat, the latest messages of the conversation) is sent through our server to Google Gemini. We don't store your questions or answers. Please don't include personal details such as your name, address or phone number."
             )
         )
+        return answer == true
     }
 
     /// Перед первой записью в память: что запомнено, хранится на телефоне и уходит ИИ с каждым вопросом чата
     static func ensureMemory() async -> Bool {
         let language = BibleManager.shared.appLanguage
-        return await ask(
+        let answer = await ask(
             storageKey: memoryStorageKey,
             title: language.pick(hy: "Օգնականի հիշողությունը", ru: "Память помощника", en: "Guide memory"),
             message: language.pick(
@@ -40,16 +41,37 @@ enum AIServerConsent {
                 en: "What you ask to be remembered is saved on this phone and sent with every chat question through our server to Google Gemini. You can delete it or switch it off at any time. Don't save anything that identifies you, such as your full name, address or phone number."
             )
         )
+        return answer == true
     }
 
-    private static func ask(storageKey: String, title: String, message: String) async -> Bool {
-        if UserDefaults.standard.bool(forKey: storageKey) { return true }
-        guard let presenter = topViewController(), !(presenter is UIAlertController) else { return false }
+    /// Перед тем как впервые приложить к вопросу места из прошлых бесед. nil: окно показать не удалось, спросим позже.
+    /// Ответ хранит AIMemoryStore (переключатель на экране «Память»)
+    static func askRecall() async -> Bool? {
+        // Предыдущее окно (согласие на ИИ) могло ещё не успеть закрыться
+        try? await Task.sleep(nanoseconds: 400_000_000)
         let language = BibleManager.shared.appLanguage
-        return await withCheckedContinuation { continuation in
+        return await ask(
+            storageKey: nil,
+            title: language.pick(hy: "Հիշե՞լ նախորդ զրույցները", ru: "Помнить прошлые беседы?", en: "Remember past conversations?"),
+            message: language.pick(
+                hy: "Հեռախոսն ինքը կգտնի ձեր նախորդ զրույցների համապատասխան հատվածները և նոր հարցի հետ մեր սերվերի միջոցով կուղարկի Google Gemini-ին՝ վերջին զրույցների ցանկի հետ միասին։ Զրույցները մնում են ձեր հեռախոսում։ Կարող եք անջատել «Հիշողություն» էկրանում։",
+                ru: "Телефон сам будет находить в ваших прошлых беседах подходящие места и вместе со списком последних бесед отправлять их с новым вопросом через наш сервер к Google Gemini. Сами беседы остаются на телефоне. Выключить можно на экране «Память».",
+                en: "Your phone will find related passages in your earlier conversations and send them, with a list of recent conversations, along with your new question through our server to Google Gemini. The conversations themselves stay on your phone. You can switch this off on the “Memory” screen."
+            )
+        )
+    }
+
+    /// С `storageKey` согласие запоминается и второй раз не спрашивается. nil: окно показать было негде
+    private static func ask(storageKey: String?, title: String, message: String) async -> Bool? {
+        if let storageKey, UserDefaults.standard.bool(forKey: storageKey) { return true }
+        guard let presenter = topViewController(), !(presenter is UIAlertController) else { return nil }
+        let language = BibleManager.shared.appLanguage
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool?, Never>) in
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: language.pick(hy: "Համաձայն եմ", ru: "Согласен", en: "I agree"), style: .default) { _ in
-                UserDefaults.standard.set(true, forKey: storageKey)
+                if let storageKey {
+                    UserDefaults.standard.set(true, forKey: storageKey)
+                }
                 continuation.resume(returning: true)
             })
             alert.addAction(UIAlertAction(title: language.pick(hy: "Ոչ հիմա", ru: "Не сейчас", en: "Not now"), style: .cancel) { _ in

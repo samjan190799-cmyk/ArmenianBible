@@ -76,6 +76,14 @@ final class AIChatStore: ObservableObject {
         return summaries.filter { $0.searchText.contains(needle) }
     }
 
+    /// Остальные беседы для поиска прошлых разговоров (AIChatRecall.swift), свежие первыми
+    func recallSources(excluding chatID: UUID?) -> [AIRecallSource] {
+        summaries
+            .filter { $0.id != chatID }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .map { AIRecallSource(id: $0.id, title: $0.title, updatedAt: $0.updatedAt, file: fileURL(for: $0.id)) }
+    }
+
     // MARK: - Переключение между беседами
 
     func startNewChat() {

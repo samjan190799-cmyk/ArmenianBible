@@ -32,17 +32,20 @@ struct AIMemoryNote: Codable, Equatable {
     /// Человек не согласился хранить и отправлять записи
     var isDeclined = false
     var isUndone = false
+    /// Прошлые беседы, места из которых приложены к вопросу
+    var recalledIDs: [UUID] = []
 
     var isEmpty: Bool {
-        addedIDs.isEmpty && removedCount == 0 && !needsPremium && !isFull && !isDeclined
+        addedIDs.isEmpty && removedCount == 0 && !needsPremium && !isFull && !isDeclined && recalledIDs.isEmpty
     }
 
-    init(addedIDs: [UUID] = [], removedCount: Int = 0, needsPremium: Bool = false, isFull: Bool = false, isDeclined: Bool = false) {
+    init(addedIDs: [UUID] = [], removedCount: Int = 0, needsPremium: Bool = false, isFull: Bool = false, isDeclined: Bool = false, recalledIDs: [UUID] = []) {
         self.addedIDs = addedIDs
         self.removedCount = removedCount
         self.needsPremium = needsPremium
         self.isFull = isFull
         self.isDeclined = isDeclined
+        self.recalledIDs = recalledIDs
     }
 
     /// Пометка лежит внутри истории бесед: поле, добавленное в будущей версии, не должно ломать чтение старых чатов
@@ -54,6 +57,7 @@ struct AIMemoryNote: Codable, Equatable {
         isFull = try values.decodeIfPresent(Bool.self, forKey: .isFull) ?? false
         isDeclined = try values.decodeIfPresent(Bool.self, forKey: .isDeclined) ?? false
         isUndone = try values.decodeIfPresent(Bool.self, forKey: .isUndone) ?? false
+        recalledIDs = try values.decodeIfPresent([UUID].self, forKey: .recalledIDs) ?? []
     }
 }
 

@@ -19,6 +19,8 @@ final class AIMemoryStore: ObservableObject {
     @Published private(set) var items: [AIMemoryItem] = []
     /// Выключенная память: записи остаются, но не отправляются и не пополняются
     @Published private(set) var isEnabled = true
+    /// Прикладывать ли места из прошлых бесед (AIChatRecall.swift). nil: человека ещё не спрашивали
+    @Published private(set) var recall: Bool? = nil
     /// Что забыл ответ с этим номером: для кнопки «Отменить». Только до закрытия приложения
     private var forgotten: [UUID: [AIMemoryItem]] = [:]
 
@@ -27,6 +29,8 @@ final class AIMemoryStore: ObservableObject {
     private struct Saved: Codable {
         var isEnabled: Bool
         var items: [AIMemoryItem]
+        /// Необязательное: в файле прежней сборки этого поля нет
+        var recall: Bool?
     }
 
     /// `directory` задают только проверки в CI
@@ -39,6 +43,7 @@ final class AIMemoryStore: ObservableObject {
         if let data = try? Data(contentsOf: fileURL), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             isEnabled = saved.isEnabled
             items = saved.items
+            recall = saved.recall
         }
     }
 
@@ -68,6 +73,12 @@ final class AIMemoryStore: ObservableObject {
 
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
+        persist()
+    }
+
+    /// Ответ человека на окно согласия или переключатель на экране «Память»
+    func setRecall(_ enabled: Bool) {
+        recall = enabled
         persist()
     }
 
@@ -150,7 +161,7 @@ final class AIMemoryStore: ObservableObject {
     // MARK: - Файл
 
     private func persist() {
-        guard let data = try? JSONEncoder().encode(Saved(isEnabled: isEnabled, items: items)) else { return }
+        guard let data = try? JSONEncoder().encode(Saved(isEnabled: isEnabled, items: items, recall: recall)) else { return }
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtectionUntilFirstUserAuthentication)

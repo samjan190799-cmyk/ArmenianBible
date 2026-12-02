@@ -43,6 +43,7 @@ struct AIMemoryView: View {
 
                         rulesSection
                         factsSection
+                        recallSection
 
                         if !memory.items.isEmpty {
                             forgetAllButton
@@ -151,7 +152,7 @@ struct AIMemoryView: View {
                     noteText(t("ai_memory_facts_empty"), color: Paper.inkSecondary)
                 }
             } else {
-                premiumButton
+                premiumButton(t("ai_memory_premium_title"))
                 if !facts.isEmpty {
                     noteText(t("ai_memory_premium_inactive"), color: Paper.inkSecondary)
                 }
@@ -169,7 +170,42 @@ struct AIMemoryView: View {
         }
     }
 
-    private var premiumButton: some View {
+    /// Прошлые беседы: переключатель (по подписке). Включение спрашивает согласие
+    private var recallSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle(t("ai_recall_title"))
+
+            if subscriptionManager.isPremium {
+                Toggle(isOn: Binding(get: { memory.recall == true }, set: { setRecall($0) })) {
+                    Text(t("ai_recall_toggle"))
+                        .font(PaperFont.font(size: 14, weight: .medium))
+                        .foregroundColor(Paper.ink)
+                }
+                .tint(accentColor)
+                .disabled(!memory.isEnabled)
+                .padding(14)
+                .paperSheet(cornerRadius: 14)
+            } else {
+                premiumButton(t("ai_recall_premium"))
+            }
+
+            noteText(t("ai_recall_desc"), color: Paper.inkSecondary)
+        }
+    }
+
+    private func setRecall(_ enabled: Bool) {
+        guard enabled else {
+            memory.setRecall(false)
+            return
+        }
+        Task { @MainActor in
+            if let agreed = await AIServerConsent.askRecall() {
+                memory.setRecall(agreed)
+            }
+        }
+    }
+
+    private func premiumButton(_ title: String) -> some View {
         Button {
             Haptics.impact(.soft)
             isShowingPaywall = true
@@ -178,7 +214,7 @@ struct AIMemoryView: View {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Paper.gold)
-                Text(t("ai_memory_premium_title"))
+                Text(title)
                     .font(PaperFont.font(size: 14, weight: .medium))
                     .foregroundColor(Paper.ink)
                     .multilineTextAlignment(.leading)
@@ -314,6 +350,7 @@ struct AIMemoryNoteView: View {
     // Без private: иначе вызов из AIChatComponents.swift может не увидеть инициализатор
     @ObservedObject var memory = AIMemoryStore.shared
     @ObservedObject var subscriptionManager = SubscriptionManager.shared
+    @ObservedObject var chats = AIChatStore.shared
 
     private func t(_ key: String) -> String {
         key.localized(for: language)
@@ -328,13 +365,32 @@ struct AIMemoryNoteView: View {
         note.needsPremium && !subscriptionManager.isPremium
     }
 
+    /// Названия прошлых бесед, места из которых были приложены к вопросу (удалённые не показываются)
+    private var recalledTitles: [String] {
+        note.recalledIDs.compactMap { id in
+            chats.summaries.first(where: { $0.id == id })?.title
+        }
+    }
+
     private var hasContent: Bool {
-        note.isUndone || !saved.isEmpty || note.removedCount > 0 || needsPremium || note.isFull || note.isDeclined
+        note.isUndone || !saved.isEmpty || note.removedCount > 0 || needsPremium || note.isFull || note.isDeclined || !recalledTitles.isEmpty
     }
 
     var body: some View {
         if hasContent {
             VStack(alignment: .leading, spacing: 8) {
+                if !recalledTitles.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        line("clock.arrow.circlepath", t("ai_recall_used"), color: Paper.inkSecondary)
+                        ForEach(recalledTitles.indices, id: \.self) { index in
+                            Text("• \(recalledTitles[index])")
+                                .font(PaperFont.font(size: 12))
+                                .foregroundColor(Paper.inkSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+
                 if note.isUndone {
                     line("arrow.uturn.backward", t("ai_memory_undone"), color: Paper.inkSecondary)
                 } else {

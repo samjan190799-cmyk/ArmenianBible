@@ -136,6 +136,67 @@ for canUseFacts in [true, false] {
     expect(request.numbered.count == store.items.count, "длинные записи все поместились (\(request.numbered.count) из \(store.items.count))")
 }
 
+// Ответ на окно о прошлых беседах переживает перезапуск, а файл прежней сборки (без этого поля) читается
+expect(store.recall == nil, "про прошлые беседы ещё не спрашивали")
+store.setRecall(true)
+expect(AIMemoryStore(directory: folder).recall == true, "согласие на прошлые беседы сохранено")
+let oldFile = "{\"isEnabled\":true,\"items\":[]}"
+try? Data(oldFile.utf8).write(to: folder.appendingPathComponent("AIMemory.json"))
+let old = AIMemoryStore(directory: folder)
+expect(old.isEnabled && old.items.isEmpty && old.recall == nil, "файл прежней сборки читается")
+
+// Пометка из прежней сборки (без прошлых бесед) тоже читается
+let oldNote = try? JSONDecoder().decode(AIMemoryNote.self, from: Data("{\"addedIDs\":[],\"removedCount\":1}".utf8))
+expect(oldNote?.removedCount == 1 && oldNote?.recalledIDs.isEmpty == true, "старая пометка читается")
+
+// MARK: 5. Поиск по прошлым беседам
+
+expect(AIChatRecall.queryStems(of: "Дай мне молитву о будущем") == ["молит", "будущ"], "частые слова отброшены: \(AIChatRecall.queryStems(of: "Дай мне молитву о будущем"))")
+expect(AIChatRecall.queryStems(of: "Ի՞նչ է ապագաիս") == ["ապագա"], "армянские знаки над буквами не рвут слово: \(AIChatRecall.queryStems(of: "Ի՞նչ է ապագաիս"))")
+
+func chat(_ title: String, daysAgo: Double, _ question: String, _ answer: String) -> AIRecallChat {
+    AIRecallChat(id: UUID(), title: title, updatedAt: Date().addingTimeInterval(-daysAgo * 86_400), messages: [
+        AIRecallMessage(isUser: true, text: question),
+        AIRecallMessage(isUser: false, text: answer)
+    ])
+}
+
+let fear = chat("Страх будущего", daysAgo: 3, "Как справиться со страхом перед будущим?", "Не бойся будущего: Господь рядом.")
+let noah = chat("Про Ноя", daysAgo: 1, "Расскажи про Ноя", "Ной построил ковчег по слову Божию.")
+let prayer = chat("Աղոթք ապագայի համար", daysAgo: 2, "Տուր ինձ աղոթք ապագաիս համար", "Ահա մի աղոթք քո ապագայի համար։")
+let everything = [fear, noah, prayer]
+
+let russian = AIChatRecall.result(question: "Что мы говорили о будущем?", chats: everything, now: Date(), limit: 2200)
+expect(russian.usedChatIDs == [fear.id], "по-русски найдена только нужная беседа: \(russian.block)")
+expect(russian.block.contains("Как справиться со страхом") && russian.block.contains("Про Ноя"), "есть место из беседы и список последних")
+expect(russian.block.hasPrefix("Today is ") && russian.block.hasSuffix("\n\n"), "начало и конец блока")
+
+let armenian = AIChatRecall.result(question: "Ապագայի մասին", chats: everything, now: Date(), limit: 2200)
+expect(armenian.usedChatIDs == [prayer.id], "по-армянски найдена по другому окончанию: \(armenian.block)")
+
+let nothing = AIChatRecall.result(question: "привет", chats: everything, now: Date(), limit: 2200)
+expect(nothing.usedChatIDs.isEmpty && nothing.block.contains("Recent conversations"), "без совпадений остаётся только список")
+
+expect(AIChatRecall.result(question: "будущее", chats: [], now: Date(), limit: 2200) == .empty, "без прошлых бесед ничего не прикладывается")
+expect(AIChatRecall.result(question: "будущее", chats: everything, now: Date(), limit: 0) == .empty, "нет места — ничего не прикладывается")
+
+let longAnswer = String(repeating: "слово ", count: 400) + "будущее " + String(repeating: "ещё ", count: 400)
+let many = (0..<30).map { chat("Беседа \($0)", daysAgo: Double($0), "Вопрос о будущем номер \($0)?", longAnswer) }
+for limit in [300, 800, 2200] {
+    let bounded = AIChatRecall.result(question: "будущее", chats: many + everything, now: Date(), limit: limit)
+    expect(bounded.block.utf16.count <= limit + 2, "блок не длиннее \(limit): \(bounded.block.utf16.count)")
+}
+
+expect(AIChatRecall.limit(forQuestionLength: 100) == 2200, "обычный вопрос: весь объём")
+expect(AIChatRecall.limit(forQuestionLength: 2000) == 800, "длинный вопрос: меньше места")
+expect(AIChatRecall.limit(forQuestionLength: 2600) == 0, "очень длинный вопрос: ничего")
+
+// Файл беседы читается, лишние поля не мешают
+let chatFile = folder.appendingPathComponent("chat.json")
+try? Data("[{\"id\":\"x\",\"isUser\":true,\"text\":\"вопрос\",\"timestamp\":0}]".utf8).write(to: chatFile)
+let loaded = AIChatRecall.load([AIRecallSource(id: UUID(), title: "t", updatedAt: Date(), file: chatFile)])
+expect(loaded.first?.messages == [AIRecallMessage(isUser: true, text: "вопрос")], "файл беседы прочитан")
+
 try? FileManager.default.removeItem(at: folder)
 
 print("Проверок: \(checks), не прошло: \(failures)")

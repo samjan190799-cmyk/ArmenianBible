@@ -538,3 +538,8 @@
 "ai_memory_not_saved" = "Not saved: you didn't agree";
 "ai_memory_ok" = "All right.";
 "ai_memory_settings_desc" = "What the guide remembers and how it talks to you";
+"ai_recall_title" = "Past conversations";
+"ai_recall_toggle" = "Remember past conversations";
+"ai_recall_desc" = "Your phone finds related passages in earlier conversations and attaches them to your question. To make it forget something, delete that conversation in the history.";
+"ai_recall_premium" = "Memory of past conversations is part of Luys Premium";
+"ai_recall_used" = "Used earlier conversations";

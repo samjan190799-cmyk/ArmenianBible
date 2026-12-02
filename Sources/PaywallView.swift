@@ -485,9 +485,9 @@ struct PaywallView: View {
             : ""
         // Память о человеке между беседами только по подписке (указания о том, как отвечать, бесплатны)
         let memoryTail = language.pick(
-            hy: "։ Հիշողություն՝ օգնականը հիշում է այն, ինչ խնդրել եք հիշել ձեր մասին",
-            ru: ". Память: наставник помнит то, что вы просили запомнить о себе",
-            en: ". Memory: the guide remembers what you ask it to remember about you"
+            hy: "։ Հիշողություն՝ օգնականը հիշում է նախորդ զրույցները և այն, ինչ խնդրել եք հիշել ձեր մասին",
+            ru: ". Память: наставник помнит прошлые беседы и то, что вы просили запомнить о себе",
+            en: ". Memory: the guide remembers earlier conversations and what you ask it to remember about you"
         )
         return [
             Feature(
