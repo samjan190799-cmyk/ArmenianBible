@@ -11,6 +11,9 @@ struct AIGuideView: View {
     @State private var questionText = ""
     @State private var isShowingPaywall = false
     @State private var isHistoryOpen = false
+    @State private var isShowingMemory = false
+    /// Растёт, когда под ответом появляется «Запомнено»: чат докручивается до неё
+    @State private var memoryNoteTick = 0
 
     // Ошибки и подтверждения
     @State private var showingErrorAlert = false
@@ -94,6 +97,15 @@ struct AIGuideView: View {
                                         },
                                         onCopy: { text in
                                             copyText(text)
+                                        },
+                                        onOpenMemory: {
+                                            openMemory()
+                                        },
+                                        onOpenPaywall: {
+                                            isShowingPaywall = true
+                                        },
+                                        onUndoMemory: { message in
+                                            undoMemory(message)
                                         }
                                     )
                                     .id(msg.id)
@@ -129,6 +141,11 @@ struct AIGuideView: View {
                     .onChange(of: store.currentID) { _ in
                         // Другая беседа: сразу к последнему сообщению, без анимации
                         DispatchQueue.main.async {
+                            proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
+                        }
+                    }
+                    .onChange(of: memoryNoteTick) { _ in
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                             proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
                         }
                     }
@@ -185,6 +202,9 @@ struct AIGuideView: View {
         }
         .sheet(item: $shareItem) { item in
             ActivityView(activityItems: [item.image])
+        }
+        .sheet(isPresented: $isShowingMemory) {
+            AIMemoryView()
         }
         .alert("alert_empty_key_title".localized(for: manager.appLanguage), isPresented: $showingNoKeyAlert) {
             Button("alert_ok_button".localized(for: manager.appLanguage), role: .cancel) {}
@@ -257,7 +277,23 @@ extension AIGuideView {
             }
 
             Spacer()
-            
+
+            // Память: что помощник помнит и как с человеком говорит
+            Button {
+                triggerHaptic(.light)
+                openMemory()
+            } label: {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(Paper.inkSecondary)
+                    .padding(9)
+                    .background(cardBackgroundColor)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Paper.ink.opacity(0.08), lineWidth: 1))
+            }
+            .buttonStyle(ScaleButtonStyle())
+            .accessibilityLabel(Text("ai_memory_title".localized(for: manager.appLanguage)))
+
             // Новый чат: пустая беседа сохраняется только после первого вопроса
             Button {
                 triggerHaptic(.light)
@@ -485,6 +521,12 @@ extension AIGuideView {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
                         _ = self.store.addMessage(aiMessage, to: targetChatID)
                     }
+                    if let reply = answer.memory {
+                        let messageID = aiMessage.id
+                        Task { @MainActor in
+                            await self.applyMemory(reply, messageID: messageID, chatID: targetChatID)
+                        }
+                    }
                 case .failure(let error):
                     let prefix = "error_generation_prefix".localized(for: manager.appLanguage)
                     self.errorMessage = "\(prefix)\(error.localizedDescription)"
@@ -494,6 +536,61 @@ extension AIGuideView {
         }
     }
     
+    // MARK: - Память и указания
+    /// Выполняет то, о чём человек попросил в сообщении: «отвечай короче», «запомни, что…», «забудь…»
+    @MainActor
+    private func applyMemory(_ reply: AIMemoryReply, messageID: UUID, chatID: UUID) async {
+        var commands = reply.commands
+        var isDeclined = false
+        // Без согласия хранить и отправлять ничего не запоминаем; забыть можно и без него
+        let wantsToSave = !commands.rules.isEmpty || (reply.canUseFacts && !commands.facts.isEmpty)
+        if wantsToSave {
+            let agreed = await AIServerConsent.ensureMemory()
+            if !agreed {
+                commands.rules = []
+                if reply.canUseFacts {
+                    commands.facts = []
+                }
+                isDeclined = true
+            }
+        }
+
+        let memory = AIMemoryStore.shared
+        let outcome = memory.apply(commands, numbered: reply.numbered, canUseFacts: reply.canUseFacts)
+        memory.remember(forgotten: outcome.removed, for: messageID)
+
+        let note = AIMemoryNote(
+            addedIDs: outcome.added.map { $0.id },
+            removedCount: outcome.removed.count,
+            needsPremium: outcome.needsPremium,
+            isFull: outcome.isFull,
+            isDeclined: isDeclined
+        )
+        guard !note.isEmpty else { return }
+        store.setMemoryNote(note, messageID: messageID, chatID: chatID)
+        memoryNoteTick += 1
+
+        if !outcome.added.isEmpty {
+            Funnel.track("feature_used", ["feature": "ai_memory_saved"])
+        }
+        if outcome.needsPremium {
+            Funnel.track("feature_used", ["feature": "ai_memory_premium"])
+        }
+    }
+
+    private func undoMemory(_ message: AIChatMessage) {
+        guard var note = message.memoryNote, let chatID = store.currentID else { return }
+        triggerHaptic(.light)
+        AIMemoryStore.shared.undo(addedIDs: note.addedIDs, messageID: message.id)
+        note.isUndone = true
+        store.setMemoryNote(note, messageID: message.id, chatID: chatID)
+    }
+
+    private func openMemory() {
+        hideKeyboard()
+        isShowingMemory = true
+    }
+
     // MARK: - История чатов (боковая панель)
     private var historyDrawer: some View {
         GeometryReader { proxy in

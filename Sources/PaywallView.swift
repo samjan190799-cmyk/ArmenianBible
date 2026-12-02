@@ -483,6 +483,12 @@ struct PaywallView: View {
         let aiTail = AIProxy.isConfigured
             ? language.pick(hy: "։ Աշխատում է անմիջապես՝ առանց բանալիների", ru: ". Работает сразу, без ключей", en: ". Works right away, no keys needed")
             : ""
+        // Память о человеке между беседами только по подписке (указания о том, как отвечать, бесплатны)
+        let memoryTail = language.pick(
+            hy: "։ Հիշողություն՝ օգնականը հիշում է այն, ինչ խնդրել եք հիշել ձեր մասին",
+            ru: ". Память: наставник помнит то, что вы просили запомнить о себе",
+            en: ". Memory: the guide remembers what you ask it to remember about you"
+        )
         return [
             Feature(
                 id: "manuscript",
@@ -539,7 +545,7 @@ struct PaywallView: View {
                     hy: "AI վիկտորինայի նոր հարցեր առանց կրկնությունների, մեկնաբանություններ Եկեղեցու Հայրերի ավանդությամբ",
                     ru: "Новые ИИ-вопросы викторины без повторов, толкования в традиции Святых Отцов ААЦ",
                     en: "New AI quiz questions without repeats, explanations in the Armenian Church tradition"
-                ) + aiTail
+                ) + memoryTail + aiTail
             ),
             Feature(
                 id: "widgets",

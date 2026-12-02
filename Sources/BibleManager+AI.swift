@@ -83,7 +83,7 @@ extension BibleManager {
     }
     
     // MARK: - Общая генерация текста через ИИ (для толкований и свободных молитв)
-    func generateTextFromAI(prompt: String, task: AITask = .general, completion: @escaping (Result<String, Error>) -> Void) {
+    func generateTextFromAI(prompt: String, systemPrompt: String? = nil, task: AITask = .general, completion: @escaping (Result<String, Error>) -> Void) {
         let apiKey = effectiveAPIKey(for: activeProvider)
         
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -104,6 +104,7 @@ extension BibleManager {
                     provider: provider,
                     apiKey: apiKey,
                     prompt: prompt,
+                    systemPrompt: systemPrompt,
                     jsonMode: false,
                     maxTokens: 2048,
                     task: task
@@ -272,26 +273,40 @@ extension BibleManager {
     func askBibleAI(question: String, history: [AIChatMessage] = [], completion: @escaping (Result<BibleAnswer, Error>) -> Void) {
         let toneGuidance = aiTheologicalTone.promptGuidance(for: appLanguage)
         let contextBlock = BibleManager.conversationContext(from: history, language: appLanguage)
+        // Указания и память человека уходят отдельно, в поле system (см. AIMemoryProtocol.swift)
+        let languageName: String
+        switch appLanguage {
+        case .armenian: languageName = "Armenian"
+        case .russian: languageName = "Russian"
+        case .english: languageName = "English"
+        }
+        let memory = AIMemoryStore.shared.request(canUseFacts: SubscriptionManager.premiumSnapshot, languageName: languageName)
+        // Человек сам задал, как отвечать: просьбу отвечать подробно убираем, чтобы она не спорила с его указанием
         let prompt: String
         switch appLanguage {
         case .armenian:
-            prompt = "Դու Աստվածաշնչի փորձագետ և հոգևոր առաջնորդ ես: Օգտատերը հարցնում է. «\(question)»: \(toneGuidance) Տուր մանրամասն, իմաստուն և մխիթարական պատասխան հայերեն լեզվով՝ հիմնված Սուրբ Գրքի վրա: Պատասխանի վերջում անպայման բեր մեկ հիմնական աստվածաշնչյան տող հետևյալ ճշգրիտ ֆորմատով՝\nVERSE_START\n[Տեքստ] | [Հղում]\nVERSE_END"
+            let detail = memory.hasRules ? "" : "մանրամասն, "
+            prompt = "Դու Աստվածաշնչի փորձագետ և հոգևոր առաջնորդ ես: Օգտատերը հարցնում է. «\(question)»: \(toneGuidance) Տուր \(detail)իմաստուն և մխիթարական պատասխան հայերեն լեզվով՝ հիմնված Սուրբ Գրքի վրա: Պատասխանի վերջում անպայման բեր մեկ հիմնական աստվածաշնչյան տող հետևյալ ճշգրիտ ֆորմատով՝\nVERSE_START\n[Տեքստ] | [Հղում]\nVERSE_END"
         case .russian:
-            prompt = "Ты эксперт по Библии и духовный наставник. Пользователь спрашивает: «\(question)». \(toneGuidance) Дай подробный, мудрый и поддерживающий ответ на русском языке, основанный на Священном Писании. В самом конце ответа обязательно приведи один ключевой библейский стих в следующем точном формате:\nVERSE_START\n[Текст стиха] | [Ссылка на стих]\nVERSE_END"
+            let detail = memory.hasRules ? "" : "подробный, "
+            prompt = "Ты эксперт по Библии и духовный наставник. Пользователь спрашивает: «\(question)». \(toneGuidance) Дай \(detail)мудрый и поддерживающий ответ на русском языке, основанный на Священном Писании. В самом конце ответа обязательно приведи один ключевой библейский стих в следующем точном формате:\nVERSE_START\n[Текст стиха] | [Ссылка на стих]\nVERSE_END"
         case .english:
-            prompt = "You are a Bible expert and spiritual guide. The user asks: \"\(question)\". \(toneGuidance) Provide a detailed, wise, and comforting answer in English based on the Holy Scriptures. At the very end of your response, include one key Bible verse in the following exact format:\nVERSE_START\n[Verse Text] | [Reference]\nVERSE_END"
+            let detail = memory.hasRules ? "" : "detailed, "
+            prompt = "You are a Bible expert and spiritual guide. The user asks: \"\(question)\". \(toneGuidance) Provide a \(detail)wise, and comforting answer in English based on the Holy Scriptures. At the very end of your response, include one key Bible verse in the following exact format:\nVERSE_START\n[Verse Text] | [Reference]\nVERSE_END"
         }
-        
-        generateTextFromAI(prompt: contextBlock + prompt, task: .chat) { [weak self] result in
+
+        generateTextFromAI(prompt: contextBlock + prompt, systemPrompt: memory.system, task: .chat) { [weak self] result in
             guard let self = self else { return }
             switch result {
-            case .success(let fullText):
+            case .success(let rawText):
+                // Сначала убираем служебный блок памяти, потом разбираем стих
+                let (fullText, commands) = AIMemoryProtocol.extract(from: rawText)
                 var answerText = fullText
                 var verse: BibleVerse? = nil
-                
+
                 if let startRange = fullText.range(of: "VERSE_START"),
                    let endRange = fullText.range(of: "VERSE_END") {
-                    
+
                     answerText = String(fullText[..<startRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
                     let verseContent = String(fullText[startRange.upperBound..<endRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
                     
@@ -309,8 +324,16 @@ extension BibleManager {
                         )
                     }
                 }
+                var reply: AIMemoryReply? = nil
+                if memory.isEnabled && !commands.isEmpty {
+                    reply = AIMemoryReply(commands: commands, numbered: memory.numbered, canUseFacts: memory.canUseFacts)
+                }
+                // Модель могла ответить одним служебным блоком: пустую карточку не показываем
+                if answerText.isEmpty && verse == nil {
+                    answerText = "ai_memory_ok".localized(for: self.appLanguage)
+                }
                 DispatchQueue.main.async {
-                    completion(.success(BibleAnswer(answerText: answerText, verse: verse)))
+                    completion(.success(BibleAnswer(answerText: answerText, verse: verse, memory: reply)))
                 }
                 
             case .failure(let error):

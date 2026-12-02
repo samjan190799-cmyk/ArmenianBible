@@ -511,3 +511,30 @@
 "ai_chat_delete_confirm_title" = "Ջնջե՞լ այս զրույցը";
 "ai_chat_delete_confirm_msg" = "Այս զրույցի հարցերն ու պատասխանները կջնջվեն այս սարքից:";
 
+
+/* Память ИИ-помощника */
+"ai_memory_title" = "Հիշողություն";
+"ai_memory_enabled" = "Հիշողությունը միացված է";
+"ai_memory_enabled_desc" = "Անջատելու դեպքում գրառումները չեն ուղարկվի, և նորերը չեն ավելացվի։ Հները չեն ջնջվի։";
+"ai_memory_rules_title" = "Ինչպես խոսել ինձ հետ";
+"ai_memory_facts_title" = "Ինչ հիշել իմ մասին";
+"ai_memory_rules_empty" = "Զրույցում գրեք «պատասխանիր կարճ» կամ ավելացրեք այստեղ։";
+"ai_memory_facts_empty" = "Զրույցում գրեք «հիշիր, որ…» կամ ավելացրեք այստեղ։";
+"ai_memory_add" = "Ավելացնել";
+"ai_memory_add_rule_title" = "Նոր ցուցում";
+"ai_memory_add_fact_title" = "Հիշել իմ մասին";
+"ai_memory_add_rule_hint" = "Օրինակ՝ պատասխանիր կարճ";
+"ai_memory_add_fact_hint" = "Օրինակ՝ երկու երեխա ունեմ";
+"ai_memory_forget_all" = "Մոռանալ ամեն ինչ";
+"ai_memory_forget_all_confirm" = "Ջնջե՞լ հիշողության բոլոր գրառումները";
+"ai_memory_footer" = "Գրառումները պահվում են միայն այս հեռախոսում։ Քանի դեռ հիշողությունը միացված է, դրանք զրույցի ամեն հարցի հետ մեր սերվերի միջոցով ուղարկվում են Google Gemini-ին։";
+"ai_memory_premium_title" = "Ձեր մասին հիշողությունը Luys Premium-ի մաս է";
+"ai_memory_premium_inactive" = "Այս գրառումները հիմա չեն օգտագործվում։ Անհրաժեշտ է բաժանորդագրություն։";
+"ai_memory_saved" = "Հիշված է";
+"ai_memory_forgot" = "Մոռացված գրառումներ՝ %d";
+"ai_memory_undo" = "Հետարկել";
+"ai_memory_undone" = "Փոփոխությունը հետարկված է";
+"ai_memory_full" = "Հիշողությունը լցված է։ Ջնջեք ավելորդը։";
+"ai_memory_not_saved" = "Չի պահպանվել, քանի որ չհամաձայնեցիք";
+"ai_memory_ok" = "Լավ։";
+"ai_memory_settings_desc" = "Ինչ է հիշում օգնականը և ինչպես է խոսում ձեզ հետ";

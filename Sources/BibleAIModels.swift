@@ -25,6 +25,15 @@ enum ArmenianBibleEdition: String, CaseIterable, Identifiable, Codable {
 struct BibleAnswer {
     let answerText: String
     let verse: BibleVerse?
+    /// Что ответ просит сделать с памятью; nil, если ничего
+    var memory: AIMemoryReply? = nil
+}
+
+/// Команды памяти из ответа вместе с тем, что нужно, чтобы их выполнить
+struct AIMemoryReply {
+    let commands: AIMemoryCommands
+    let numbered: [Int: UUID]
+    let canUseFacts: Bool
 }
 
 // MARK: - Сообщение в чате Духовного Помощника
@@ -34,7 +43,9 @@ struct AIChatMessage: Identifiable, Codable, Equatable {
     let text: String
     let verse: BibleVerse?
     let timestamp: Date
-    
+    /// Что этот ответ изменил в памяти («Запомнено»)
+    var memoryNote: AIMemoryNote?
+
     init(id: UUID = UUID(), isUser: Bool, text: String, verse: BibleVerse? = nil, timestamp: Date = Date()) {
         self.id = id
         self.isUser = isUser

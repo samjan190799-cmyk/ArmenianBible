@@ -137,6 +137,18 @@ final class AIChatStore: ObservableObject {
         return targetID
     }
 
+    /// Пометка «Запомнено» под ответом ставится после того, как записи памяти сохранены
+    func setMemoryNote(_ note: AIMemoryNote, messageID: UUID, chatID: UUID) {
+        guard summaries.contains(where: { $0.id == chatID }) else { return }
+        var list = (chatID == currentID) ? messages : loadMessages(chatID)
+        guard let index = list.firstIndex(where: { $0.id == messageID }) else { return }
+        list[index].memoryNote = note
+        _ = saveMessages(list, for: chatID)
+        if chatID == currentID {
+            messages = list
+        }
+    }
+
     // MARK: - Управление беседами
 
     func rename(_ id: UUID, to newTitle: String) {
