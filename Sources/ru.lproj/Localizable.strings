@@ -511,3 +511,35 @@
 "ai_chat_delete_confirm_title" = "Удалить этот чат?";
 "ai_chat_delete_confirm_msg" = "Вопросы и ответы этого чата будут удалены с этого устройства.";
 
+
+/* Память ИИ-помощника */
+"ai_memory_title" = "Память";
+"ai_memory_enabled" = "Память включена";
+"ai_memory_enabled_desc" = "Если выключить, записи перестанут отправляться и новые не добавятся. Прежние не удалятся.";
+"ai_memory_rules_title" = "Как со мной общаться";
+"ai_memory_facts_title" = "Что помнить обо мне";
+"ai_memory_rules_empty" = "Напишите в чате «отвечай короче» или добавьте здесь.";
+"ai_memory_facts_empty" = "Напишите в чате «запомни, что…» или добавьте здесь.";
+"ai_memory_add" = "Добавить";
+"ai_memory_add_rule_title" = "Новое указание";
+"ai_memory_add_fact_title" = "Запомнить обо мне";
+"ai_memory_add_rule_hint" = "Например: отвечай коротко";
+"ai_memory_add_fact_hint" = "Например: у меня двое детей";
+"ai_memory_forget_all" = "Забыть всё";
+"ai_memory_forget_all_confirm" = "Удалить все записи памяти?";
+"ai_memory_footer" = "Записи хранятся только на этом телефоне. Пока память включена, они уходят с каждым вопросом в чате через наш сервер к Google Gemini.";
+"ai_memory_premium_title" = "Память о вас входит в Luys Premium";
+"ai_memory_premium_inactive" = "Эти записи сейчас не используются: нужна подписка.";
+"ai_memory_saved" = "Запомнено";
+"ai_memory_forgot" = "Забыто записей: %d";
+"ai_memory_undo" = "Отменить";
+"ai_memory_undone" = "Изменение отменено";
+"ai_memory_full" = "Память заполнена: удалите лишнее.";
+"ai_memory_not_saved" = "Не сохранено: вы не согласились";
+"ai_memory_ok" = "Хорошо.";
+"ai_memory_settings_desc" = "Что помощник помнит и как с вами говорит";
+"ai_recall_title" = "Прошлые беседы";
+"ai_recall_toggle" = "Помнить прошлые беседы";
+"ai_recall_desc" = "Телефон находит в старых беседах подходящие места и прикладывает их к вопросу. Чтобы что-то забыть, удалите ту беседу в истории.";
+"ai_recall_premium" = "Память прошлых бесед входит в Luys Premium";
+"ai_recall_used" = "Учтены прошлые беседы";

@@ -12,10 +12,55 @@ extension SettingsView {
         VStack(alignment: .leading, spacing: 14) {
             aiHeaderView
             aiTheologicalToneSection
+            aiMemorySection
             aiClearChatSection
         }
     }
-    
+
+    /// Память и указания: сам экран в AIMemoryView.swift
+    @ViewBuilder
+    var aiMemorySection: some View {
+        Button {
+            Haptics.impact(.light)
+            isShowingAIMemory = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(selectedTheme.color)
+                    .frame(width: 22)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("ai_memory_title".localized(for: selectedLanguage))
+                        .font(PaperFont.font(size: 13, weight: .semibold))
+                        .foregroundColor(primaryTextColor)
+                    Text("ai_memory_settings_desc".localized(for: selectedLanguage))
+                        .font(PaperFont.font(size: 11))
+                        .foregroundColor(Paper.inkSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Paper.inkSecondary.opacity(0.6))
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(cardBackgroundColor)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Paper.hairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(ScaleButtonStyle())
+        .padding(.top, 4)
+    }
+
     @ViewBuilder
     var aiHeaderView: some View {
         HStack(spacing: 8) {

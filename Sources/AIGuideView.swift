@@ -11,6 +11,9 @@ struct AIGuideView: View {
     @State private var questionText = ""
     @State private var isShowingPaywall = false
     @State private var isHistoryOpen = false
+    @State private var isShowingMemory = false
+    /// Растёт, когда под ответом появляется «Запомнено»: чат докручивается до неё
+    @State private var memoryNoteTick = 0
 
     // Ошибки и подтверждения
     @State private var showingErrorAlert = false
@@ -79,6 +82,7 @@ struct AIGuideView: View {
                         LazyVStack(spacing: 16) {
                             if store.messages.isEmpty {
                                 chatWelcomeView
+                                    .id("welcomeTop")
                             } else {
                                 ForEach(store.messages) { msg in
                                     AIChatBubbleRow(
@@ -94,6 +98,15 @@ struct AIGuideView: View {
                                         },
                                         onCopy: { text in
                                             copyText(text)
+                                        },
+                                        onOpenMemory: {
+                                            openMemory()
+                                        },
+                                        onOpenPaywall: {
+                                            isShowingPaywall = true
+                                        },
+                                        onUndoMemory: { message in
+                                            undoMemory(message)
                                         }
                                     )
                                     .id(msg.id)
@@ -121,14 +134,24 @@ struct AIGuideView: View {
                         .padding(.bottom, 12)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: store.messages.count) { _ in
+                    .onChange(of: store.messages.count) { count in
+                        guard count > 0 else { return }
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                             proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
                         }
                     }
                     .onChange(of: store.currentID) { _ in
-                        // Другая беседа: сразу к последнему сообщению, без анимации
+                        // Другая беседа: сразу к последнему сообщению, без анимации. Новый чат виден с начала
                         DispatchQueue.main.async {
+                            if store.messages.isEmpty {
+                                proxy.scrollTo("welcomeTop", anchor: .top)
+                            } else {
+                                proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
+                            }
+                        }
+                    }
+                    .onChange(of: memoryNoteTick) { _ in
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                             proxy.scrollTo("bottomChatAnchor", anchor: .bottom)
                         }
                     }
@@ -180,11 +203,15 @@ struct AIGuideView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCopiedToast)
             }
         }
+        .modifier(AIFreshChatOnOpen(store: store))
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "ai")
         }
         .sheet(item: $shareItem) { item in
             ActivityView(activityItems: [item.image])
+        }
+        .sheet(isPresented: $isShowingMemory) {
+            AIMemoryView()
         }
         .alert("alert_empty_key_title".localized(for: manager.appLanguage), isPresented: $showingNoKeyAlert) {
             Button("alert_ok_button".localized(for: manager.appLanguage), role: .cancel) {}
@@ -257,7 +284,23 @@ extension AIGuideView {
             }
 
             Spacer()
-            
+
+            // Память: что помощник помнит и как с человеком говорит
+            Button {
+                triggerHaptic(.light)
+                openMemory()
+            } label: {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(Paper.inkSecondary)
+                    .padding(9)
+                    .background(cardBackgroundColor)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Paper.ink.opacity(0.08), lineWidth: 1))
+            }
+            .buttonStyle(ScaleButtonStyle())
+            .accessibilityLabel(Text("ai_memory_title".localized(for: manager.appLanguage)))
+
             // Новый чат: пустая беседа сохраняется только после первого вопроса
             Button {
                 triggerHaptic(.light)
@@ -470,20 +513,40 @@ extension AIGuideView {
         }
         let targetChatID = chatID
 
-        manager.askBibleAI(question: trimmed, history: history) { result in
+        Task { @MainActor in
+            // Что вспомнить из других бесед (и, в первый раз, спросить об этом согласие)
+            let past = await recallPastChats(question: trimmed, excluding: targetChatID)
+            sendToAI(trimmed, history: history, past: past, chatID: targetChatID)
+        }
+    }
+
+    /// Сам запрос к ИИ и всё, что делается с ответом
+    private func sendToAI(_ question: String, history: [AIChatMessage], past: AIRecallResult, chatID targetChatID: UUID) {
+        manager.askBibleAI(question: question, history: history, pastContext: past.block) { result in
             DispatchQueue.main.async {
                 self.store.setPending(false, for: targetChatID)
                 switch result {
                 case .success(let answer):
                     self.subscriptionManager.recordAiQuestionUsed()
-                    let aiMessage = AIChatMessage(
+                    var aiMessage = AIChatMessage(
                         isUser: false,
                         text: answer.answerText,
                         verse: answer.verse
                     )
+                    // Под ответом названы беседы, места из которых приложены к вопросу
+                    if !past.usedChatIDs.isEmpty {
+                        aiMessage.memoryNote = AIMemoryNote(recalledIDs: past.usedChatIDs)
+                        Funnel.track("feature_used", ["feature": "ai_recall_used"])
+                    }
                     // Ответ возвращается в ту беседу, где задан вопрос, даже если человек уже открыл другую
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
                         _ = self.store.addMessage(aiMessage, to: targetChatID)
+                    }
+                    if let reply = answer.memory {
+                        let messageID = aiMessage.id
+                        Task { @MainActor in
+                            await self.applyMemory(reply, messageID: messageID, chatID: targetChatID, recalled: past.usedChatIDs)
+                        }
                     }
                 case .failure(let error):
                     let prefix = "error_generation_prefix".localized(for: manager.appLanguage)
@@ -493,7 +556,89 @@ extension AIGuideView {
             }
         }
     }
+
+    // MARK: - Прошлые беседы
+    /// Подходящие места из других бесед: только по подписке, при включённой памяти и после согласия.
+    /// Поиск идёт на телефоне и вне главного потока (AIChatRecall.swift)
+    @MainActor
+    private func recallPastChats(question: String, excluding chatID: UUID) async -> AIRecallResult {
+        let memory = AIMemoryStore.shared
+        let limit = AIChatRecall.limit(forQuestionLength: question.utf16.count)
+        guard limit > 0, SubscriptionManager.premiumSnapshot, memory.isEnabled, memory.recall != false else { return .empty }
+        let sources = store.recallSources(excluding: chatID)
+        guard !sources.isEmpty else { return .empty }
+
+        if memory.recall == nil {
+            // Спрашиваем один раз; без «да» прошлые беседы не отправляются. Пока человек не согласился на сам ИИ,
+            // не спрашиваем: два окна подряд на один вопрос ни к чему, спросим со следующего
+            guard AIServerConsent.isGiven else { return .empty }
+            if let agreed = await AIServerConsent.askRecall() {
+                memory.setRecall(agreed)
+            }
+        }
+        guard memory.recall == true else { return .empty }
+
+        return await Task.detached(priority: .userInitiated) {
+            AIChatRecall.result(question: question, chats: AIChatRecall.load(sources), now: Date(), limit: limit)
+        }.value
+    }
     
+    // MARK: - Память и указания
+    /// Выполняет то, о чём человек попросил в сообщении: «отвечай короче», «запомни, что…», «забудь…»
+    @MainActor
+    private func applyMemory(_ reply: AIMemoryReply, messageID: UUID, chatID: UUID, recalled: [UUID]) async {
+        var commands = reply.commands
+        var isDeclined = false
+        // Без согласия хранить и отправлять ничего не запоминаем; забыть можно и без него
+        let wantsToSave = !commands.rules.isEmpty || (reply.canUseFacts && !commands.facts.isEmpty)
+        if wantsToSave {
+            let agreed = await AIServerConsent.ensureMemory()
+            if !agreed {
+                commands.rules = []
+                if reply.canUseFacts {
+                    commands.facts = []
+                }
+                isDeclined = true
+            }
+        }
+
+        let memory = AIMemoryStore.shared
+        let outcome = memory.apply(commands, numbered: reply.numbered, canUseFacts: reply.canUseFacts)
+        memory.remember(forgotten: outcome.removed, for: messageID)
+
+        let note = AIMemoryNote(
+            addedIDs: outcome.added.map { $0.id },
+            removedCount: outcome.removed.count,
+            needsPremium: outcome.needsPremium,
+            isFull: outcome.isFull,
+            isDeclined: isDeclined,
+            recalledIDs: recalled
+        )
+        guard !note.isEmpty else { return }
+        store.setMemoryNote(note, messageID: messageID, chatID: chatID)
+        memoryNoteTick += 1
+
+        if !outcome.added.isEmpty {
+            Funnel.track("feature_used", ["feature": "ai_memory_saved"])
+        }
+        if outcome.needsPremium {
+            Funnel.track("feature_used", ["feature": "ai_memory_premium"])
+        }
+    }
+
+    private func undoMemory(_ message: AIChatMessage) {
+        guard var note = message.memoryNote, let chatID = store.currentID else { return }
+        triggerHaptic(.light)
+        AIMemoryStore.shared.undo(addedIDs: note.addedIDs, messageID: message.id)
+        note.isUndone = true
+        store.setMemoryNote(note, messageID: message.id, chatID: chatID)
+    }
+
+    private func openMemory() {
+        hideKeyboard()
+        isShowingMemory = true
+    }
+
     // MARK: - История чатов (боковая панель)
     private var historyDrawer: some View {
         GeometryReader { proxy in
@@ -627,5 +772,43 @@ extension AIGuideView {
     
     private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         manager.triggerHapticImpact(style)
+    }
+}
+
+// MARK: - Чистый чат при открытии
+/// Вкладка помощника открывается с новым чатом, прежние беседы остаются в истории. Так же после возвращения
+/// в приложение, если человека не было дольше десяти минут (на короткий выход за цитатой чат не теряется).
+/// Исключения: ответ ещё идёт или пришёл, пока человека не было
+private struct AIFreshChatOnOpen: ViewModifier {
+    @ObservedObject var store: AIChatStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var leftTabAt: Date? = nil
+    @State private var backgroundedAt: Date? = nil
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                startFresh(leftAt: leftTabAt)
+            }
+            .onDisappear {
+                leftTabAt = Date()
+            }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background {
+                    backgroundedAt = Date()
+                } else if phase == .active, let since = backgroundedAt {
+                    backgroundedAt = nil
+                    if Date().timeIntervalSince(since) > 600 {
+                        startFresh(leftAt: since)
+                    }
+                }
+            }
+    }
+
+    private func startFresh(leftAt: Date?) {
+        guard !store.isPending(store.currentID) else { return }
+        // Ответ пришёл, пока человека не было: сначала даём его прочитать
+        if let leftAt, let last = store.messages.last, !last.isUser, last.timestamp > leftAt { return }
+        store.startNewChat()
     }
 }

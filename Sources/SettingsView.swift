@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State var selectedTheologicalTone: AITheologicalTone = .patristic
     @State var isShowingClearAIChatAlert = false
     @State var showAIChatClearedToast = false
+    @State var isShowingAIMemory = false
     
     // Настройки Викторины (Количество, Таймер, Звук, Сброс)
     @State var quizDefaultCount: Int = 10
@@ -338,6 +339,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isShowingPaywall) {
                 PaywallView(source: "settings")
+            }
+            .sheet(isPresented: $isShowingAIMemory) {
+                AIMemoryView()
             }
             .sheet(isPresented: $isShowingWidgetInstruction) {
                 WidgetInstructionSheetView(

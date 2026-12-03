@@ -511,3 +511,35 @@
 "ai_chat_delete_confirm_title" = "Delete this chat?";
 "ai_chat_delete_confirm_msg" = "The questions and answers in this chat will be removed from this device.";
 
+
+/* Память ИИ-помощника */
+"ai_memory_title" = "Memory";
+"ai_memory_enabled" = "Memory is on";
+"ai_memory_enabled_desc" = "When off, saved items are not sent and nothing new is added. Nothing gets deleted.";
+"ai_memory_rules_title" = "How to talk to me";
+"ai_memory_facts_title" = "What to remember about me";
+"ai_memory_rules_empty" = "Write “answer briefly” in the chat, or add it here.";
+"ai_memory_facts_empty" = "Write “remember that…” in the chat, or add it here.";
+"ai_memory_add" = "Add";
+"ai_memory_add_rule_title" = "New instruction";
+"ai_memory_add_fact_title" = "Remember about me";
+"ai_memory_add_rule_hint" = "For example: answer briefly";
+"ai_memory_add_fact_hint" = "For example: I have two children";
+"ai_memory_forget_all" = "Forget everything";
+"ai_memory_forget_all_confirm" = "Delete everything the guide remembers?";
+"ai_memory_footer" = "Saved items stay on this phone. While memory is on, they are sent with every chat question through our server to Google Gemini.";
+"ai_memory_premium_title" = "Memory about you is part of Luys Premium";
+"ai_memory_premium_inactive" = "These items are not used now: a subscription is needed.";
+"ai_memory_saved" = "Saved to memory";
+"ai_memory_forgot" = "Forgotten items: %d";
+"ai_memory_undo" = "Undo";
+"ai_memory_undone" = "Change undone";
+"ai_memory_full" = "Memory is full: delete something.";
+"ai_memory_not_saved" = "Not saved: you didn't agree";
+"ai_memory_ok" = "All right.";
+"ai_memory_settings_desc" = "What the guide remembers and how it talks to you";
+"ai_recall_title" = "Past conversations";
+"ai_recall_toggle" = "Remember past conversations";
+"ai_recall_desc" = "Your phone finds related passages in earlier conversations and attaches them to your question. To make it forget something, delete that conversation in the history.";
+"ai_recall_premium" = "Memory of past conversations is part of Luys Premium";
+"ai_recall_used" = "Used earlier conversations";

@@ -47,12 +47,7 @@ final class AIChatStore: ObservableObject {
 
         loadIndex()
         migrateLegacyChatIfNeeded()
-
-        // Открывается последняя беседа: как раньше открывался единственный чат
-        if let latest = summaries.max(by: { $0.updatedAt < $1.updatedAt }) {
-            currentID = latest.id
-            messages = loadMessages(latest.id)
-        }
+        // Приложение открывается с чистым новым чатом, прежние беседы лежат в истории
     }
 
     // MARK: - Чтение
@@ -79,6 +74,14 @@ final class AIChatStore: ObservableObject {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !needle.isEmpty else { return summaries }
         return summaries.filter { $0.searchText.contains(needle) }
+    }
+
+    /// Остальные беседы для поиска прошлых разговоров (AIChatRecall.swift), свежие первыми
+    func recallSources(excluding chatID: UUID?) -> [AIRecallSource] {
+        summaries
+            .filter { $0.id != chatID }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .map { AIRecallSource(id: $0.id, title: $0.title, updatedAt: $0.updatedAt, file: fileURL(for: $0.id)) }
     }
 
     // MARK: - Переключение между беседами
@@ -135,6 +138,18 @@ final class AIChatStore: ObservableObject {
         pruneIfNeeded()
         persistIndex()
         return targetID
+    }
+
+    /// Пометка «Запомнено» под ответом ставится после того, как записи памяти сохранены
+    func setMemoryNote(_ note: AIMemoryNote, messageID: UUID, chatID: UUID) {
+        guard summaries.contains(where: { $0.id == chatID }) else { return }
+        var list = (chatID == currentID) ? messages : loadMessages(chatID)
+        guard let index = list.firstIndex(where: { $0.id == messageID }) else { return }
+        list[index].memoryNote = note
+        _ = saveMessages(list, for: chatID)
+        if chatID == currentID {
+            messages = list
+        }
     }
 
     // MARK: - Управление беседами

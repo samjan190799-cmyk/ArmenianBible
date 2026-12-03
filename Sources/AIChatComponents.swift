@@ -14,7 +14,10 @@ struct AIChatBubbleRow: View {
     let primaryTextColor: Color
     let onShareVerse: (BibleVerse) -> Void
     let onCopy: (String) -> Void
-    
+    let onOpenMemory: () -> Void
+    let onOpenPaywall: () -> Void
+    let onUndoMemory: (AIChatMessage) -> Void
+
     @State private var isHeartBouncing = false
     
     var body: some View {
@@ -140,6 +143,19 @@ struct AIChatBubbleRow: View {
                         .frame(maxWidth: .infinity)
                         .background(Paper.fillSubtle)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+
+                    // Что этот ответ изменил в памяти
+                    if let note = message.memoryNote {
+                        AIMemoryNoteView(
+                            note: note,
+                            messageID: message.id,
+                            language: manager.appLanguage,
+                            accentColor: accentColor,
+                            onOpen: onOpenMemory,
+                            onPremium: onOpenPaywall,
+                            onUndo: { onUndoMemory(message) }
+                        )
                     }
                 }
                 .padding(16)

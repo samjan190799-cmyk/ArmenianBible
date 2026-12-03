@@ -6,29 +6,72 @@ import UIKit
 /// Окно показываем средствами UIKit поверх всего, что открыто (листы, викторина), иначе запрос завис бы за листом.
 @MainActor
 enum AIServerConsent {
-    private static let storageKey = "ai_server_consent_v1"
+    /// v2: в тексте названы и прошлые сообщения беседы, которые чат передаёт вместе с вопросом, поэтому спрашиваем заново
+    private static let storageKey = "ai_server_consent_v2"
+    /// Отдельное согласие хранить указания и память и отправлять их с каждым вопросом чата
+    private static let memoryStorageKey = "ai_memory_consent_v1"
 
     static var isGiven: Bool { UserDefaults.standard.bool(forKey: storageKey) }
+    static var isMemoryGiven: Bool { UserDefaults.standard.bool(forKey: memoryStorageKey) }
 
     static func ensure() async -> Bool {
-        if isGiven { return true }
-        guard let presenter = topViewController(), !(presenter is UIAlertController) else { return false }
         let language = BibleManager.shared.appLanguage
-        return await withCheckedContinuation { continuation in
-            let alert = UIAlertController(
-                // Только слова, смысл тот же: ключ согласия остаётся v1, поэтому согласившихся не спрашиваем заново,
-                // а отказавшиеся увидят окно с новым текстом при следующем вопросе. Новый армянский текст и кнопку
-                // «Ոչ հիմա» написал не носитель языка: их надо показать носителю до выпуска в App Store
-                title: language.pick(hy: "Հարց ԱԲ-ին", ru: "Вопрос к ИИ", en: "Question for AI"),
-                message: language.pick(
-                    hy: "Պատասխան ստանալու համար ձեր հարցը մեր սերվերի միջոցով կուղարկվի Google Gemini-ին։ Մենք ձեր հարցերն ու պատասխանները չենք պահպանում։ Խնդրում ենք չգրել անձնական տվյալներ՝ անուն, հասցե, հեռախոսահամար։",
-                    ru: "Чтобы ответить, ваш вопрос уйдёт через наш сервер к Google Gemini. Мы не храним ваши вопросы и ответы. Пожалуйста, не пишите личные данные: имя, адрес, телефон.",
-                    en: "To answer, your question is sent through our server to Google Gemini. We don't store your questions or answers. Please don't include personal details such as your name, address or phone number."
-                ),
-                preferredStyle: .alert
+        // Новый армянский текст написал не носитель языка: его надо показать носителю до выпуска в App Store
+        let answer = await ask(
+            storageKey: storageKey,
+            title: language.pick(hy: "Հարց ԱԲ-ին", ru: "Вопрос к ИИ", en: "Question for AI"),
+            message: language.pick(
+                hy: "Պատասխան ստանալու համար ձեր հարցը, իսկ զրույցում նաև վերջին հաղորդագրությունները, մեր սերվերի միջոցով կուղարկվեն Google Gemini-ին։ Մենք ձեր հարցերն ու պատասխանները չենք պահպանում։ Խնդրում ենք չգրել անձնական տվյալներ՝ անուն, հասցե, հեռախոսահամար։",
+                ru: "Чтобы ответить, ваш вопрос (а в чате и последние сообщения беседы) уйдёт через наш сервер к Google Gemini. Мы не храним ваши вопросы и ответы. Пожалуйста, не пишите личные данные: имя, адрес, телефон.",
+                en: "To answer, your question (and, in the chat, the latest messages of the conversation) is sent through our server to Google Gemini. We don't store your questions or answers. Please don't include personal details such as your name, address or phone number."
             )
+        )
+        return answer == true
+    }
+
+    /// Перед первой записью в память: что запомнено, хранится на телефоне и уходит ИИ с каждым вопросом чата
+    static func ensureMemory() async -> Bool {
+        let language = BibleManager.shared.appLanguage
+        let answer = await ask(
+            storageKey: memoryStorageKey,
+            title: language.pick(hy: "Օգնականի հիշողությունը", ru: "Память помощника", en: "Guide memory"),
+            message: language.pick(
+                hy: "Այն, ինչ խնդրում եք հիշել, կպահվի այս հեռախոսում և զրույցի ամեն հարցի հետ մեր սերվերի միջոցով կուղարկվի Google Gemini-ին։ Ցանկացած պահի կարող եք ջնջել կամ անջատել։ Մի պահպանեք այնպիսի տվյալներ, որոնցով ձեզ կարելի է ճանաչել՝ անուն-ազգանուն, հասցե, հեռախոսահամար։",
+                ru: "То, что вы попросите запомнить, сохранится на этом телефоне и будет уходить с каждым вопросом в чате через наш сервер к Google Gemini. Удалить или выключить можно в любой момент. Не сохраняйте то, по чему вас можно узнать: имя и фамилию, адрес, телефон.",
+                en: "What you ask to be remembered is saved on this phone and sent with every chat question through our server to Google Gemini. You can delete it or switch it off at any time. Don't save anything that identifies you, such as your full name, address or phone number."
+            )
+        )
+        return answer == true
+    }
+
+    /// Перед тем как впервые приложить к вопросу места из прошлых бесед. nil: окно показать не удалось, спросим позже.
+    /// Ответ хранит AIMemoryStore (переключатель на экране «Память»)
+    static func askRecall() async -> Bool? {
+        // Предыдущее окно (согласие на ИИ) могло ещё не успеть закрыться
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let language = BibleManager.shared.appLanguage
+        return await ask(
+            storageKey: nil,
+            title: language.pick(hy: "Հիշե՞լ նախորդ զրույցները", ru: "Помнить прошлые беседы?", en: "Remember past conversations?"),
+            message: language.pick(
+                hy: "Հեռախոսն ինքը կգտնի ձեր նախորդ զրույցների համապատասխան հատվածները և նոր հարցի հետ մեր սերվերի միջոցով կուղարկի Google Gemini-ին՝ վերջին զրույցների ցանկի հետ միասին։ Զրույցները մնում են ձեր հեռախոսում։ Կարող եք անջատել «Հիշողություն» էկրանում։",
+                ru: "Телефон сам будет находить в ваших прошлых беседах подходящие места и вместе со списком последних бесед отправлять их с новым вопросом через наш сервер к Google Gemini. Сами беседы остаются на телефоне. Выключить можно на экране «Память».",
+                en: "Your phone will find related passages in your earlier conversations and send them, with a list of recent conversations, along with your new question through our server to Google Gemini. The conversations themselves stay on your phone. You can switch this off on the “Memory” screen."
+            )
+        )
+    }
+
+    /// С `storageKey` согласие запоминается и второй раз не спрашивается. nil: окно показать было негде
+    private static func ask(storageKey: String?, title: String, message: String) async -> Bool? {
+        if let storageKey, UserDefaults.standard.bool(forKey: storageKey) { return true }
+        guard let presenter = topViewController(), !(presenter is UIAlertController) else { return nil }
+        let language = BibleManager.shared.appLanguage
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool?, Never>) in
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: language.pick(hy: "Համաձայն եմ", ru: "Согласен", en: "I agree"), style: .default) { _ in
-                UserDefaults.standard.set(true, forKey: storageKey)
+                if let storageKey {
+                    UserDefaults.standard.set(true, forKey: storageKey)
+                }
                 continuation.resume(returning: true)
             })
             alert.addAction(UIAlertAction(title: language.pick(hy: "Ոչ հիմա", ru: "Не сейчас", en: "Not now"), style: .cancel) { _ in
