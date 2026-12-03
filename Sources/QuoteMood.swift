@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Настроение цитаты и выбор кадра
 // Файл общий для приложения и виджетов (project.yml: оба таргета): в нём нет ничего, что есть только в одном из них.
-// Фотографии лежат в Assets.xcassets обоих таргетов под одними именами (QuoteLight1…QuoteWisdom8, QuoteStrength12); у виджета они меньше.
+// Фотографии лежат в Assets.xcassets обоих таргетов под одними именами (QuoteLight1…QuoteWisdom12); у виджета они меньше.
+// Чтобы добавить фото: положить imageset «Quote<Настроение><N>» в оба каталога, увеличить photoCount и дописать luminanceTable.
 
 // MARK: - Настроение цитаты
 enum QuoteMood: String, CaseIterable {
@@ -19,9 +20,9 @@ enum QuoteMood: String, CaseIterable {
         switch self {
         case .light: return 11
         case .love: return 10
-        case .wisdom: return 8
+        case .wisdom: return 12
         case .trial: return 11
-        case .prayer: return 9
+        case .prayer: return 12
         case .strength: return 12
         case .peace: return 12
         }
@@ -249,6 +250,9 @@ extension QuoteBackdrop {
         "QuotePrayer7": 0.45,
         "QuotePrayer8": 0.44,
         "QuotePrayer9": 0.43,
+        "QuotePrayer10": 0.35,
+        "QuotePrayer11": 0.34,
+        "QuotePrayer12": 0.32,
         "QuoteStrength1": 0.44,
         "QuoteStrength2": 0.63,
         "QuoteStrength3": 0.39,
@@ -279,7 +283,11 @@ extension QuoteBackdrop {
         "QuoteWisdom5": 0.17,
         "QuoteWisdom6": 0.54,
         "QuoteWisdom7": 0.17,
-        "QuoteWisdom8": 0.31
+        "QuoteWisdom8": 0.31,
+        "QuoteWisdom9": 0.48,
+        "QuoteWisdom10": 0.51,
+        "QuoteWisdom11": 0.39,
+        "QuoteWisdom12": 0.55
     ]
 
     static func luminance(of imageName: String?) -> Double {

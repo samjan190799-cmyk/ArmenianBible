@@ -543,3 +543,10 @@
 "ai_recall_desc" = "Your phone finds related passages in earlier conversations and attaches them to your question. To make it forget something, delete that conversation in the history.";
 "ai_recall_premium" = "Memory of past conversations is part of Luys Premium";
 "ai_recall_used" = "Used earlier conversations";
+
+// Photo credits
+"photo_credits_title" = "Photo credits";
+"photo_credits_intro" = "These photos are shared under Creative Commons licenses. We cropped and resized them.";
+"photo_credits_source" = "Source";
+"photo_credits_license" = "License";
+"photo_credits_others" = "Other photos come from Unsplash, StockSnap, The Metropolitan Museum of Art and the app author's own shots.";

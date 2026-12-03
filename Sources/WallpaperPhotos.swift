@@ -2,22 +2,14 @@ import SwiftUI
 import UIKit
 
 // MARK: - Фотографии для обоев экрана блокировки
-// У каждой темы вертикальные кадры 1290×2796 (Assets.xcassets: WallpaperArarat1…WallpaperSunset9),
-// снятых на месте: Арарат, монастыри, хачкары, рукописи, звёздное небо, закаты, горы.
+// У каждой темы десять вертикальных кадров 1290×2796 (Assets.xcassets: WallpaperArarat1…WallpaperSunset10):
+// Арарат, монастыри, хачкары, рукописи, звёздное небо, закаты, горы.
 // Фото лежат в приложении и работают без интернета, поэтому автоматизации Команд не зависят от сети.
-// Авторы перечислены в PHOTO_CREDITS.md.
+// Авторы перечислены в PHOTO_CREDITS.md; кадры с лицензией CC BY — ещё и в PhotoCreditsView.swift.
 
 extension WallpaperTheme {
-    /// Сколько кадров у темы: у большинства четыре, у «Арарата» десять, у «Заката» девять,
-    /// у «Татева», «Графита» и «Королевской» по пять (в них есть собственные снимки автора приложения)
-    var photoCount: Int {
-        switch self {
-        case .ararat: return 10
-        case .sunset: return 9
-        case .tatev, .graphite, .royal: return 5
-        default: return 4
-        }
-    }
+    /// Сколько кадров у темы: у каждой по десять (в части тем есть собственные снимки автора приложения)
+    var photoCount: Int { 10 }
 
     /// Имя кадра в Assets.xcassets (index по модулю числа кадров)
     func photoName(at index: Int) -> String {

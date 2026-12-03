@@ -1,8 +1,8 @@
 # Фотографии фона цитат
 
-Кадры карточек «стиха дня» (Sources/Assets.xcassets/Quote*.imageset) взяты с [Unsplash](https://unsplash.com) по [лицензии Unsplash](https://unsplash.com/license): бесплатное коммерческое использование, указание автора не обязательно, но мы его сохраняем. Каждое фото уменьшено сервером Unsplash до 1080×1350 (JPEG, качество 68). У виджета «Кадр» свой каталог (Widget/Assets.xcassets) с теми же именами и уменьшенными копиями 800×1000 (качество 60).
+Первые кадры карточек «стиха дня» (Sources/Assets.xcassets/Quote*.imageset) взяты с [Unsplash](https://unsplash.com) по [лицензии Unsplash](https://unsplash.com/license): бесплатное коммерческое использование, указание автора не обязательно, но мы его сохраняем. Каждое фото уменьшено сервером Unsplash до 1080×1350 (JPEG, качество 68). У виджета «Кадр» свой каталог (Widget/Assets.xcassets) с теми же именами и уменьшенными копиями 800×1000 (качество 60).
 
-Чтобы добавить кадр: положить imageset с именем Quote<Настроение><N> и увеличить photoCount у настроения в Sources/CinematicQuoteBackdrop.swift.
+Чтобы добавить кадр: положить imageset с именем Quote<Настроение><N> в оба каталога, увеличить photoCount и дописать luminanceTable в Sources/QuoteMood.swift.
 
 | Ассет | Фото | Автор |
 |---|---|---|
@@ -85,7 +85,7 @@
 
 ## Обои экрана блокировки
 
-Кадры тем конструктора обоев (Sources/Assets.xcassets/Wallpaper*.imageset), по четыре на тему, по той же лицензии Unsplash. Уменьшены сервером Unsplash до 1290×2796 (JPEG, качество 35–62). Код: Sources/WallpaperPhotos.swift.
+Кадры тем конструктора обоев (Sources/Assets.xcassets/Wallpaper*.imageset), по десять на тему. Первые кадры каждой темы взяты по той же лицензии Unsplash; добавленные позже из других источников перечислены в конце файла. Уменьшены сервером Unsplash до 1290×2796 (JPEG, качество 35–62). Код: Sources/WallpaperPhotos.swift.
 
 | Ассет | Фото | Автор |
 |---|---|---|
@@ -135,3 +135,51 @@
 | WallpaperRoyal3 | https://unsplash.com/photos/tuueCVnYN0s | https://unsplash.com/@lucadgr |
 | WallpaperRoyal4 | https://unsplash.com/photos/akYViZ6nmIA | https://unsplash.com/@ele1010 |
 | WallpaperRoyal5 | собственный снимок автора приложения (Арарат, небо, закат, храм, природа Араратской долины) | права принадлежат автору приложения |
+
+## Добавлено 3 декабря 2026: Wikimedia Commons и StockSnap
+
+Кадры из открытых источников с лицензией CC0 (указание автора не требуется) или CC BY (автора, источник и лицензию нужно показывать; снимки CC BY перечислены и внутри приложения: Настройки → «Авторы фото», код Sources/PhotoCreditsView.swift). Лицензия проверена по странице каждого снимка в день скачивания. Метаданные (в том числе геопозиция) удалены. Страницы армянского Евангелия переданы в открытый доступ Метрополитен-музеем.
+
+| Ассет | Источник | Автор | Лицензия | Что изменено |
+|---|---|---|---|---|
+| WallpaperKhachkar5 | https://commons.wikimedia.org/wiki/File:The_Hachkar_in_Haghpat,_Armenia.jpg | Rita Willaert | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | обрезано и уменьшено |
+| WallpaperKhachkar6 | https://commons.wikimedia.org/wiki/File:Khatchkar_at_Goshavank_Monastery_in_Armenia.jpg | Inna | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | обрезано и уменьшено |
+| WallpaperKhachkar7 | https://commons.wikimedia.org/wiki/File:Khachkar_in_Haghartsin_Monastery.JPG | Камалян001 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperKhachkar8 | https://commons.wikimedia.org/wiki/File:Geghard_-_khachkar_Proshian_church.jpg | Rita Willaert | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | обрезано и уменьшено |
+| WallpaperKhachkar9 | https://commons.wikimedia.org/wiki/File:Khachkar-raffi_kojian-IMG_0513.JPG | Raffi Kojian | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | обрезано и уменьшено |
+| WallpaperKhachkar10 | https://commons.wikimedia.org/wiki/File:Khachkar_in_Goshavank-2.JPG | Pandukht | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperParchment5 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228813.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperParchment6 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228814.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperParchment7 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228815.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperParchment8 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228816.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperParchment9 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228817.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperParchment10 | https://commons.wikimedia.org/wiki/File:Four_Gospels_in_Armenian_MET_DP228818.jpg | The Metropolitan Museum of Art | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | страница целиком, поля пергамента продлены сверху и снизу |
+| WallpaperTatev6 | https://commons.wikimedia.org/wiki/File:Tatev-Monastery-building-Armenia.jpg | acediscovery | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | обрезано и уменьшено |
+| WallpaperTatev7 | https://commons.wikimedia.org/wiki/File:Tatev_Monastery,_Tatev,_Armenia.jpg | © Vyacheslav Argenberg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | обрезано и уменьшено |
+| WallpaperTatev8 | https://commons.wikimedia.org/wiki/File:Noravank_%2835283103663%29.jpg | Arian Zwegers | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | обрезано и уменьшено |
+| WallpaperTatev9 | https://commons.wikimedia.org/wiki/File:Odzun_Armenian_Apostolic_Church.jpg | SyuzanHayki | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | обрезано и уменьшено |
+| WallpaperTatev10 | https://commons.wikimedia.org/wiki/File:Sevanavank_2022_1.jpg | Well-read MountainMan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | обрезано и уменьшено |
+| WallpaperRoyal6 | https://stocksnap.io/photo/nature-landscape-XQIOEJ9ZAC | Kyle Myburgh | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperRoyal7 | https://stocksnap.io/photo/purple-sky-51ZSVLMWRO | Mike Enerio | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperRoyal8 | https://stocksnap.io/photo/purple-clouds-MXINEOS8OV | Drew Hays | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperRoyal9 | https://stocksnap.io/photo/purple-sky-PYLMXGT6UJ | Nathan Anderson | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperRoyal10 | https://stocksnap.io/photo/mountain-purple-C0C8A1BAJA | Louise Hill | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperGraphite6 | https://stocksnap.io/photo/dark-mountain-PY3P7MCQY2 | Karsten Würth | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено, цвет приглушён |
+| WallpaperGraphite7 | https://stocksnap.io/photo/foggy-mountain-ASLI0J3KFE | Travel Photographer | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено, цвет приглушён |
+| WallpaperGraphite8 | https://stocksnap.io/photo/dark-mountain-0D8H8A4VS4 | Nathan Anderson | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperGraphite9 | https://stocksnap.io/photo/dark-mountain-S7THMJLCS3 | Jason Blackeye | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperGraphite10 | https://stocksnap.io/photo/dark-mountain-8VHK0GN32M | Nathan Anderson | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem5 | https://stocksnap.io/photo/night-stars-E77EB36FC4 | Juskteez Vu | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem6 | https://stocksnap.io/photo/night-tree-JZQ37PTNGL | Free Nature Stock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem7 | https://stocksnap.io/photo/tree-night-C5HVONXJYV | Free Nature Stock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem8 | https://stocksnap.io/photo/stars-night-3QU0JXTP68 | Free Nature Stock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem9 | https://stocksnap.io/photo/sky-stars-QKLA2F9TKK | eberhard grossgasteiger | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperBethlehem10 | https://stocksnap.io/photo/stars-galaxy-P8VQ1UCLO3 | Andrew Coelho | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| WallpaperSunset10 | https://stocksnap.io/photo/sun-rays-P3DZ8UWM7D | Free Nature Stock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuoteWisdom9 | https://stocksnap.io/photo/lamp-book-W0BCACRCSF | Aaron Burden | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuoteWisdom10 | https://stocksnap.io/photo/holy-book-0QPA5BW4MV | Aaron Burden | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuoteWisdom11 | https://stocksnap.io/photo/books-library-6XANS2384I | Janko Ferlic | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuoteWisdom12 | https://stocksnap.io/photo/books-reading-CN63QSUO8C | Aaron Burden | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuotePrayer10 | https://commons.wikimedia.org/wiki/File:Geghard_Monastery,_Gavit,_Armenia.jpg | © Vyacheslav Argenberg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | обрезано и уменьшено |
+| QuotePrayer11 | https://stocksnap.io/photo/candles-light-FPTAPIAFOP | Freestocks.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
+| QuotePrayer12 | https://stocksnap.io/photo/candles-flames-EZ95OEOSLM | Freestocks.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | обрезано и уменьшено |
