@@ -1,0 +1,106 @@
+name: Paywall Shots
+
+# Снимки экрана подписки на симуляторе: без прокрутки должны быть видны тарифы и кнопка покупки.
+# Товары App Store на симуляторе не загружаются, поэтому цены на снимках запасные из кода, а пожизненной покупки нет.
+on:
+  push:
+    branches: [ "feat/**" ]
+    paths:
+      - "Sources/PaywallView.swift"
+      - ".github/workflows/paywall-shots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: Снимки экрана подписки
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select Latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build and capture
+        run: |
+          set -eo pipefail
+          mkdir -p ./paywall-shots
+
+          find_device() {
+            # Первое доступное устройство, имя которого подходит под один из шаблонов (по порядку)
+            for PATTERN in "$@"; do
+              ID=$(xcrun simctl list devices available | grep -E "$PATTERN" | head -1 | grep -oE "[A-F0-9-]{36}" || true)
+              if [ -n "$ID" ]; then echo "$ID"; return 0; fi
+            done
+          }
+
+          SMALL=$(find_device "iPhone SE" "iPhone 1[3-9]e " "iPhone 1[2-3] mini")
+          REGULAR=$(find_device "iPhone 1[5-9] \(" "iPhone 1[5-9] Pro \(")
+          echo "small=$SMALL regular=$REGULAR"
+          [ -n "$REGULAR" ] || { echo "Нет подходящего симулятора"; xcrun simctl list devices available; exit 1; }
+
+          xcodebuild build \
+            -project ArmenianBible.xcodeproj \
+            -scheme ArmenianBible \
+            -destination "id=$REGULAR" \
+            -configuration Debug \
+            -derivedDataPath ./DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log"
+
+          APP_PATH=$(find ./DerivedData -name "ArmenianBible.app" | head -1)
+          rm -rf "$APP_PATH/PlugIns"
+
+          capture() {
+            local UDID="$1"
+            local LABEL="$2"
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+            xcrun simctl install "$UDID" "$APP_PATH"
+            xcrun simctl launch "$UDID" com.samvel.armenianbible
+            sleep 8
+            xcrun simctl terminate "$UDID" com.samvel.armenianbible
+            sleep 2
+            for LANGUAGE in armenian russian; do
+              for SOURCE in settings narek_audio ai; do
+                xcrun simctl launch "$UDID" com.samvel.armenianbible -openTab paywall -paywall_source "$SOURCE" -luys_debug_language "$LANGUAGE"
+                sleep 7
+                xcrun simctl io "$UDID" screenshot "./paywall-shots/${LABEL}_${LANGUAGE}_${SOURCE}.png"
+                xcrun simctl terminate "$UDID" com.samvel.armenianbible
+                sleep 1
+              done
+            done
+            xcrun simctl shutdown "$UDID" || true
+          }
+
+          capture "$REGULAR" regular
+          if [ -n "$SMALL" ]; then capture "$SMALL" small; fi
+          ls -la ./paywall-shots
+
+      - name: Show compile errors
+        if: failure()
+        run: grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -80 || true
+
+      - name: Upload shots
+        uses: actions/upload-artifact@v4
+        with:
+          name: paywall-shots
+          path: ./paywall-shots
+          if-no-files-found: error

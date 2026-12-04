@@ -15,7 +15,9 @@ struct PaywallView: View {
     @State private var errorMessage: String = ""
     @State private var showSuccessAlert: Bool = false
     @State private var animateGlow: Bool = false
-    
+    /// Преимущество из списка, описание которого раскрыто нажатием
+    @State private var expandedFeatureID: String? = nil
+
     private var language: AppLanguage {
         bibleManager.appLanguage
     }
@@ -69,46 +71,23 @@ struct PaywallView: View {
         ZStack(alignment: .topTrailing) {
             // MARK: - Фон: тёплая бумага
             PaperBackground()
-            
+
+            // Порядок сверху вниз: то, за чем человек пришёл, тарифы, остальные преимущества, ссылки.
+            // Кнопка покупки закреплена внизу (purchaseBar), поэтому цена и кнопка видны без прокрутки
             ScrollView(showsIndicators: true) {
-                VStack(spacing: 22) {
-                    // MARK: - Заголовок и Золотой Венец
-                    VStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(Paper.gold.opacity(0.10))
-                                .frame(width: 84, height: 84)
-                                .overlay(
-                                    Circle().stroke(Paper.gold.opacity(0.4), lineWidth: 1.5)
-                                )
-                            
-                            Image(systemName: "crown.fill")
-                                .font(.system(size: 40))
-                                .foregroundColor(Paper.gold)
-                        }
-                        
-                        Text(headerTitle)
-                            .font(PaperFont.font(size: 28, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                            .multilineTextAlignment(.center)
-                        
+                VStack(spacing: 18) {
+                    header
+
+                    if let feature = highlightedFeature {
+                        highlightCard(feature)
+                    } else {
                         Text(headerSubtitle)
                             .font(PaperFont.font(size: 14))
                             .foregroundColor(Paper.inkSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
                     }
-                    
-                    // MARK: - Список Преимуществ (Feature List)
-                    VStack(spacing: 14) {
-                        ForEach(features) { feature in
-                            featureRow(icon: feature.icon, iconColor: feature.color, title: feature.title, subtitle: feature.subtitle)
-                        }
-                    }
-                    .padding(18)
-                    .paperSheet(cornerRadius: 22)
-                    .padding(.horizontal, 20)
-                    
+
                     // MARK: - Выбор Тарифного Плана
                     VStack(spacing: 12) {
                         ForEach(visiblePlans) { plan in
@@ -117,73 +96,16 @@ struct PaywallView: View {
                     }
                     .animation(.spring(response: 0.3, dampingFraction: 0.72), value: selectedPlan)
                     .padding(.horizontal, 20)
-                    
-                    // MARK: - Главная Кнопка Покупки (CTA)
-                    VStack(spacing: 12) {
-                        Button {
-                            triggerHaptic(.medium)
-                            executePurchase()
-                        } label: {
-                            HStack(spacing: 10) {
-                                if isPurchasing {
-                                    ProgressView().tint(Paper.onAccent)
-                                } else {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 16, weight: .semibold))
-                                    Text(ctaButtonTitle)
-                                        .font(PaperFont.font(size: 17, weight: .semibold))
-                                }
-                            }
-                            .foregroundColor(Paper.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(Paper.accentFill)
-                            .cornerRadius(18)
-                            .shadow(color: Paper.shadow, radius: 12, y: 4)
-                        }
-                        .disabled(isPurchasing)
-                        .buttonStyle(ScaleButtonStyle())
-                        
-                        Text(trialDisclaimer)
-                            .font(PaperFont.font(size: 11))
-                            .foregroundColor(Paper.inkTertiary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    
-                    // MARK: - Восстановление и Ссылки (Apple Guidelines)
-                    HStack(spacing: 16) {
-                        Button {
-                            triggerHaptic(.light)
-                            executeRestore()
-                        } label: {
-                            Text(restoreTitle)
-                                .font(PaperFont.font(size: 12, weight: .medium))
-                                .foregroundColor(Paper.inkSecondary)
-                        }
-                        
-                        Text("•")
-                            .foregroundColor(Paper.inkTertiary)
-                        
-                        Link(termsTitle, destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        Text("•")
-                            .foregroundColor(Paper.inkTertiary)
-                        
-                        Link(privacyTitle, destination: URL(string: "https://samjan190799-cmyk.github.io/ArmenianBible/privacy.html")!)
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .padding(.bottom, 36)
-                    .padding(.top, 6)
+
+                    otherFeatures
+
+                    legalLinks
                 }
-                .padding(.top, 24)
+                .padding(.top, 20)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { purchaseBar }
             // Окно ошибки висит на прокрутке, а окно успеха — на всём экране. Два старых .alert(isPresented:) на одном
             // элементе не уживаются: показывается только последний, и сообщение об ошибке покупки могло не появиться
             .alert(isPresented: $showErrorAlert) {
@@ -238,7 +160,214 @@ struct PaywallView: View {
     }
     
     // MARK: - Компоненты интерфейса
-    
+
+    // MARK: - Заголовок и Золотой Венец
+    private var header: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(Paper.gold.opacity(0.10))
+                    .frame(width: 56, height: 56)
+                    .overlay(
+                        Circle().stroke(Paper.gold.opacity(0.4), lineWidth: 1.5)
+                    )
+
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 26))
+                    .foregroundColor(Paper.gold)
+            }
+
+            Text(headerTitle)
+                .font(PaperFont.font(size: 24, weight: .semibold))
+                .foregroundColor(Paper.ink)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    /// Пункт списка, за которым человек пришёл (по `source`): он стоит над тарифами. Из настроек и с Главной такого нет
+    private var highlightedFeature: Feature? {
+        let id: String
+        switch source {
+        case "narek_audio", "consolation": id = "narek"
+        case "candle": id = "candles"
+        case "map": id = "map"
+        case "ai", "ai_explanation", "quiz", "quiz_result": id = "ai"
+        case "manuscript_pen", "manuscript_surface", "manuscript_video", "codex_pdf": id = "manuscript"
+        case "wallpaper", "wallpaper_auto": id = "widgets"
+        default: return nil
+        }
+        return features.first(where: { $0.id == id })
+    }
+
+    private func highlightCard(_ feature: Feature) -> some View {
+        featureRow(icon: feature.icon, iconColor: feature.color, title: feature.title, subtitle: feature.subtitle)
+            .padding(16)
+            .paperSheet(cornerRadius: 18)
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Paper.gold.opacity(0.6), lineWidth: 1)
+            )
+            .padding(.horizontal, 20)
+    }
+
+    // MARK: - Остальные преимущества: по одной строке, описание открывается нажатием
+    private var otherFeatures: some View {
+        let highlighted = highlightedFeature?.id
+        let others = features.filter { $0.id != highlighted }
+        return VStack(spacing: 0) {
+            ForEach(others) { feature in
+                compactRow(feature)
+                if feature.id != others.last?.id {
+                    Rectangle().fill(Paper.hairline).frame(height: 1)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .paperSheet(cornerRadius: 18)
+        .padding(.horizontal, 20)
+    }
+
+    private func compactRow(_ feature: Feature) -> some View {
+        let isOpen = expandedFeatureID == feature.id
+        return Button {
+            triggerHaptic(.selection)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                expandedFeatureID = isOpen ? nil : feature.id
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    Image(systemName: feature.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(feature.color)
+                        .frame(width: 22)
+
+                    Text(feature.title)
+                        .font(PaperFont.font(size: 14, weight: .medium))
+                        .foregroundColor(Paper.ink)
+                        .multilineTextAlignment(.leading)
+
+                    Spacer(minLength: 8)
+
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Paper.inkTertiary)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
+
+                if isOpen {
+                    Text(feature.subtitle)
+                        .font(PaperFont.font(size: 12))
+                        .foregroundColor(Paper.inkSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 34)
+                }
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Главная Кнопка Покупки (CTA), закреплена внизу экрана
+    private var purchaseBar: some View {
+        VStack(spacing: 8) {
+            Button {
+                triggerHaptic(.medium)
+                executePurchase()
+            } label: {
+                HStack(spacing: 10) {
+                    if isPurchasing {
+                        ProgressView().tint(Paper.onAccent)
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text(ctaButtonTitle)
+                            .font(PaperFont.font(size: 17, weight: .semibold))
+                    }
+                }
+                .foregroundColor(Paper.onAccent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 15)
+                .background(Paper.accentFill)
+                .cornerRadius(18)
+                .shadow(color: Paper.shadow, radius: 12, y: 4)
+            }
+            .disabled(isPurchasing)
+            .buttonStyle(ScaleButtonStyle())
+
+            Text(trialDisclaimer)
+                .font(PaperFont.font(size: 11))
+                .foregroundColor(Paper.inkTertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(Paper.page.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(Paper.hairline).frame(height: 1)
+        }
+    }
+
+    // MARK: - Восстановление и Ссылки (Apple Guidelines)
+    /// Армянские названия в одну строку не помещаются: тогда «Восстановить» встаёт отдельной строкой над ссылками
+    private var legalLinks: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                restoreButton
+                linkDot
+                termsLink
+                linkDot
+                privacyLink
+            }
+            VStack(spacing: 10) {
+                restoreButton
+                HStack(spacing: 16) {
+                    termsLink
+                    linkDot
+                    privacyLink
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 2)
+        .padding(.bottom, 20)
+    }
+
+    private var restoreButton: some View {
+        Button {
+            triggerHaptic(.light)
+            executeRestore()
+        } label: {
+            Text(restoreTitle)
+                .font(PaperFont.font(size: 12, weight: .medium))
+                .foregroundColor(Paper.inkSecondary)
+        }
+    }
+
+    private var linkDot: some View {
+        Text("•")
+            .foregroundColor(Paper.inkTertiary)
+    }
+
+    private var termsLink: some View {
+        Link(termsTitle, destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+            .font(PaperFont.font(size: 12, weight: .medium))
+            .foregroundColor(Paper.inkSecondary)
+    }
+
+    private var privacyLink: some View {
+        Link(privacyTitle, destination: URL(string: "https://samjan190799-cmyk.github.io/ArmenianBible/privacy.html")!)
+            .font(PaperFont.font(size: 12, weight: .medium))
+            .foregroundColor(Paper.inkSecondary)
+    }
+
     private func featureRow(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
         HStack(spacing: 14) {
             ZStack {
@@ -259,8 +388,9 @@ struct PaywallView: View {
                 Text(subtitle)
                     .font(PaperFont.font(size: 12))
                     .foregroundColor(Paper.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            
+
             Spacer()
         }
     }

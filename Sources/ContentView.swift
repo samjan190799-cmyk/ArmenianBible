@@ -280,6 +280,8 @@ struct HomeView: View {
     @State private var isShowingSanctuary = false
     @State private var isShowingPomegranateSanctuary = false
     @State private var isShowingPaywall = false
+    /// Только для снимков экрана подписки в CI (-openTab paywall -paywall_source …); у людей всегда nil
+    @State private var debugPaywallSource: String? = nil
     @State private var manuscriptLaunch: ManuscriptLaunch? = nil
     /// Вызов на дуэль или итог дуэли, пришедшие по ссылке: открываются в викторине
     @State private var incomingDuel: QuizDuel? = nil
@@ -617,6 +619,13 @@ struct HomeView: View {
                     }
                 }
                 #if DEBUG || targetEnvironment(simulator)
+                // Для снимков в CI: экран подписки с нужным источником (см. .github/workflows/paywall-shots.yml)
+                if tabArg == "paywall" {
+                    debugPaywallSource = UserDefaults.standard.string(forKey: "paywall_source")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isShowingPaywall = true
+                    }
+                }
                 // Для съёмки в CI (только симулятор и отладочная сборка): игра «Собери стих», подробности в VersePuzzleView.applyDebugLaunch
                 if tabArg == "puzzle" {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -633,7 +642,7 @@ struct HomeView: View {
             manager.scheduleDailyNotifications()
         }
         .sheet(isPresented: $isShowingPaywall) {
-            PaywallView(source: "home")
+            PaywallView(source: debugPaywallSource ?? "home")
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(isPresented: $isShowingSettings)
