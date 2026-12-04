@@ -31,7 +31,9 @@ struct LockQuoteCard: View {
     static let crossWidth: CGFloat = 17
     /// Крест повторяет высоту цитаты в этих пределах: у одной строки не мельчает, у трёх не растягивается без меры
     static let crossHeights: ClosedRange<CGFloat> = 34...60
-    static let columnSpacing: CGFloat = 4
+    /// Зазор между крестом и цитатой. Вместе с колонкой креста это 19 pt: шире нельзя, на виджете 160×72
+    /// с системным шрифтом отсеиваются армянские фразы (проверяет Tools/LockQuoteFitTest)
+    static let columnSpacing: CGFloat = 2
     static let verticalPadding: CGFloat = 2
     static let maxFontSize: CGFloat = 24
     /// 0,5 даёт 12 pt: при таком размере в виджет высотой около 55 pt помещаются три строки (при 14 pt только две)
