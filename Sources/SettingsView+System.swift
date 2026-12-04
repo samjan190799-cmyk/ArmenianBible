@@ -516,6 +516,24 @@ extension SettingsView {
                 .foregroundColor(Paper.inkSecondary)
         }
         .font(.system(size: 14))
+
+        // Часть снимков взята по лицензии CC BY: авторов нужно называть внутри приложения
+        Button {
+            Haptics.impact(.light)
+            isShowingPhotoCredits = true
+        } label: {
+            HStack {
+                Text("photo_credits_title".localized(for: selectedLanguage))
+                    .foregroundColor(primaryTextColor)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Paper.inkSecondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 14))
     }
     
 

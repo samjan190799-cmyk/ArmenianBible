@@ -56,7 +56,8 @@ struct SettingsView: View {
     @State var isShowingClearAIChatAlert = false
     @State var showAIChatClearedToast = false
     @State var isShowingAIMemory = false
-    
+    @State var isShowingPhotoCredits = false
+
     // Настройки Викторины (Количество, Таймер, Звук, Сброс)
     @State var quizDefaultCount: Int = 10
     @State var quizTimerDuration: Int = 0
@@ -342,6 +343,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isShowingAIMemory) {
                 AIMemoryView()
+            }
+            .sheet(isPresented: $isShowingPhotoCredits) {
+                PhotoCreditsView()
             }
             .sheet(isPresented: $isShowingWidgetInstruction) {
                 WidgetInstructionSheetView(
