@@ -1099,7 +1099,7 @@ struct CandleDetailPrayerSheetView: View {
                             Haptics.notify(.success)
                             dismiss()
                         } label: {
-                            Text("Ամէն • Аминь")
+                            Text(language.pick(hy: "Ամէն", ru: "Аминь", en: "Amen"))
                                 .font(PaperFont.font(size: 16, weight: .semibold))
                                 .foregroundColor(Paper.onAccent)
                                 .frame(maxWidth: .infinity)

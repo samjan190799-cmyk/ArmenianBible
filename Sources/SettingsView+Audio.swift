@@ -25,7 +25,7 @@ extension SettingsView {
                         Circle()
                             .fill(Paper.moss)
                             .frame(width: 6, height: 6)
-                        Text("Active")
+                        Text(selectedLanguage.pick(hy: "Նվագում է", ru: "Играет", en: "Playing"))
                             .font(PaperFont.font(size: 11, weight: .semibold))
                             .foregroundColor(Paper.moss)
                     }
