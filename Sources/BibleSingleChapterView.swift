@@ -160,7 +160,23 @@ struct BibleSingleChapterView: View {
                 endPoint: .trailing
             )
             .ignoresSafeArea()
-            
+
+            // Светлая тема: под верхней панелью ровный цвет страницы. Прокрученная панель закрашивается им же,
+            // и шва на пергаменте не видно. Слой лежит под текстом и поверх тени корешка, чтобы не было ступеньки слева
+            if colorScheme == .light {
+                LinearGradient(
+                    stops: [
+                        .init(color: Paper.page, location: 0),
+                        .init(color: Paper.page, location: 0.16),
+                        .init(color: Paper.page.opacity(0), location: 0.34)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+
             if let text = chapterText {
                 ScrollViewReader { proxy in
                     ScrollView {

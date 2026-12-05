@@ -250,9 +250,10 @@ enum CandleRenderer {
             (0xFFB347, 0.34 * Double(light), 0), (0xFF7A18, 0.10 * Double(light), 0.6), (0x000000, 0, 1)
         ])
 
-        // Виньетка по краям
+        // Виньетка по краям. В тёплой нише она слабая, иначе края уходят в черноту, как в тёмной теме
+        let vignette: Double = warm ? 0.20 : 0.55
         ctx.fill(Path(rect), with: .radialGradient(
-            gradient([(0x000000, 0, 0), (0x000000, 0.55, 1)]),
+            gradient([(0x000000, 0, 0), (0x000000, vignette, 1)]),
             center: CGPoint(x: size.width / 2, y: size.height * 0.55),
             startRadius: size.width * 0.30, endRadius: max(size.width, size.height) * 0.78
         ))

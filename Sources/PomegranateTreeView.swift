@@ -138,6 +138,9 @@ struct PomegranatePalette {
     let soil: UInt32
     let soilDark: UInt32
     let dew: UInt32
+    /// Заметность луча и пунктира будущего древа (стадия зёрнышка): на пергаменте нужна большая, чем в темноте
+    let beamAlpha: Double
+    let visionAlpha: Double
 
     static let light = PomegranatePalette(
         ink: 0x2B241D, gold: 0x8F6B2A, goldLight: 0xC9A45C, halo: 0xE7C67C,
@@ -146,7 +149,8 @@ struct PomegranatePalette {
         fruit: 0xB2352A, fruitDark: 0x6A1A13, fruitLight: 0xE27462,
         pith: 0xF1DFC0, aril: 0xC21F3A, arilLight: 0xF2788A,
         flower: 0xC2412B, flowerLight: 0xEA7C50,
-        soil: 0x8A6A48, soilDark: 0x5C4530, dew: 0xBFD8E8
+        soil: 0x8A6A48, soilDark: 0x5C4530, dew: 0xBFD8E8,
+        beamAlpha: 0.60, visionAlpha: 0.50
     )
 
     static let dark = PomegranatePalette(
@@ -156,7 +160,8 @@ struct PomegranatePalette {
         fruit: 0xC9463A, fruitDark: 0x7A231B, fruitLight: 0xF08C78,
         pith: 0xE9D3AE, aril: 0xE0405A, arilLight: 0xFF9AA8,
         flower: 0xDA5A40, flowerLight: 0xF59A70,
-        soil: 0x6E5338, soilDark: 0x46352A, dew: 0xA9C8DC
+        soil: 0x6E5338, soilDark: 0x46352A, dew: 0xA9C8DC,
+        beamAlpha: 0.30, visionAlpha: 0.22
     )
 
     static func color(_ hex: UInt32, _ alpha: Double = 1) -> Color {
@@ -1254,7 +1259,7 @@ enum PomegranateRenderer {
             ctx.fill(beam, with: .linearGradient(
                 Gradient(stops: [
                     .init(color: c(P.halo, 0), location: 0),
-                    .init(color: c(P.halo, 0.30), location: 0.7),
+                    .init(color: c(P.halo, P.beamAlpha), location: 0.7),
                     .init(color: c(P.halo, 0.05), location: 1)
                 ]),
                 startPoint: CGPoint(x: 0, y: -H * 0.85),
@@ -1270,7 +1275,7 @@ enum PomegranateRenderer {
                 var branch = Path()
                 branch.move(to: CGPoint(x: s.x, y: s.y))
                 branch.addQuadCurve(to: CGPoint(x: s.ex, y: s.ey), control: CGPoint(x: s.mx, y: s.my))
-                visionCtx.stroke(branch, with: .color(c(P.gold, 0.22)),
+                visionCtx.stroke(branch, with: .color(c(P.gold, P.visionAlpha)),
                                  style: StrokeStyle(lineWidth: max(0.8, s.w0 * 0.18) / visionFit, lineCap: .round, dash: [2 / visionFit, 4 / visionFit]))
             }
 
