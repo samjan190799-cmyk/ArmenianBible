@@ -44,6 +44,7 @@ jobs:
             -scheme ArmenianBible \
             -destination 'generic/platform=iOS' \
             -configuration Debug \
+            -derivedDataPath ./DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -53,3 +54,13 @@ jobs:
       - name: Show compile errors
         if: failure()
         run: grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -80
+
+      # Манифесты конфиденциальности должны попасть внутрь приложения и виджета, а не просто лежать в репозитории
+      - name: Check privacy manifests
+        run: |
+          APP=$(find ./DerivedData/Build/Products -maxdepth 2 -name "ArmenianBible.app" | head -1)
+          [ -n "$APP" ] || { echo "Не найдено собранное приложение"; exit 1; }
+          for FILE in "$APP/PrivacyInfo.xcprivacy" "$APP/PlugIns/BibleWidget.appex/PrivacyInfo.xcprivacy"; do
+            [ -f "$FILE" ] || { echo "Нет манифеста: $FILE"; exit 1; }
+            plutil -lint "$FILE"
+          done
