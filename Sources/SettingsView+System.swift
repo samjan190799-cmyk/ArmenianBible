@@ -546,7 +546,7 @@ extension SettingsView {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Paper.gold)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ARMENIAN BIBLE PREMIUM")
+                    Text("LUYS PREMIUM")
                         .font(PaperFont.font(size: 12, weight: .semibold))
                         .foregroundColor(Paper.gold)
                     Text(premiumActiveTitle)
@@ -572,7 +572,7 @@ extension SettingsView {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(Paper.gold)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("ARMENIAN BIBLE PREMIUM")
+                        Text("LUYS PREMIUM")
                             .font(PaperFont.font(size: 12, weight: .semibold))
                             .foregroundColor(Paper.gold)
                         Text(unlockFeaturesButtonTitle)

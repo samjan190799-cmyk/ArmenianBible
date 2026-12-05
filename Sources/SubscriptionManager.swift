@@ -42,9 +42,9 @@ enum SubscriptionPlan: String, CaseIterable, Identifiable {
         case .monthly:
             return "$0.99"
         case .yearly:
-            return "$9.99"
+            return "$11.99"
         case .lifetime:
-            return "$29.99"
+            return "$39.99"
         }
     }
 }
