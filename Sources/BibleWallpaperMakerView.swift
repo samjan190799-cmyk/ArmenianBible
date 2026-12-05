@@ -1067,7 +1067,7 @@ struct FullResolutionWallpaperView: View {
                 
                 // Защитная зона кнопок фонарика, камеры и Home Indicator (нижние ~320 px)
                 VStack(spacing: 4) {
-                    Text("ArmenianBible")
+                    Text("Luys")
                         .font(PaperFont.font(size: 20, weight: .semibold))
                         .foregroundColor(.white.opacity(0.4))
                         .shadow(color: .black.opacity(0.8), radius: 4)

@@ -25,7 +25,7 @@
 "instruction_step_1" = "Tap and hold the Lock Screen;";
 "instruction_step_2" = "Select 'Customize', then 'Lock Screen';";
 "instruction_step_3" = "Tap the 'Add Widgets' section;";
-"instruction_step_4" = "Find the 'ArmenianBible' app and add the widget.";
+"instruction_step_4" = "Find the 'Luys' app and add the widget.";
 "button_random_verse" = "Random Verse";
 "button_ai_generation" = "AI Generation";
 "alert_empty_key_title" = "Enter API Key";
@@ -272,7 +272,7 @@
 "widget_instruction_subtitle" = "Guide to setting verse of the day on your iOS Lock Screen:";
 "widget_step_1" = "Touch and hold your Lock Screen, then tap Customize.";
 "widget_step_2" = "Select your Lock Screen and tap Add Widgets.";
-"widget_step_3" = "Find ArmenianBible in the app list.";
+"widget_step_3" = "Find Luys in the app list.";
 "widget_step_4" = "Choose a quote or prayer widget and tap Done.";
 
 /* Highlighter & Widget Pin */

@@ -25,7 +25,7 @@
 "instruction_step_1" = "Հպեք և պահեք Կողպեքրանը:";
 "instruction_step_2" = "Ընտրեք «Անհատականացնել» (Customize), ապա «Կողպեքրան»:";
 "instruction_step_3" = "Հպեք «Ավելացնել վիդջեթներ» բաժնին:";
-"instruction_step_4" = "Գտեք «ArmenianBible» հավելվածը և ավելացրեք վիդջեթը:";
+"instruction_step_4" = "Գտեք «Luys» հավելվածը և ավելացրեք վիդջեթը:";
 "button_random_verse" = "Պատահական տող";
 "button_ai_generation" = "ԱԲ Գեներացում";
 "alert_empty_key_title" = "Մուտքագրեք API բանալին";
@@ -272,7 +272,7 @@
 "widget_instruction_subtitle" = "iOS-ի Կողպեքրանին օրվա տողը տեղադրելու ուղեցույց.";
 "widget_step_1" = "Պահեք մատը Կողպեքրանի վրա և սեղմեք «Անհատականացնել»:";
 "widget_step_2" = "Ընտրեք Կողպեքրանը և սեղմեք «Ավելացնել վիդջեթներ»:";
-"widget_step_3" = "Գտեք ArmenianBible հավելվածների ցանկում:";
+"widget_step_3" = "Գտեք Luys հավելվածների ցանկում:";
 "widget_step_4" = "Ընտրեք տողի կամ աղոթքի վիդջեթը և սեղմեք «Կատարված է»:";
 
 /* Highlighter & Widget Pin */

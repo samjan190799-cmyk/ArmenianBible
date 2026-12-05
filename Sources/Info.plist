@@ -5,7 +5,7 @@
     <key>CFBundleName</key>
     <string>ArmenianBible</string>
     <key>CFBundleDisplayName</key>
-    <string>ArmenianBible</string>
+    <string>Luys</string>
     <key>CFBundleIdentifier</key>
     <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleVersion</key>

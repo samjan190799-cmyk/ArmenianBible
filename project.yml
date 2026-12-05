@@ -12,7 +12,7 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleName: ArmenianBible
-        CFBundleDisplayName: ArmenianBible
+        CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible
         CFBundleVersion: "${BUILD_NUMBER:1}"
         CFBundleShortVersionString: "4.3.22"
