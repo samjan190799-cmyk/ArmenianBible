@@ -141,14 +141,20 @@ struct BibleSingleChapterView: View {
 
     var body: some View {
         ZStack {
-            backgroundColor.ignoresSafeArea()
+            // Светлая тема: тот же пергамент, что на всех экранах (страница должна быть непрозрачной)
+            if colorScheme == .dark {
+                backgroundColor.ignoresSafeArea()
+            } else {
+                PaperBackground()
+            }
 
-            // Эффект вогнутости страницы (тень у корешка слева и изгиб у внешнего края справа)
+            // Эффект вогнутости страницы (тень у корешка слева и изгиб у внешнего края справа).
+            // На пергаменте тень коричневая: чёрная выглядит серой полосой
             LinearGradient(
                 colors: [
-                    Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05),
+                    colorScheme == .dark ? Color.black.opacity(0.22) : Color(red: 0.43, green: 0.30, blue: 0.12).opacity(0.07),
                     Color.clear,
-                    Color.black.opacity(colorScheme == .dark ? 0.06 : 0.015)
+                    colorScheme == .dark ? Color.black.opacity(0.06) : Color(red: 0.43, green: 0.30, blue: 0.12).opacity(0.02)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing

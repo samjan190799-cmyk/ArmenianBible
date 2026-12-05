@@ -1,29 +1,28 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Атмосфера «Sacred Dark»: тёмный камень при свечах
-// Тёмная тема — единый фон всех экранов: тёмный камень (#17120E), над ним едва заметный янтарный
-// свет сверху, мягкие пятна света и тонкое зерно. Узора нет: зерно — случайный шум, свет — крупные
+// MARK: - Атмосфера экранов: «Sacred Dark» и «Пергамент»
+// Единый фон всех экранов. Тёмная тема: тёмный камень (#17120E), над ним едва заметный янтарный
+// свет сверху, мягкие пятна света и тонкое зерно. Светлая тема: пергамент (#F0E6D3), тёплый свет
+// сверху, коричневатая виньетка и тёплое зерно. Узора нет: зерно — случайный шум, свет — крупные
 // пятна на весь экран. Фон статичен: ни анимаций, ни размытия, поэтому прокрутка его не перерисовывает.
-// Светлая тема: та же композиция на бумаге, только на главном экране.
 //
-// Карточки (`.paperSheet`) в тёмной теме везде получают одну «тёплую поверхность» (#292019 с тонкой
-// рамкой старого золота). В светлой теме её включает только главный экран через окружение `paperSurface`.
+// Карточки (`.paperSheet`) везде получают одну «тёплую поверхность» с тонкой золотой рамкой.
 
 // MARK: - Палитра
 enum SanctuaryPalette {
     /// Основной фон: тёплая темнота / бумага
-    static let uiBase = dynamic(light: 0xF4EEE3, dark: 0x17120E)
+    static let uiBase = dynamic(light: 0xF0E6D3, dark: 0x17120E)
     /// Поверхность карточек
-    static let uiSurface = dynamic(light: 0xFCF9F3, dark: 0x292019)
+    static let uiSurface = dynamic(light: 0xF9F3E6, dark: 0x292019)
     /// Верх поверхности карточки: на тон светлее, будто на неё падает свет сверху
-    static let uiSurfaceLit = dynamic(light: 0xFEFBF6, dark: 0x2C231B)
-    /// Тонкие рамки: в тёмной теме — старое золото низкой интенсивности
-    static let uiBorder = dynamic(light: 0x2B241D, lightAlpha: 0.10, dark: 0xB69A68, darkAlpha: 0.20)
+    static let uiSurfaceLit = dynamic(light: 0xFEFAF1, dark: 0x2C231B)
+    /// Тонкие золотые рамки низкой интенсивности
+    static let uiBorder = dynamic(light: 0x8A6830, lightAlpha: 0.24, dark: 0xB69A68, darkAlpha: 0.20)
     /// Тёплое золото: свет сверху, выбранная вкладка
-    static let uiGold = dynamic(light: 0xB8893F, dark: 0xB69A68)
+    static let uiGold = dynamic(light: 0xC9A45C, dark: 0xB69A68)
     /// Глубина у нижнего края экрана: в этот тон уходит содержимое под панелью вкладок
-    static let uiDepth = dynamic(light: 0xF0E9DC, dark: 0x100D0A)
+    static let uiDepth = dynamic(light: 0xEDE1CB, dark: 0x100D0A)
 
     static let base = Color(uiColor: uiBase)
     static let surface = Color(uiColor: uiSurface)
@@ -47,15 +46,12 @@ enum SanctuaryPalette {
 }
 
 // MARK: - Фон экрана
-/// Единый фон: в тёмной теме его показывают все экраны (через `PaperBackground`), в светлой — главный
+/// Единый фон всех экранов (на большинстве — через `PaperBackground`)
 struct SanctuaryBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let dark = colorScheme == .dark
-        let toneColors: [Color] = dark
-            ? [Color(red: 0.11, green: 0.085, blue: 0.065).opacity(0.6), Color.clear, Color.black.opacity(0.22)]
-            : [Color(red: 0.97, green: 0.92, blue: 0.83).opacity(0.7), Color.clear, Color(red: 0.55, green: 0.42, blue: 0.26).opacity(0.06)]
         GeometryReader { proxy in
             let size = proxy.size
             let span = max(size.width, size.height)
@@ -63,43 +59,16 @@ struct SanctuaryBackground: View {
             ZStack {
                 SanctuaryPalette.base
 
-                // Мягкий переход тонов сверху вниз: верх чуть теплее, низ уходит в глубину
-                LinearGradient(colors: toneColors, startPoint: .top, endPoint: .bottom)
-
-                // Янтарный свет сверху, как от свечи над страницей
-                RadialGradient(
-                    colors: [SanctuaryPalette.gold.opacity(dark ? 0.11 : 0.22), SanctuaryPalette.gold.opacity(0)],
-                    center: UnitPoint(x: 0.5, y: -0.06),
-                    startRadius: 0,
-                    endRadius: span * 0.62
-                )
-
-                // Едва заметные пятна света: неровное, «живое» освещение без явных форм
-                RadialGradient(
-                    colors: [Color(red: 0.80, green: 0.55, blue: 0.28).opacity(dark ? 0.06 : 0.07), Color.clear],
-                    center: UnitPoint(x: 0.08, y: 0.38),
-                    startRadius: 0,
-                    endRadius: span * 0.42
-                )
-                RadialGradient(
-                    colors: [Color(red: 0.72, green: 0.50, blue: 0.30).opacity(dark ? 0.045 : 0.05), Color.clear],
-                    center: UnitPoint(x: 0.95, y: 0.70),
-                    startRadius: 0,
-                    endRadius: span * 0.45
-                )
-
-                // Виньетка: края темнее, взгляд остаётся в центре
-                RadialGradient(
-                    colors: [Color.clear, Color.black.opacity(dark ? 0.30 : 0.07)],
-                    center: UnitPoint(x: 0.5, y: 0.42),
-                    startRadius: span * 0.30,
-                    endRadius: span * 0.85
-                )
+                if dark {
+                    nightLight(span: span)
+                } else {
+                    parchmentLight(span: span)
+                }
 
                 // Тонкое зерно: одна маленькая плитка, размноженная по экрану
-                Image(uiImage: SanctuaryGrain.tile)
+                Image(uiImage: dark ? SanctuaryGrain.tile : SanctuaryGrain.parchmentTile)
                     .resizable(resizingMode: .tile)
-                    .opacity(dark ? 0.55 : 0.40)
+                    .opacity(0.55)
             }
             .frame(width: size.width, height: size.height)
         }
@@ -107,15 +76,77 @@ struct SanctuaryBackground: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// Свет тёмной темы: свеча над тёмным камнем
+    @ViewBuilder
+    private func nightLight(span: CGFloat) -> some View {
+        // Мягкий переход тонов сверху вниз: верх чуть теплее, низ уходит в глубину
+        LinearGradient(
+            colors: [Color(red: 0.11, green: 0.085, blue: 0.065).opacity(0.6), Color.clear, Color.black.opacity(0.22)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        // Янтарный свет сверху, как от свечи над страницей
+        RadialGradient(
+            colors: [SanctuaryPalette.gold.opacity(0.11), SanctuaryPalette.gold.opacity(0)],
+            center: UnitPoint(x: 0.5, y: -0.06),
+            startRadius: 0,
+            endRadius: span * 0.62
+        )
+
+        // Едва заметные пятна света: неровное, «живое» освещение без явных форм
+        RadialGradient(
+            colors: [Color(red: 0.80, green: 0.55, blue: 0.28).opacity(0.06), Color.clear],
+            center: UnitPoint(x: 0.08, y: 0.38),
+            startRadius: 0,
+            endRadius: span * 0.42
+        )
+        RadialGradient(
+            colors: [Color(red: 0.72, green: 0.50, blue: 0.30).opacity(0.045), Color.clear],
+            center: UnitPoint(x: 0.95, y: 0.70),
+            startRadius: 0,
+            endRadius: span * 0.45
+        )
+
+        // Виньетка: края темнее, взгляд остаётся в центре
+        RadialGradient(
+            colors: [Color.clear, Color.black.opacity(0.30)],
+            center: UnitPoint(x: 0.5, y: 0.42),
+            startRadius: span * 0.30,
+            endRadius: span * 0.85
+        )
+    }
+
+    /// Свет светлой темы: тёплый свет сверху и коричневатые (не серые) края пергамента
+    @ViewBuilder
+    private func parchmentLight(span: CGFloat) -> some View {
+        let warmLight = Color(red: 1.0, green: 0.933, blue: 0.776)
+        RadialGradient(
+            colors: [warmLight.opacity(0.95), warmLight.opacity(0)],
+            center: UnitPoint(x: 0.5, y: -0.08),
+            startRadius: 0,
+            endRadius: span * 0.57
+        )
+        RadialGradient(
+            colors: [Color.clear, Color(red: 0.50, green: 0.353, blue: 0.157).opacity(0.07)],
+            center: UnitPoint(x: 0.5, y: 0.40),
+            startRadius: span * 0.31,
+            endRadius: span * 0.90
+        )
+    }
 }
 
 // MARK: - Зерно
 /// Плитка шума 128×128 px (64×64 pt): создаётся один раз при первом показе, в бандл ничего не добавляет.
 /// Точки светлые и тёмные с прозрачностью 2–5 %, поэтому зерно видно только вблизи и не спорит с текстом.
 enum SanctuaryGrain {
-    static let tile: UIImage = makeTile()
+    /// Тёмная тема: белые и чёрные точки
+    static let tile: UIImage = makeTile(lightTone: (255, 255, 255), darkTone: (0, 0, 0))
+    /// Светлая тема: тёплые точки — чёрные на пергаменте выглядят грязью
+    static let parchmentTile: UIImage = makeTile(lightTone: (255, 250, 236), darkTone: (96, 66, 28))
 
-    private static func makeTile() -> UIImage {
+    private static func makeTile(lightTone: (UInt32, UInt32, UInt32), darkTone: (UInt32, UInt32, UInt32)) -> UIImage {
         let side = 128
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         // Детерминированный генератор: зерно одинаковое при каждом запуске
@@ -132,10 +163,10 @@ enum SanctuaryGrain {
             let light = random & 1 == 0
             // Прозрачность 5…13 из 255 (2–5 %), цвет уже умножен на неё (premultiplied)
             let alpha = UInt8(5 + (random >> 8) % 9)
-            let value: UInt8 = light ? alpha : 0
-            pixels[index] = value
-            pixels[index + 1] = value
-            pixels[index + 2] = value
+            let tone = light ? lightTone : darkTone
+            pixels[index] = UInt8(tone.0 * UInt32(alpha) / 255)
+            pixels[index + 1] = UInt8(tone.1 * UInt32(alpha) / 255)
+            pixels[index + 2] = UInt8(tone.2 * UInt32(alpha) / 255)
             pixels[index + 3] = alpha
         }
         let image: CGImage? = pixels.withUnsafeMutableBytes { buffer in
@@ -195,24 +226,6 @@ extension View {
 }
 
 // MARK: - Поверхность карточек
-/// Как выглядит `.paperSheet` в светлой теме: обычный лист бумаги или тёплая поверхность главного экрана.
-/// В тёмной теме поверхность одна на всё приложение — тёплая.
-enum PaperSurfaceStyle {
-    case paper
-    case sanctuary
-}
-
-private struct PaperSurfaceStyleKey: EnvironmentKey {
-    static let defaultValue: PaperSurfaceStyle = .paper
-}
-
-extension EnvironmentValues {
-    var paperSurface: PaperSurfaceStyle {
-        get { self[PaperSurfaceStyleKey.self] }
-        set { self[PaperSurfaceStyleKey.self] = newValue }
-    }
-}
-
 /// Тёплая поверхность карточки: свет падает сверху, рамка тонкая, тень сдержанная
 struct SanctuarySurface: View {
     let cornerRadius: CGFloat
@@ -229,7 +242,7 @@ struct SanctuarySurface: View {
                 )
             )
             .shadow(
-                color: colorScheme == .dark ? Color.black.opacity(0.32) : Color(red: 0.29, green: 0.21, blue: 0.09).opacity(0.07),
+                color: colorScheme == .dark ? Color.black.opacity(0.32) : Color(red: 0.353, green: 0.239, blue: 0.094).opacity(0.11),
                 radius: 12, x: 0, y: 6
             )
     }

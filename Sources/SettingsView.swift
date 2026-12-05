@@ -469,10 +469,10 @@ struct SettingsView: View {
                              selectedLanguage.pick(hy: "Ստանալ Premium", ru: "Оформить Premium", en: "Get Premium"))
                             .font(PaperFont.font(size: 13, weight: .semibold))
                     }
-                    .foregroundColor(Paper.onAccent)
+                    .foregroundColor(Paper.onGold)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(Paper.gold)
+                    .background(Paper.goldFill)
                     .cornerRadius(12)
                 }
                 .buttonStyle(ScaleButtonStyle())
@@ -596,10 +596,10 @@ struct SettingsView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .opacity(0.7)
                 }
-                .foregroundColor(Paper.onAccent)
+                .foregroundColor(Paper.onGold)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
-                .background(Paper.gold)
+                .background(Paper.goldFill)
                 .cornerRadius(12)
             }
             .buttonStyle(ScaleButtonStyle())
@@ -883,12 +883,14 @@ struct SettingsView: View {
             HStack(spacing: 16) {
                 ForEach(AccentColorTheme.allCases) { theme in
                     let isSelected = selectedTheme == theme
+                    // В светлой теме кружок показывает цвет, которым и правда рисуются кнопки на пергаменте
+                    let swatch = colorScheme == .light ? theme.fillColor : Color(hex: theme.colorHex)
                     ZStack {
                         Circle()
-                            .fill(Color(hex: theme.colorHex))
+                            .fill(swatch)
                             .frame(width: 40, height: 40)
                             .scaleEffect(isSelected ? 1.08 : 1.0)
-                            .shadow(color: Color(hex: theme.colorHex).opacity(isSelected ? 0.45 : 0.2), radius: isSelected ? 6 : 4, y: 2)
+                            .shadow(color: swatch.opacity(isSelected ? 0.45 : 0.2), radius: isSelected ? 6 : 4, y: 2)
                         
                         if isSelected {
                             Circle()
@@ -976,7 +978,7 @@ struct SettingsView: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .stroke(isSelected ? selectedTheme.color : Color.white.opacity(0.15), lineWidth: isSelected ? 2.5 : 1)
+                                                .stroke(isSelected ? selectedTheme.color : (colorScheme == .light ? Paper.hairline : Color.white.opacity(0.15)), lineWidth: isSelected ? 2.5 : 1)
                                         )
                                         .shadow(color: isSelected ? selectedTheme.color.opacity(0.4) : Color.black.opacity(0.15), radius: isSelected ? 8 : 4, y: 3)
                                     
@@ -994,11 +996,11 @@ struct SettingsView: View {
                                     } else if isLocked {
                                         ZStack {
                                             Circle()
-                                                .fill(Paper.gold)
+                                                .fill(Paper.goldFill)
                                                 .frame(width: 22, height: 22)
                                             Image(systemName: "lock.fill")
                                                 .font(.system(size: 10, weight: .semibold))
-                                                .foregroundColor(Paper.onAccent)
+                                                .foregroundColor(Paper.onGold)
                                         }
                                         .offset(x: 6, y: -6)
                                     }

@@ -11,6 +11,7 @@ struct PomegranateTreeBannerCardView: View {
     let onOpenSanctuary: () -> Void
     
     @ObservedObject private var treeManager = PomegranateTreeManager.shared
+    @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
         Button {
@@ -19,11 +20,12 @@ struct PomegranateTreeBannerCardView: View {
             HStack(spacing: 14) {
                 // 1. Живая миниатюра цветущего гранатового дерева
                 ZStack {
+                    // Подложка как у остальных плиток: в светлой теме пергамент с золотой рамкой
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Paper.page)
+                        .fill(colorScheme == .light ? AnyShapeStyle(HomeTileParchment.ground) : AnyShapeStyle(Paper.page))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Paper.hairline, lineWidth: 1)
+                                .strokeBorder(colorScheme == .light ? HomeTileParchment.border : Paper.hairline, lineWidth: 1)
                         )
                         .frame(width: 68, height: 68)
                     

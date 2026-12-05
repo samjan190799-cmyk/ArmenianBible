@@ -1,16 +1,21 @@
 import SwiftUI
 
 // MARK: - Плитка с символом для карточек главного экрана
-/// Тёмная плитка 68×68, как у остальных карточек, но с системным символом вместо нарисованной картинки.
+/// Плитка 68×68, как у остальных карточек, но с системным символом вместо нарисованной картинки.
 struct HomeSymbolTile: View {
     let symbol: String
     var tint: Color = Paper.gold
     var side: CGFloat = 68
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let outline = RoundedRectangle(cornerRadius: 14, style: .continuous)
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(
+            if colorScheme == .light {
+                outline.fill(HomeTileParchment.ground)
+                outline.strokeBorder(HomeTileParchment.border, lineWidth: 1)
+            } else {
+                outline.fill(
                     LinearGradient(
                         colors: [
                             Color(.sRGB, red: 0x2A / 255.0, green: 0x1D / 255.0, blue: 0x12 / 255.0, opacity: 1),
@@ -20,6 +25,7 @@ struct HomeSymbolTile: View {
                         endPoint: .bottom
                     )
                 )
+            }
             Image(systemName: symbol)
                 .font(.system(size: side * 0.42, weight: .semibold))
                 .foregroundColor(tint)

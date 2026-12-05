@@ -39,6 +39,8 @@ enum CandleIslandFlight {
         }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        // Свеча летит в той же теме, что и приложение: новое окно само берёт только системную
+        window.overrideUserInterfaceStyle = scene.windows.first?.rootViewController?.traitCollection.userInterfaceStyle ?? .unspecified
         window.backgroundColor = .clear
         window.isUserInteractionEnabled = false
         let host = UIHostingController(rootView: FlightView(

@@ -24,6 +24,8 @@ struct CandleScene {
     /// Секунды с момента зажжения; nil — свеча давно горит
     var ignitionAge: Double?
     var quality: CandleQuality
+    /// Тёплая ниша для светлой темы приложения. Виджет и остров оставляют тёмную (значение по умолчанию)
+    var warmNiche: Bool = false
 }
 
 // MARK: - Мерцание
@@ -202,8 +204,17 @@ enum CandleRenderer {
     // MARK: Ниша: тёмный храмовый свод и тёплый свет от пламени
     private static func drawNiche(_ ctx: GraphicsContext, size: CGSize, flameCenter: CGPoint, flameH: CGFloat, light: CGFloat, scene: CandleScene) {
         let rect = CGRect(origin: .zero, size: size)
+        // Цвета заданы отдельными типизированными значениями, чтобы компилятор не гадал о типах в массивах
+        let warm = scene.warmNiche
+        let wallTop: UInt32 = warm ? 0x5A3A26 : 0x1C120B
+        let wallBottom: UInt32 = warm ? 0x2E1C11 : 0x0A0604
+        let vaultTop: UInt32 = warm ? 0x6A452D : 0x2A1B11
+        let vaultMiddle: UInt32 = warm ? 0x442A19 : 0x140D08
+        let vaultBottom: UInt32 = warm ? 0x2F1D10 : 0x0C0705
+        let rimColor: UInt32 = warm ? 0xC9A45C : 0x7A5A30
+        let rimBase: Double = warm ? 0.50 : 0.30
         ctx.fill(Path(rect), with: .linearGradient(
-            gradient([(0x1C120B, 1, 0), (0x0A0604, 1, 1)]),
+            gradient([(wallTop, 1, 0), (wallBottom, 1, 1)]),
             startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: size.height)
         ))
 
@@ -224,10 +235,10 @@ enum CandleRenderer {
         arch.addLine(to: CGPoint(x: minX + archW, y: size.height))
         arch.closeSubpath()
         ctx.fill(arch, with: .linearGradient(
-            gradient([(0x2A1B11, 1, 0), (0x140D08, 1, 0.6), (0x0C0705, 1, 1)]),
+            gradient([(vaultTop, 1, 0), (vaultMiddle, 1, 0.6), (vaultBottom, 1, 1)]),
             startPoint: CGPoint(x: 0, y: minY), endPoint: CGPoint(x: 0, y: size.height)
         ))
-        ctx.stroke(arch, with: .color(c(0x7A5A30, 0.30 + 0.25 * Double(light))), lineWidth: max(1, size.height / 150))
+        ctx.stroke(arch, with: .color(c(rimColor, rimBase + 0.25 * Double(light))), lineWidth: max(1, size.height / 150))
 
         // Тёплый свет пламени на камне: большой, средний и малый ореол
         var g = ctx

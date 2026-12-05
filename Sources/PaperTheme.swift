@@ -2,7 +2,10 @@ import SwiftUI
 import UIKit
 
 // MARK: - Дизайн-система «Бумага и чернила»
-// Светлая тема: тёплая бумага и чернила, как страница рукописи.
+// Светлая тема — «Пергамент»: тёплый пергамент (#F0E6D3), листы (#FBF6EB), коричневые чернила,
+// золотые рамки и тёплый свет сверху. Фон и карточки одни и те же на всех экранах.
+// Контраст на фоне / на карточке: ink 12.2 / 14.0, inkSecondary 6.5 / 7.4, inkTertiary 4.6 / 5.3,
+// gold 5.1 / 5.9, cinnabar 6.0 / 6.9.
 // Тёмная тема — основная, «Sacred Dark»: тёмный камень (#17120E), карточки (#292019),
 // старое золото (#B69A68), терракота (#A66D61), тёплый светлый текст. Чистого белого,
 // яркого жёлтого и насыщенных цветов в ней нет.
@@ -10,32 +13,40 @@ import UIKit
 // gold 6.9 / 5.9, cinnabar (терракота для текста) 6.4 / 5.5, пигменты категорий ≥ 5.8.
 enum Paper {
     // MARK: UIKit-цвета (для NSAttributedString и UIKit-компонентов)
-    static let uiPage = dynamic(light: 0xF4EEE3, dark: 0x17120E)
-    static let uiSheet = dynamic(light: 0xFCF9F3, dark: 0x292019)
+    static let uiPage = dynamic(light: 0xF0E6D3, dark: 0x17120E)
+    static let uiSheet = dynamic(light: 0xFBF6EB, dark: 0x292019)
     /// Вторичная поверхность «приподнятая»: выбранный сегмент, всплывающие подсказки.
     /// Ещё две вторичные поверхности — подложки `fillSubtle` и `fillMuted` поверх карточки.
-    static let uiSheetRaised = dynamic(light: 0xFCF9F3, dark: 0x33281F)
-    static let uiInk = dynamic(light: 0x2B241D, dark: 0xECE3D2)
-    static let uiInkSecondary = dynamic(light: 0x6E6152, dark: 0xB5A690)
-    static let uiInkTertiary = dynamic(light: 0x9C8E7C, dark: 0x8F8270)
+    static let uiSheetRaised = dynamic(light: 0xFFFBF2, dark: 0x33281F)
+    static let uiInk = dynamic(light: 0x2F241A, dark: 0xECE3D2)
+    static let uiInkSecondary = dynamic(light: 0x5E4E3B, dark: 0xB5A690)
+    static let uiInkTertiary = dynamic(light: 0x756450, dark: 0x8F8270)
     /// Киноварь; в тёмной теме — светлый тон терракоты: он читается мелким текстом и в значках
-    static let uiCinnabar = dynamic(light: 0x9E3226, dark: 0xC4897B)
+    static let uiCinnabar = dynamic(light: 0x8F3B2C, dark: 0xC4897B)
     /// Терракота для заливок (кнопки, плашки). Мелким текстом на тёмном её не пишем: контраст 3.8:1
-    static let uiTerracotta = dynamic(light: 0x9E3226, dark: 0xA66D61)
-    static let uiGold = dynamic(light: 0x8F6B2A, dark: 0xB69A68)
+    static let uiTerracotta = dynamic(light: 0x9B4E3D, dark: 0xA66D61)
+    static let uiGold = dynamic(light: 0x7A5A1F, dark: 0xB69A68)
+    /// Золото для заливок (кнопки, плашки). В светлой теме — мёд, текст на нём чернильный (`onGold`):
+    /// тёмным золотом, которым пишется текст, заливать нельзя — выходит бурое пятно
+    static let uiGoldFill = dynamic(light: 0xC9A45C, dark: 0xB69A68)
+    static let uiOnGold = dynamic(light: 0x2F241A, dark: 0x17120E)
+    /// Ореол свечей и лампады: в светлой теме тёплый свет, тёмным золотом получается бурое пятно
+    static let uiCandleGlow = dynamic(light: 0xFFD98C, dark: 0xB69A68)
+    /// Золото внутри готовых картинок (обои). Не меняется вместе с темой оформления приложения
+    static let uiArtworkGold = dynamic(light: 0x8F6B2A, dark: 0xB69A68)
     /// Тонкие линии: в тёмной теме — старое золото низкой интенсивности
-    static let uiHairline = dynamic(light: 0x2B241D, lightAlpha: 0.10, dark: 0xB69A68, darkAlpha: 0.20)
-    static let uiShadow = dynamic(light: 0x4A3517, lightAlpha: 0.08, dark: 0x000000, darkAlpha: 0.35)
-    static let uiMoss = dynamic(light: 0x4F6B45, dark: 0x9BAF8A)
-    static let uiOnAccent = dynamic(light: 0xFCF9F3, dark: 0x17120E)
-    static let uiLapis = dynamic(light: 0x3D5A8C, dark: 0x8C9DBD)
-    static let uiIndigo = dynamic(light: 0x4B4F8F, dark: 0x9D9FC4)
-    static let uiPlum = dynamic(light: 0x6E4B73, dark: 0xB59AB6)
-    static let uiOchre = dynamic(light: 0xA4622A, dark: 0xC9996A)
-    static let uiUmber = dynamic(light: 0x6B5238, dark: 0xBFA688)
-    static let uiTeal = dynamic(light: 0x2F6F6B, dark: 0x8CB3AC)
-    static let uiFillSubtle = dynamic(light: 0x2B241D, lightAlpha: 0.045, dark: 0xECE3D2, darkAlpha: 0.06)
-    static let uiFillMuted = dynamic(light: 0x2B241D, lightAlpha: 0.08, dark: 0xECE3D2, darkAlpha: 0.11)
+    static let uiHairline = dynamic(light: 0x8A6830, lightAlpha: 0.24, dark: 0xB69A68, darkAlpha: 0.20)
+    static let uiShadow = dynamic(light: 0x5A3D18, lightAlpha: 0.11, dark: 0x000000, darkAlpha: 0.35)
+    static let uiMoss = dynamic(light: 0x4C6640, dark: 0x9BAF8A)
+    static let uiOnAccent = dynamic(light: 0xFFF8EC, dark: 0x17120E)
+    static let uiLapis = dynamic(light: 0x3D5780, dark: 0x8C9DBD)
+    static let uiIndigo = dynamic(light: 0x4B4F85, dark: 0x9D9FC4)
+    static let uiPlum = dynamic(light: 0x6C4A6E, dark: 0xB59AB6)
+    static let uiOchre = dynamic(light: 0x8F5524, dark: 0xC9996A)
+    static let uiUmber = dynamic(light: 0x6B5036, dark: 0xBFA688)
+    static let uiTeal = dynamic(light: 0x2D6560, dark: 0x8CB3AC)
+    static let uiFillSubtle = dynamic(light: 0x6E4E1E, lightAlpha: 0.055, dark: 0xECE3D2, darkAlpha: 0.06)
+    static let uiFillMuted = dynamic(light: 0x6E4E1E, lightAlpha: 0.11, dark: 0xECE3D2, darkAlpha: 0.11)
 
     // MARK: SwiftUI-цвета
     /// Фон страницы
@@ -56,6 +67,13 @@ enum Paper {
     static let terracotta = Color(uiColor: uiTerracotta)
     /// Золото орнаментов
     static let gold = Color(uiColor: uiGold)
+    /// Золотая заливка и текст на ней (см. `uiGoldFill`)
+    static let goldFill = Color(uiColor: uiGoldFill)
+    static let onGold = Color(uiColor: uiOnGold)
+    /// Ореол свечей (см. `uiCandleGlow`)
+    static let candleGlow = Color(uiColor: uiCandleGlow)
+    /// Золото готовых картинок (см. `uiArtworkGold`)
+    static let artworkGold = Color(uiColor: uiArtworkGold)
     /// Тонкие линии и рамки
     static let hairline = Color(uiColor: uiHairline)
     /// Мягкая тень листа
@@ -161,36 +179,15 @@ enum PaperFont {
 }
 
 // MARK: - Лист бумаги (фон карточки)
+/// Поверхность карточек одна на всё приложение — тёплая (SanctuaryAtmosphere.swift),
+/// цвета у неё свои для светлой и тёмной темы
 struct PaperSheetModifier: ViewModifier {
     var cornerRadius: CGFloat
-    /// В светлой теме тёплую поверхность «святилища» включает главный экран (SanctuaryAtmosphere.swift)
-    @Environment(\.paperSurface) private var surface
-    @Environment(\.colorScheme) private var colorScheme
 
-    /// В тёмной теме поверхность карточек одна на всё приложение
-    private var resolvedSurface: PaperSurfaceStyle {
-        colorScheme == .dark ? .sanctuary : surface
-    }
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        switch resolvedSurface {
-        case .paper:
-            content
-                .background(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Paper.sheet)
-                        .shadow(color: Paper.shadow, radius: 14, x: 0, y: 6)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Paper.hairline, lineWidth: 1)
-                )
-        case .sanctuary:
-            content
-                .background(SanctuarySurface(cornerRadius: cornerRadius))
-                .overlay(SanctuarySurfaceBorder(cornerRadius: cornerRadius))
-        }
+        content
+            .background(SanctuarySurface(cornerRadius: cornerRadius))
+            .overlay(SanctuarySurfaceBorder(cornerRadius: cornerRadius))
     }
 }
 
@@ -223,27 +220,11 @@ extension View {
 }
 
 // MARK: - Фон страницы
-// Тёмная тема: единый фон «Sacred Dark» (SanctuaryAtmosphere.swift), один и тот же на всех экранах.
-// Светлая тема: бумага с лёгкой виньеткой по краям.
+// Единый фон всех экранов (SanctuaryAtmosphere.swift): «Sacred Dark» в тёмной теме,
+// пергамент в светлой.
 struct PaperBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        if colorScheme == .dark {
-            SanctuaryBackground()
-        } else {
-            ZStack {
-                Paper.page
-                RadialGradient(
-                    colors: [Color.clear, Paper.shadow],
-                    center: .center,
-                    startRadius: 180,
-                    endRadius: 720
-                )
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-        }
+        SanctuaryBackground()
     }
 }
 

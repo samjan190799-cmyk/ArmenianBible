@@ -1,0 +1,203 @@
+name: Theme Shots
+
+# Снимки экранов в симуляторе в светлой и тёмной теме. Тёмные кадры снимаются дважды:
+# из этой ветки и из main, чтобы было видно, что тёмная тема не изменилась.
+# Тема задаётся аргументом запуска -luys_debug_appearance (только симулятор и отладочная сборка).
+on:
+  push:
+    branches: [ "feat/light-theme" ]
+    paths:
+      - "Sources/**"
+      - ".github/workflows/theme-shots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: Снимки светлой и тёмной темы
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Checkout main для сравнения тёмной темы
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: base
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select Latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build and capture
+        run: |
+          set -eo pipefail
+          ROOT="$PWD"
+          OUT="$ROOT/theme-shots"
+          mkdir -p "$OUT/light" "$OUT/dark" "$OUT/dark-main"
+          BUNDLE=com.samvel.armenianbible
+
+          find_device() {
+            # Первое доступное устройство, имя которого подходит под один из шаблонов (по порядку)
+            for PATTERN in "$@"; do
+              ID=$(xcrun simctl list devices available | grep -E "$PATTERN" | head -1 | grep -oE "[A-F0-9-]{36}" || true)
+              if [ -n "$ID" ]; then echo "$ID"; return 0; fi
+            done
+          }
+
+          PHONE=$(find_device "iPhone 1[5-9] \(" "iPhone 1[5-9] Pro \(")
+          PAD=$(find_device "iPad Pro 13" "iPad Pro \(12" "iPad Air 13")
+          echo "phone=$PHONE pad=$PAD"
+          [ -n "$PHONE" ] || { echo "Нет подходящего симулятора"; xcrun simctl list devices available; exit 1; }
+
+          build() {
+            # $1 — папка проекта, $2 — имя журнала
+            (
+              cd "$1"
+              xcodegen generate
+              xcodebuild build \
+                -project ArmenianBible.xcodeproj \
+                -scheme ArmenianBible \
+                -destination "id=$PHONE" \
+                -configuration Debug \
+                -derivedDataPath ./DerivedData \
+                CODE_SIGNING_ALLOWED=NO \
+                CODE_SIGNING_REQUIRED=NO \
+                2>&1 | tee "$RUNNER_TEMP/$2.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+            )
+            grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/$2.log"
+          }
+
+          prepare() {
+            # $1 — симулятор, $2 — приложение. Чистая установка и один пустой запуск
+            xcrun simctl boot "$1" || true
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl ui "$1" appearance light || true
+            xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+            xcrun simctl uninstall "$1" "$BUNDLE" || true
+            xcrun simctl install "$1" "$2"
+            xcrun simctl launch "$1" "$BUNDLE"
+            sleep 8
+            xcrun simctl terminate "$1" "$BUNDLE" || true
+            sleep 2
+          }
+
+          shot() {
+            # $1 — симулятор, $2 — файл, дальше аргументы запуска
+            local UDID="$1" FILE="$2"
+            shift 2
+            xcrun simctl launch "$UDID" "$BUNDLE" -luys_debug_language russian "$@"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "$FILE"
+            xcrun simctl terminate "$UDID" "$BUNDLE" || true
+            sleep 1
+          }
+
+          screens() {
+            # $1 — симулятор, $2 — папка, дальше общие аргументы (тема)
+            local UDID="$1" DIR="$2"
+            shift 2
+            shot "$UDID" "$DIR/01-home.png" "$@"
+            shot "$UDID" "$DIR/02-bible.png" -openTab bible "$@"
+            shot "$UDID" "$DIR/03-reader.png" -openTab bibleverse -bible_book 43 -bible_chapter 1 -bible_verse 5 "$@"
+            shot "$UDID" "$DIR/04-narek.png" -openTab narek "$@"
+            shot "$UDID" "$DIR/05-favorites.png" -openTab favorites "$@"
+            shot "$UDID" "$DIR/06-ai.png" -openTab ai "$@"
+            shot "$UDID" "$DIR/07-settings.png" -openTab settings "$@"
+            shot "$UDID" "$DIR/08-paywall.png" -openTab paywall -paywall_source settings "$@"
+            shot "$UDID" "$DIR/09-candles.png" -openTab sanctuary -candle_seed YES -candle_time 5.9 "$@"
+            shot "$UDID" "$DIR/10-calendar.png" -openTab calendar "$@"
+            shot "$UDID" "$DIR/11-quiz.png" -openTab quiz "$@"
+            shot "$UDID" "$DIR/12-consolation.png" -openTab consolation "$@"
+            shot "$UDID" "$DIR/13-map.png" -openTab map "$@"
+            shot "$UDID" "$DIR/14-tree.png" -openTab tree "$@"
+            shot "$UDID" "$DIR/15-puzzle.png" -openTab puzzle "$@"
+            shot "$UDID" "$DIR/16-wallpaper.png" -openTab wallpaper "$@"
+          }
+
+          tall() {
+            # iPad: на высоком экране видно больше карточек Главной
+            local DIR="$1"
+            shift
+            shot "$PAD" "$DIR/17-ipad-home.png" "$@"
+            shot "$PAD" "$DIR/18-ipad-settings.png" -openTab settings "$@"
+          }
+
+          build "$ROOT" branch
+          APP="$(find "$ROOT/DerivedData" -name "ArmenianBible.app" | head -1)"
+          rm -rf "$APP/PlugIns"
+          build "$ROOT/base" main
+          BASE_APP="$(find "$ROOT/base/DerivedData" -name "ArmenianBible.app" | head -1)"
+          rm -rf "$BASE_APP/PlugIns"
+
+          prepare "$PHONE" "$APP"
+          screens "$PHONE" "$OUT/light" -luys_debug_appearance light
+          screens "$PHONE" "$OUT/dark" -luys_debug_appearance dark
+          # В main тёмная тема стоит по умолчанию, отладочный аргумент ему не нужен
+          prepare "$PHONE" "$BASE_APP"
+          screens "$PHONE" "$OUT/dark-main"
+          xcrun simctl shutdown "$PHONE" || true
+
+          if [ -n "$PAD" ]; then
+            prepare "$PAD" "$APP"
+            tall "$OUT/light" -luys_debug_appearance light
+            tall "$OUT/dark" -luys_debug_appearance dark
+            prepare "$PAD" "$BASE_APP"
+            tall "$OUT/dark-main"
+            xcrun simctl shutdown "$PAD" || true
+          fi
+
+          ls -R "$OUT"
+
+      - name: Compare dark theme with main
+        continue-on-error: true
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pillow
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import os
+          from PIL import Image, ImageChops
+
+          # Доля точек, где тёмный кадр ветки заметно отличается от main (строка состояния не считается).
+          # Ненулевые значения возможны там, где есть анимация или случайный стих.
+          for name in sorted(os.listdir("theme-shots/dark-main")):
+              new_path = os.path.join("theme-shots/dark", name)
+              if not os.path.exists(new_path):
+                  print(name, "нет кадра ветки")
+                  continue
+              old = Image.open(os.path.join("theme-shots/dark-main", name)).convert("RGB")
+              new = Image.open(new_path).convert("RGB")
+              if old.size != new.size:
+                  print(name, "разный размер", old.size, new.size)
+                  continue
+              box = (0, 180, old.size[0], old.size[1])
+              diff = ImageChops.difference(old.crop(box), new.crop(box))
+              r, g, b = diff.split()
+              peak = ImageChops.lighter(ImageChops.lighter(r, g), b)
+              changed = sum(peak.histogram()[13:])
+              total = peak.size[0] * peak.size[1]
+              print("%-22s отличается %6.2f%%  область %s" % (name, 100.0 * changed / total, peak.point(lambda v: 255 if v > 12 else 0).getbbox()))
+          PY
+
+      - name: Show compile errors
+        if: failure()
+        run: grep -hE "error:" "$RUNNER_TEMP"/branch.log "$RUNNER_TEMP"/main.log 2>/dev/null | sort -u | head -80 || true
+
+      - name: Upload shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-shots
+          path: ./theme-shots
+          if-no-files-found: error

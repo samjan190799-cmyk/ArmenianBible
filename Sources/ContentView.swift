@@ -336,9 +336,258 @@ struct HomeView: View {
         return formatter.string(from: Date())
     }
 
+    // MARK: - Стих дня
+    // Тёмная тема: кадр-фотография по смыслу стиха, поверх него текст.
+    // Светлая тема: «миниатюра» рукописи — фотография сверху, под золотой чертой стих чернилами на пергаменте.
+
+    private var isVerseMiniature: Bool {
+        colorScheme == .light
+    }
+
+    private var verseReferenceColor: Color {
+        isVerseMiniature ? Paper.cinnabar : CinematicPalette.gold
+    }
+
+    private var verseReferenceFill: Color {
+        isVerseMiniature ? Color.clear : Color.black.opacity(0.28)
+    }
+
+    private var verseIconColor: Color {
+        isVerseMiniature ? Paper.inkSecondary : CinematicPalette.secondary
+    }
+
+    @ViewBuilder
+    private var verseCardSurface: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        if isVerseMiniature {
+            VStack(spacing: 0) {
+                // Высота фото задана пустым слоем: он же принимает нажатия, а само фото,
+                // которое шире своей рамки, нажатий не перехватывает и не задевает шапку
+                Color.clear
+                    .frame(height: 206)
+                    .contentShape(Rectangle())
+                    .background(
+                        CinematicQuoteBackground(choice: verseBackdrop, scrim: false)
+                            .allowsHitTesting(false)
+                    )
+                    .clipped()
+                Rectangle()
+                    .fill(Paper.goldFill)
+                    .frame(height: 2)
+                verseCardContent
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
+            }
+            .frame(maxWidth: .infinity)
+            .background(
+                LinearGradient(colors: [SanctuaryPalette.surfaceLit, SanctuaryPalette.surface], startPoint: .top, endPoint: .bottom)
+            )
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .background(shape.fill(SanctuaryPalette.surface).shadow(color: Paper.shadow, radius: 12, x: 0, y: 8))
+        } else {
+            verseCardContent
+                .padding(.horizontal, 26)
+                .padding(.top, 30)
+                .padding(.bottom, 14)
+                // Карточка не ниже 420 pt: фото должно читаться как кадр, а не как полоска за текстом.
+                // Длинный стих растягивает её дальше, содержимое остаётся по центру кадра.
+                .frame(maxWidth: .infinity, minHeight: 420)
+                .background(CinematicQuoteBackground(choice: verseBackdrop))
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(CinematicPalette.gold.opacity(0.22), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.45), radius: 18, x: 0, y: 10)
+                .environment(\.colorScheme, .dark)
+        }
+    }
+
+    private var verseCard: some View {
+        verseCardSurface
+            .padding(.horizontal, 20)
+            .onAppear {
+                if verseBackdrop == nil {
+                    verseBackdrop = QuoteBackdrop.choice(for: manager.currentVerse)
+                    verseBackdropKey = manager.currentVerse.rotationKey
+                }
+            }
+            .onChange(of: manager.currentVerse) { verse in
+                // Тот же стих (например, пересобранный с новым id) оставляет свой кадр;
+                // новый стих не получает кадр предыдущего, чтобы смена была видна
+                let key = verse.rotationKey
+                guard key != verseBackdropKey else { return }
+                verseBackdrop = QuoteBackdrop.choice(for: verse, avoiding: verseBackdrop?.imageName)
+                verseBackdropKey = key
+            }
+            .onTapGesture {
+                triggerHaptic(.light)
+                Funnel.track("feature_used", ["feature": "verse_next"])
+
+                // Стих растворяется и проступает новым, как чернила на странице
+                if PaperMotion.reduceMotion {
+                    manager.selectRandomVerse()
+                    return
+                }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    animateVerse = false
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                    manager.selectRandomVerse()
+                    withAnimation(PaperMotion.appear) {
+                        animateVerse = true
+                    }
+                }
+            }
+            .staggeredEntrance(index: 0)
+    }
+
+    private var verseCardContent: some View {
+        VStack(spacing: isVerseMiniature ? 14 : 18) {
+            PaperOrnament()
+
+            Text(manager.currentVerse.text)
+                .font(PaperFont.font(size: 23))
+                .foregroundColor(isVerseMiniature ? Paper.ink : CinematicPalette.text)
+                .multilineTextAlignment(.center)
+                .lineSpacing(7)
+                .padding(.horizontal, 4)
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: isVerseMiniature ? Color.clear : CinematicPalette.textShadow, radius: 10, x: 0, y: 2)
+                .opacity(animateVerse ? 1 : 0)
+                .offset(y: animateVerse ? 0 : 15)
+
+            // Подпись стиха: если это место из Библии (или строка «в духе Нарекаци»), по нажатию открывается глава на этом стихе
+            Group {
+                if ScriptureLocator.canOpen(manager.currentVerse) {
+                    Button {
+                        triggerHaptic(.light)
+                        ScriptureLocator.open(manager.currentVerse)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(manager.currentVerse.reference.uppercased())
+                                .font(PaperFont.font(size: 13, weight: .semibold))
+                                .tracking(1.6)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundColor(verseReferenceColor)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(verseReferenceFill))
+                        .overlay(Capsule().strokeBorder(isVerseMiniature ? Paper.hairline : CinematicPalette.gold.opacity(0.35), lineWidth: 0.8))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
+                } else {
+                    Text(manager.currentVerse.reference.uppercased())
+                        .font(PaperFont.font(size: 13, weight: .semibold))
+                        .tracking(1.6)
+                        .foregroundColor(verseReferenceColor)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(verseReferenceFill))
+                }
+            }
+            .shadow(color: isVerseMiniature ? Color.clear : CinematicPalette.textShadow, radius: 6, x: 0, y: 1)
+            .opacity(animateVerse ? 1 : 0)
+            .offset(y: animateVerse ? 0 : 10)
+
+            Rectangle()
+                .fill(isVerseMiniature ? Paper.hairline : CinematicPalette.hairline)
+                .frame(height: 1)
+                .padding(.top, 4)
+
+            // Кнопки управления стихом: Избранное, Обои, Поделиться
+            HStack(spacing: 0) {
+                // 1. Кнопка Лайка (Избранное) с упругой пружинной анимацией и золотым салютом
+                Button {
+                    triggerHaptic(.soft)
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.5)) {
+                        if manager.isFavorite(manager.currentVerse) {
+                            manager.removeFromFavorites(manager.currentVerse)
+                            Funnel.track("feature_used", ["feature": "verse_unfavorite"])
+                        } else {
+                            manager.addToFavorites(manager.currentVerse)
+                            Funnel.track("feature_used", ["feature": "verse_favorite"])
+                            isHeartBouncing = true
+                            isSparkBurstActive = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+                                isSparkBurstActive = false
+                            }
+                        }
+                    }
+                    if isHeartBouncing {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                isHeartBouncing = false
+                            }
+                        }
+                    }
+                } label: {
+                    ZStack {
+                        Image(systemName: manager.isFavorite(manager.currentVerse) ? "heart.fill" : "heart")
+                            .symbolReplace()
+                            .font(.system(size: 18, weight: .regular))
+                            .foregroundColor(manager.isFavorite(manager.currentVerse) ? verseReferenceColor : verseIconColor)
+                            .scaleEffect(isHeartBouncing ? 1.35 : 1.0)
+
+                        GoldenSparkBurstView(isTriggered: isSparkBurstActive)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+
+                // 2. Кнопка «На пергаменте»: этот же стих на странице армянского манускрипта
+                Button {
+                    triggerHaptic(.soft)
+                    Funnel.track("feature_used", ["feature": "verse_vellum"])
+                    manuscriptLaunch = ManuscriptLaunch(source: .curated(first: ManuscriptPage.from(verse: manager.currentVerse, language: manager.appLanguage)))
+                } label: {
+                    Image(systemName: "scroll")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundColor(verseIconColor)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+                .accessibilityLabel(Text(ManuscriptText.pick(manager.appLanguage, hy: "Մագաղաթի վրա", ru: "На пергаменте", en: "On vellum")))
+
+                // 3. Кнопка Генератора Обоев для LockScreen
+                Button {
+                    triggerHaptic(.soft)
+                    Funnel.track("feature_used", ["feature": "wallpaper_open"])
+                    isShowingWallpaperMaker = true
+                } label: {
+                    Image(systemName: "photo.artframe")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundColor(verseIconColor)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+
+                // 4. Кнопка Поделиться открыткой
+                Button {
+                    triggerHaptic(.soft)
+                    Funnel.track("feature_used", ["feature": "verse_share"])
+                    shareVerseAsImage()
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundColor(verseIconColor)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+            }
+            .opacity(animateVerse ? 1 : 0)
+        }
+    }
+
     var body: some View {
         ZStack {
-            // MARK: - Фон: тёплая темнота с янтарным светом сверху (SanctuaryAtmosphere.swift)
+            // MARK: - Фон: тот же, что на всех экранах (SanctuaryAtmosphere.swift)
             SanctuaryBackground()
 
             ScrollView(showsIndicators: false) {
@@ -367,197 +616,8 @@ struct HomeView: View {
                     .padding(.horizontal, 24)
                     .padding(.top, 10)
 
-                    // MARK: - Контейнер со стихом: кадр-фотография по смыслу стиха, поверх него текст
-                    VStack(spacing: 18) {
-                        PaperOrnament()
-
-                        Text(manager.currentVerse.text)
-                            .font(PaperFont.font(size: 23))
-                            .foregroundColor(CinematicPalette.text)
-                            .multilineTextAlignment(.center)
-                            .lineSpacing(7)
-                            .padding(.horizontal, 4)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .shadow(color: CinematicPalette.textShadow, radius: 10, x: 0, y: 2)
-                            .opacity(animateVerse ? 1 : 0)
-                            .offset(y: animateVerse ? 0 : 15)
-
-                        // Подпись стиха: если это место из Библии (или строка «в духе Нарекаци»), по нажатию открывается глава на этом стихе
-                        Group {
-                            if ScriptureLocator.canOpen(manager.currentVerse) {
-                                Button {
-                                    triggerHaptic(.light)
-                                    ScriptureLocator.open(manager.currentVerse)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Text(manager.currentVerse.reference.uppercased())
-                                            .font(PaperFont.font(size: 13, weight: .semibold))
-                                            .tracking(1.6)
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 10, weight: .semibold))
-                                    }
-                                    .foregroundColor(CinematicPalette.gold)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(Color.black.opacity(0.28)))
-                                    .overlay(Capsule().strokeBorder(CinematicPalette.gold.opacity(0.35), lineWidth: 0.8))
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
-                            } else {
-                                Text(manager.currentVerse.reference.uppercased())
-                                    .font(PaperFont.font(size: 13, weight: .semibold))
-                                    .tracking(1.6)
-                                    .foregroundColor(CinematicPalette.gold)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(Color.black.opacity(0.28)))
-                            }
-                        }
-                        .shadow(color: CinematicPalette.textShadow, radius: 6, x: 0, y: 1)
-                        .opacity(animateVerse ? 1 : 0)
-                        .offset(y: animateVerse ? 0 : 10)
-
-                        Rectangle()
-                            .fill(CinematicPalette.hairline)
-                            .frame(height: 1)
-                            .padding(.top, 4)
-
-                        // Кнопки управления стихом: Избранное, Обои, Поделиться
-                        HStack(spacing: 0) {
-                            // 1. Кнопка Лайка (Избранное) с упругой пружинной анимацией и золотым салютом
-                            Button {
-                                triggerHaptic(.soft)
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.5)) {
-                                    if manager.isFavorite(manager.currentVerse) {
-                                        manager.removeFromFavorites(manager.currentVerse)
-                                        Funnel.track("feature_used", ["feature": "verse_unfavorite"])
-                                    } else {
-                                        manager.addToFavorites(manager.currentVerse)
-                                        Funnel.track("feature_used", ["feature": "verse_favorite"])
-                                        isHeartBouncing = true
-                                        isSparkBurstActive = true
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-                                            isSparkBurstActive = false
-                                        }
-                                    }
-                                }
-                                if isHeartBouncing {
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-                                        withAnimation(.easeOut(duration: 0.15)) {
-                                            isHeartBouncing = false
-                                        }
-                                    }
-                                }
-                            } label: {
-                                ZStack {
-                                    Image(systemName: manager.isFavorite(manager.currentVerse) ? "heart.fill" : "heart")
-                                        .symbolReplace()
-                                        .font(.system(size: 18, weight: .regular))
-                                        .foregroundColor(manager.isFavorite(manager.currentVerse) ? CinematicPalette.gold : CinematicPalette.secondary)
-                                        .scaleEffect(isHeartBouncing ? 1.35 : 1.0)
-
-                                    GoldenSparkBurstView(isTriggered: isSparkBurstActive)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
-
-                            // 2. Кнопка «На пергаменте»: этот же стих на странице армянского манускрипта
-                            Button {
-                                triggerHaptic(.soft)
-                                Funnel.track("feature_used", ["feature": "verse_vellum"])
-                                manuscriptLaunch = ManuscriptLaunch(source: .curated(first: ManuscriptPage.from(verse: manager.currentVerse, language: manager.appLanguage)))
-                            } label: {
-                                Image(systemName: "scroll")
-                                    .font(.system(size: 18, weight: .regular))
-                                    .foregroundColor(CinematicPalette.secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
-                            .accessibilityLabel(Text(ManuscriptText.pick(manager.appLanguage, hy: "Մագաղաթի վրա", ru: "На пергаменте", en: "On vellum")))
-
-                            // 3. Кнопка Генератора Обоев для LockScreen
-                            Button {
-                                triggerHaptic(.soft)
-                                Funnel.track("feature_used", ["feature": "wallpaper_open"])
-                                isShowingWallpaperMaker = true
-                            } label: {
-                                Image(systemName: "photo.artframe")
-                                    .font(.system(size: 18, weight: .regular))
-                                    .foregroundColor(CinematicPalette.secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
-
-                            // 4. Кнопка Поделиться открыткой
-                            Button {
-                                triggerHaptic(.soft)
-                                Funnel.track("feature_used", ["feature": "verse_share"])
-                                shareVerseAsImage()
-                            } label: {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 18, weight: .regular))
-                                    .foregroundColor(CinematicPalette.secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
-                        }
-                        .opacity(animateVerse ? 1 : 0)
-                    }
-                    .padding(.horizontal, 26)
-                    .padding(.top, 30)
-                    .padding(.bottom, 14)
-                    // Карточка не ниже 420 pt: фото должно читаться как кадр, а не как полоска за текстом.
-                    // Длинный стих растягивает её дальше, содержимое остаётся по центру кадра.
-                    .frame(maxWidth: .infinity, minHeight: 420)
-                    .background(CinematicQuoteBackground(choice: verseBackdrop))
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(CinematicPalette.gold.opacity(0.22), lineWidth: 1)
-                    )
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.45 : 0.20), radius: 18, x: 0, y: 10)
-                    .environment(\.colorScheme, .dark)
-                    .padding(.horizontal, 20)
-                    .onAppear {
-                        if verseBackdrop == nil {
-                            verseBackdrop = QuoteBackdrop.choice(for: manager.currentVerse)
-                            verseBackdropKey = manager.currentVerse.rotationKey
-                        }
-                    }
-                    .onChange(of: manager.currentVerse) { verse in
-                        // Тот же стих (например, пересобранный с новым id) оставляет свой кадр;
-                        // новый стих не получает кадр предыдущего, чтобы смена была видна
-                        let key = verse.rotationKey
-                        guard key != verseBackdropKey else { return }
-                        verseBackdrop = QuoteBackdrop.choice(for: verse, avoiding: verseBackdrop?.imageName)
-                        verseBackdropKey = key
-                    }
-                    .onTapGesture {
-                        triggerHaptic(.light)
-                        Funnel.track("feature_used", ["feature": "verse_next"])
-
-                        // Стих растворяется и проступает новым, как чернила на странице
-                        if PaperMotion.reduceMotion {
-                            manager.selectRandomVerse()
-                            return
-                        }
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            animateVerse = false
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                            manager.selectRandomVerse()
-                            withAnimation(PaperMotion.appear) {
-                                animateVerse = true
-                            }
-                        }
-                    }
-                    .staggeredEntrance(index: 0)
+                    // MARK: - Стих дня (см. `verseCard`)
+                    verseCard
                     
                     Spacer()
                         .frame(height: 6)
@@ -570,9 +630,6 @@ struct HomeView: View {
                 .padding(.bottom, 30)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
-                // Карточки главного экрана (.paperSheet) — тёплые поверхности в тон фону.
-                // Окружение задано внутри прокрутки, поэтому листы и окна, открытые отсюда, его не наследуют.
-                .environment(\.paperSurface, .sanctuary)
             }
             // Пока несут карточку раздела, палец не должен листать страницу (iOS 16 и новее)
             .scrollDisabled(isReorderingSections)

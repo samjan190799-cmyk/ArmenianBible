@@ -259,8 +259,8 @@ struct PomegranateSanctuarySheetView: View {
                                 Paper.lapis,
                                 Paper.lapis
                             ] : [
-                                Paper.gold,
-                                Paper.gold
+                                Paper.goldFill,
+                                Paper.goldFill
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -271,7 +271,7 @@ struct PomegranateSanctuarySheetView: View {
                 
                 Image(systemName: treeManager.isWateredToday ? "drop.fill" : "drop.triangle.fill")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(Paper.ink)
+                    .foregroundColor(treeManager.isWateredToday && colorScheme == .light ? Paper.onAccent : Paper.ink)
             }
             
             VStack(alignment: .leading, spacing: 3) {
