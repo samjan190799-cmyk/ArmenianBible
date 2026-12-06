@@ -59,9 +59,9 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.9"
-        # Кнопка тестировщика (Настройки: Авто / Free / Pro) в сборке TestFlight. App Review тоже её увидит:
-        # перед отправкой сборки на проверку в App Store удалить строку ниже и собрать заново.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TESTER_PANEL"
+        # Кнопка тестировщика (Настройки: Авто / Free / Pro) выключена для выпуска в App Store (флаг TESTER_PANEL).
+        # Чтобы вернуть её в TestFlight, добавить здесь SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TESTER_PANEL"
+        # и убрать эту строку перед отправкой сборки на проверку: App Review тоже увидит кнопку.
         PRODUCT_NAME: ArmenianBible
         PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible
         GENERATE_INFOPLIST_FILE: "NO"
