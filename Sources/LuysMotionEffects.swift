@@ -218,6 +218,7 @@ struct RealisticArmenianCandleView: View {
     let quality: CandleQuality
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var ignitionStart: Date?
 
     init(
@@ -261,7 +262,8 @@ struct RealisticArmenianCandleView: View {
     }
 
     var body: some View {
-        CandleBurnAnimator(burn: burnProgress) { burn in
+        let warmNiche = colorScheme == .light
+        return CandleBurnAnimator(burn: burnProgress) { burn in
             TimelineView(.animation(minimumInterval: 1.0 / quality.framesPerSecond, paused: reduceMotion || Self.frozenTime != nil)) { timeline in
                 Canvas(rendersAsynchronously: true) { context, size in
                     let time = Self.frozenTime
@@ -277,7 +279,8 @@ struct RealisticArmenianCandleView: View {
                             isLit: isLit,
                             showsNiche: showsNiche,
                             ignitionAge: reduceMotion ? nil : ignitionAge(at: timeline.date),
-                            quality: quality
+                            quality: quality,
+                            warmNiche: warmNiche
                         )
                     )
                 }

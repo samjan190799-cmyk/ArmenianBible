@@ -143,12 +143,12 @@ extension SettingsView {
                                 } label: {
                                     Text(option.title(for: selectedLanguage))
                                         .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))
-                                        .foregroundColor(isSelected ? Paper.onAccent : primaryTextColor)
+                                        .foregroundColor(isSelected ? Paper.onGold : primaryTextColor)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 8)
                                         .background(
                                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .fill(isSelected ? Paper.gold : (Paper.fillMuted))
+                                                .fill(isSelected ? Paper.goldFill : (Paper.fillMuted))
                                         )
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 10, style: .continuous)

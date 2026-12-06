@@ -1303,6 +1303,7 @@ struct ManuscriptBannerCardView: View {
 
     @ObservedObject private var library = ManuscriptLibrary.shared
     @State private var samplePage: ManuscriptPage?
+    @Environment(\.colorScheme) private var colorScheme
     /// Читаются, чтобы карточка обновлялась, когда в мастерской дописан лист (серия считается в ManuscriptRitual)
     @AppStorage(ManuscriptRitual.lastDayKey) private var lastWrittenDay = ""
     @AppStorage(ManuscriptRitual.streakKey) private var storedStreak = 0
@@ -1369,14 +1370,21 @@ struct ManuscriptBannerCardView: View {
             } label: {
                 HStack(spacing: 14) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(ManuscriptPalette.color(0x15100B))
-                            .frame(width: 68, height: 68)
+                        if colorScheme == .light {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(HomeTileParchment.ground)
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
+                                .frame(width: 68, height: 68)
+                        } else {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(ManuscriptPalette.color(0x15100B))
+                                .frame(width: 68, height: 68)
+                        }
                         if let page = thumbnailPage {
                             ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
                                 .scaleEffect(60 / ManuscriptGeometry.size.height)
                                 .frame(width: ManuscriptGeometry.size.width * 60 / ManuscriptGeometry.size.height, height: 60)
-                                .shadow(color: Color.black.opacity(0.5), radius: 3, x: 0, y: 2)
+                                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
                         }
                     }
 

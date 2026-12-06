@@ -76,34 +76,34 @@ enum WallpaperTheme: String, CaseIterable, Identifiable {
     var colors: [Color] {
         switch self {
         case .ararat:
-            return [Color(hex: "060B19"), Color(hex: "172554"), Color(hex: "BE185D"), Paper.gold]
+            return [Color(hex: "060B19"), Color(hex: "172554"), Color(hex: "BE185D"), Paper.artworkGold]
         case .tatev:
             return [Color(hex: "020617"), Color(hex: "0F172A"), Color(hex: "0369A1"), Color(hex: "0D9488")]
         case .khachkar:
-            return [Color(hex: "18181B"), Color(hex: "27272A"), Color(hex: "78350F"), Paper.gold]
+            return [Color(hex: "18181B"), Color(hex: "27272A"), Color(hex: "78350F"), Paper.artworkGold]
         case .parchment:
-            return [Color(hex: "1C1917"), Color(hex: "44403C"), Color(hex: "78716C"), Paper.gold]
+            return [Color(hex: "1C1917"), Color(hex: "44403C"), Color(hex: "78716C"), Paper.artworkGold]
         case .bethlehem:
             return [Color(hex: "020617"), Color(hex: "0B132B"), Color(hex: "1E1B4B"), Color(hex: "4338CA")]
         case .sunset:
-            return [Color(hex: "1E1B4B"), Color(hex: "581C87"), Color(hex: "9D174D"), Paper.gold]
+            return [Color(hex: "1E1B4B"), Color(hex: "581C87"), Color(hex: "9D174D"), Paper.artworkGold]
         case .graphite:
             return [Color(hex: "090A0F"), Color(hex: "12141C"), Color(hex: "1E2230"), Color(hex: "334155")]
         case .royal:
-            return [Color(hex: "180828"), Color(hex: "3B0764"), Color(hex: "581C87"), Paper.gold]
+            return [Color(hex: "180828"), Color(hex: "3B0764"), Color(hex: "581C87"), Paper.artworkGold]
         }
     }
     
     var accentColor: Color {
         switch self {
-        case .ararat: return Paper.gold
+        case .ararat: return Paper.artworkGold
         case .tatev: return Color(hex: "38BDF8")
-        case .khachkar: return Paper.gold
-        case .parchment: return Paper.gold.opacity(0.18)
+        case .khachkar: return Paper.artworkGold
+        case .parchment: return Paper.artworkGold.opacity(0.18)
         case .bethlehem: return Color(hex: "A5B4FC")
-        case .sunset: return Paper.gold
+        case .sunset: return Paper.artworkGold
         case .graphite: return Color(hex: "E2E8F0")
-        case .royal: return Paper.gold
+        case .royal: return Paper.artworkGold
         }
     }
 }
@@ -675,7 +675,7 @@ struct WallpaperArtBackground: View {
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [Paper.gold.opacity(0.8), Paper.gold.opacity(0.3), Color.clear],
+                                colors: [Paper.artworkGold.opacity(0.8), Paper.artworkGold.opacity(0.3), Color.clear],
                                 center: .center,
                                 startRadius: 10,
                                 endRadius: 120
@@ -767,7 +767,7 @@ struct WallpaperArtBackground: View {
                 // Резной орнамент армянского хачкара
                 ZStack {
                     RadialGradient(
-                        colors: [Paper.gold.opacity(0.35), Color.clear],
+                        colors: [Paper.artworkGold.opacity(0.35), Color.clear],
                         center: .center,
                         startRadius: 20,
                         endRadius: 220
@@ -777,7 +777,7 @@ struct WallpaperArtBackground: View {
                     VStack(spacing: 0) {
                         Image(systemName: "cross.fill")
                             .font(.system(size: 80, weight: .ultraLight))
-                            .foregroundColor(Paper.gold)
+                            .foregroundColor(Paper.artworkGold)
                     }
                 }
                 
@@ -787,7 +787,7 @@ struct WallpaperArtBackground: View {
                     Color(hex: "292524").opacity(0.3)
                     // Тонкая рамка манускрипта
                     RoundedRectangle(cornerRadius: 24)
-                        .stroke(Paper.gold.opacity(0.25), lineWidth: 1.5)
+                        .stroke(Paper.artworkGold.opacity(0.25), lineWidth: 1.5)
                         .padding(14)
                 }
                 
@@ -815,7 +815,7 @@ struct WallpaperArtBackground: View {
                 // Закат над Армянским нагорьем
                 ZStack {
                     RadialGradient(
-                        colors: [Color(hex: "FB7185").opacity(0.45), Paper.gold.opacity(0.2), Color.clear],
+                        colors: [Color(hex: "FB7185").opacity(0.45), Paper.artworkGold.opacity(0.2), Color.clear],
                         center: .center,
                         startRadius: 30,
                         endRadius: 240
@@ -837,7 +837,7 @@ struct WallpaperArtBackground: View {
                 // Королевский пурпур и сияние
                 ZStack {
                     RadialGradient(
-                        colors: [Paper.gold.opacity(0.3), Color(hex: "7C3AED").opacity(0.2), Color.clear],
+                        colors: [Paper.artworkGold.opacity(0.3), Color(hex: "7C3AED").opacity(0.2), Color.clear],
                         center: .top,
                         startRadius: 20,
                         endRadius: 240

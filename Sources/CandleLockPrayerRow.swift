@@ -49,6 +49,6 @@ struct CandleLockPrayerRow: View {
                 }
             }
         }
-        .tint(Paper.gold)
+        .tint(Paper.goldFill)
     }
 }

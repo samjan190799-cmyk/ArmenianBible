@@ -230,10 +230,10 @@ public struct ReviewPromptSheetView: View {
                             Text(rateButtonText)
                                 .font(PaperFont.font(size: 16, weight: .semibold))
                         }
-                        .foregroundColor(Paper.onAccent)
+                        .foregroundColor(Paper.onGold)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(Paper.gold)
+                        .background(Paper.goldFill)
                         .cornerRadius(16)
                         .shadow(color: Paper.shadow, radius: 10, y: 5)
                     }

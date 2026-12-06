@@ -341,7 +341,14 @@ class BibleManager: ObservableObject {
             // кто выбрал её сам, у того выбор сохранён и не меняется.
             self.appearanceMode = .dark
         }
-        
+        #if DEBUG || targetEnvironment(simulator)
+        // Тема из аргумента запуска (-luys_debug_appearance light): для снимков в CI, выбор не сохраняется
+        if let raw = UserDefaults.standard.string(forKey: "luys_debug_appearance"),
+           let debugMode = AppAppearanceMode(rawValue: raw) {
+            self.appearanceMode = debugMode
+        }
+        #endif
+
         // Загрузка Цветовой темы
         if let defaults = sharedDefaults,
            let savedThemeRaw = defaults.string(forKey: accentThemeKey),

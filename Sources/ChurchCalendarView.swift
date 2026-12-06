@@ -160,10 +160,10 @@ struct ChurchCalendarView: View {
                                     Text("export_calendar_btn".localized(for: manager.appLanguage))
                                         .font(PaperFont.font(size: 12, weight: .semibold))
                                 }
-                                .foregroundColor(Paper.onAccent)
+                                .foregroundColor(Paper.onGold)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
-                                .background(Paper.gold)
+                                .background(Paper.goldFill)
                                 .cornerRadius(12)
                                 .shadow(color: Paper.shadow, radius: 6, y: 3)
                             }
@@ -184,8 +184,8 @@ struct ChurchCalendarView: View {
                                         .font(PaperFont.font(size: 12, weight: selectedCategory == nil ? .semibold : .medium))
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 6)
-                                        .background(selectedCategory == nil ? Paper.gold : cardBackgroundColor)
-                                        .foregroundColor(selectedCategory == nil ? Paper.onAccent : primaryTextColor)
+                                        .background(selectedCategory == nil ? Paper.goldFill : cardBackgroundColor)
+                                        .foregroundColor(selectedCategory == nil ? Paper.onGold : primaryTextColor)
                                         .cornerRadius(16)
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 16)
@@ -895,10 +895,10 @@ struct FeastMeaningSheetView: View {
                                 Text("export_calendar_btn".localized(for: language))
                             }
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Paper.onAccent)
+                            .foregroundColor(Paper.onGold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(Paper.gold)
+                            .background(Paper.goldFill)
                             .cornerRadius(12)
                         }
                         .buttonStyle(ScaleButtonStyle())

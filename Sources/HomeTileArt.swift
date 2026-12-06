@@ -27,6 +27,14 @@ enum HomeTileArt: String, CaseIterable {
     /// Premium: золотой венец
     case premium
 
+    /// В светлой теме у карты вместо ночного неба рассвет; остальные рисунки не меняются
+    var parchmentScript: String {
+        guard self == .map else { return script }
+        return script
+            .replacingOccurrences(of: "#1A2140,#4A3447", with: "#A9BCD3,#F0D3B0")
+            .replacingOccurrences(of: "#FFF3D0", with: "#FFF6DA")
+    }
+
     var script: String {
         switch self {
         case .narek:
@@ -224,18 +232,19 @@ enum HomeTileArtParser {
     static let side: CGFloat = 68
 
     private static let lock = NSLock()
-    private static var cache: [HomeTileArt: [HomeTileShape]] = [:]
+    private static var cache: [String: [HomeTileShape]] = [:]
 
-    static func shapes(for art: HomeTileArt) -> [HomeTileShape] {
+    static func shapes(for art: HomeTileArt, parchment: Bool) -> [HomeTileShape] {
+        let key = parchment ? art.rawValue + "-parchment" : art.rawValue
         lock.lock()
-        if let hit = cache[art] {
+        if let hit = cache[key] {
             lock.unlock()
             return hit
         }
         lock.unlock()
-        let made = parse(art.script)
+        let made = parse(parchment ? art.parchmentScript : art.script)
         lock.lock()
-        cache[art] = made
+        cache[key] = made
         lock.unlock()
         return made
     }
@@ -367,18 +376,44 @@ enum HomeTileArtParser {
     }
 }
 
+// MARK: - Подложка плиток в светлой теме
+/// Пергамент с золотой рамкой вместо ночной подложки (в тёмной теме плитки остаются ночными)
+enum HomeTileParchment {
+    static var ground: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(.sRGB, red: 0xEA / 255.0, green: 0xDA / 255.0, blue: 0xB8 / 255.0, opacity: 1),
+                Color(.sRGB, red: 0xD6 / 255.0, green: 0xBE / 255.0, blue: 0x8E / 255.0, opacity: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static var border: Color {
+        Color(.sRGB, red: 0x7A / 255.0, green: 0x5A / 255.0, blue: 0x1F / 255.0, opacity: 0.35)
+    }
+}
+
 // MARK: - Плитка с миниатюрой
-/// Тёмная плитка 68×68 с миниатюрой раздела. Размер и скругление такие же, как у плитки «Моего Матенадарана».
+/// Плитка 68×68 с миниатюрой раздела: ночная в тёмной теме, пергаментная в светлой.
+/// Размер и скругление такие же, как у плитки «Моего Матенадарана».
 struct HomeArtTile: View {
     let art: HomeTileArt
     var side: CGFloat = 68
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let shapes = HomeTileArtParser.shapes(for: art)
+        let parchment = colorScheme == .light
+        let shapes = HomeTileArtParser.shapes(for: art, parchment: parchment)
         let scale = side / HomeTileArtParser.side
+        let outline = RoundedRectangle(cornerRadius: 14, style: .continuous)
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(.sRGB, red: 0x15 / 255.0, green: 0x10 / 255.0, blue: 0x0B / 255.0, opacity: 1))
+            if parchment {
+                outline.fill(HomeTileParchment.ground)
+            } else {
+                outline.fill(Color(.sRGB, red: 0x15 / 255.0, green: 0x10 / 255.0, blue: 0x0B / 255.0, opacity: 1))
+            }
             Canvas { context, _ in
                 var scaled = context
                 scaled.scaleBy(x: scale, y: scale)
@@ -395,7 +430,8 @@ struct HomeArtTile: View {
             }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(outline)
+        .overlay(outline.strokeBorder(parchment ? HomeTileParchment.border : Color.clear, lineWidth: 1))
         .accessibilityHidden(true)
     }
 

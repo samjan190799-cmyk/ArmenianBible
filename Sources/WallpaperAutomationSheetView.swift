@@ -119,13 +119,13 @@ struct WallpaperAutomationSheetView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(Paper.gold)
+                    .fill(Paper.goldFill)
                     .frame(width: 72, height: 72)
                     .shadow(color: Paper.shadow, radius: 16, y: 6)
                 
                 Image(systemName: selectedMode == .photoShuffle ? "sparkles.rectangle.stack.fill" : "photo.stack.fill")
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
+                    .foregroundColor(Paper.onGold)
             }
             .padding(.top, 8)
             
@@ -167,12 +167,12 @@ struct WallpaperAutomationSheetView: View {
                         } label: {
                             Text("\(count) \(wallpapersSuffix)")
                                 .font(PaperFont.font(size: 13, weight: selectedBatchCount == count ? .semibold : .medium))
-                                .foregroundColor(selectedBatchCount == count ? Paper.onAccent : Paper.ink)
+                                .foregroundColor(selectedBatchCount == count ? Paper.onGold : Paper.ink)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                                 .background(
                                     selectedBatchCount == count ?
-                                        Paper.gold : Paper.fillMuted
+                                        Paper.goldFill : Paper.fillMuted
                                 )
                                 .cornerRadius(10)
                         }
@@ -219,7 +219,7 @@ struct WallpaperAutomationSheetView: View {
                 HStack(spacing: 8) {
                     if isGeneratingBatch {
                         ProgressView()
-                            .tint(Paper.onAccent)
+                            .tint(Paper.onGold)
                     } else {
                         Image(systemName: "photo.badge.plus.fill")
                             .font(.system(size: 17, weight: .semibold))
@@ -227,10 +227,10 @@ struct WallpaperAutomationSheetView: View {
                     Text("\(generateBatchButtonText) (\(selectedBatchCount))")
                         .font(PaperFont.font(size: 16, weight: .semibold))
                 }
-                .foregroundColor(Paper.onAccent)
+                .foregroundColor(Paper.onGold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .background(Paper.gold)
+                .background(Paper.goldFill)
                 .cornerRadius(16)
                 .shadow(color: Paper.shadow, radius: 12, y: 4)
             }
@@ -350,10 +350,10 @@ struct WallpaperAutomationSheetView: View {
                     Text(openShortcutsButtonText)
                         .font(PaperFont.font(size: 16, weight: .semibold))
                 }
-                .foregroundColor(Paper.onAccent)
+                .foregroundColor(Paper.onGold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .background(Paper.gold)
+                .background(Paper.goldFill)
                 .cornerRadius(16)
                 .shadow(color: Paper.shadow, radius: 12, y: 4)
             }
@@ -413,9 +413,9 @@ struct WallpaperAutomationSheetView: View {
         HStack(alignment: .top, spacing: 8) {
             Text(num)
                 .font(PaperFont.font(size: 11, weight: .semibold))
-                .foregroundColor(Paper.onAccent)
+                .foregroundColor(Paper.onGold)
                 .frame(width: 20, height: 20)
-                .background(Paper.gold)
+                .background(Paper.goldFill)
                 .clipShape(Circle())
             
             Text(text)

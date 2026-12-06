@@ -721,10 +721,10 @@ struct PrayerHoursView: View {
                          : language.pick(hy: "Ամեն", ru: "Аминь", en: "Amen"))
                         .font(PaperFont.font(size: 16, weight: .semibold))
                 }
-                .foregroundColor(done ? Paper.moss : Paper.onAccent)
+                .foregroundColor(done ? Paper.moss : Paper.onGold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
-                .background(done ? Paper.moss.opacity(0.15) : Paper.gold)
+                .background(done ? Paper.moss.opacity(0.15) : Paper.goldFill)
                 .cornerRadius(16)
             }
             .buttonStyle(ScaleButtonStyle())
@@ -773,7 +773,7 @@ struct PrayerHoursView: View {
 
                     Toggle("", isOn: toggleBinding(for: hour))
                         .labelsHidden()
-                        .tint(Paper.gold)
+                        .tint(Paper.goldFill)
                 }
             }
 

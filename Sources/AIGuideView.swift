@@ -417,10 +417,10 @@ extension AIGuideView {
                             Text(manager.appLanguage == .armenian ? "Անսահմանափակ" : (manager.appLanguage == .russian ? "Безлимит" : "Unlimited"))
                                 .font(PaperFont.font(size: 11, weight: .semibold))
                         }
-                        .foregroundColor(Paper.onAccent)
+                        .foregroundColor(Paper.onGold)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3.5)
-                        .background(Paper.gold)
+                        .background(Paper.goldFill)
                         .cornerRadius(6)
                     }
                     .buttonStyle(ScaleButtonStyle())

@@ -15,9 +15,21 @@ struct PrayerSanctuaryView: View {
     private var accentColor: Color {
         manager.accentTheme.color
     }
-    
+
+    /// Заливка кнопки «Зажечь свечу»: в светлой теме медовый градиент, в тёмной — старое золото
+    private var lightCandleFill: AnyShapeStyle {
+        guard colorScheme == .light else { return AnyShapeStyle(Paper.goldFill) }
+        return AnyShapeStyle(
+            LinearGradient(
+                colors: [Color(red: 0.85, green: 0.72, blue: 0.45), Color(red: 0.77, green: 0.60, blue: 0.31)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+    }
+
     init() {}
-    
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -25,7 +37,7 @@ struct PrayerSanctuaryView: View {
                 PaperBackground()
                 
                 // Теплое фоновое свечение лампады
-                DivineBreathingGlow(color: Paper.gold)
+                DivineBreathingGlow(color: Paper.candleGlow)
                     .offset(y: -120)
                 
                 ScrollView(showsIndicators: false) {
@@ -66,16 +78,16 @@ struct PrayerSanctuaryView: View {
                                 
                                 Text(lightCandleButtonText)
                                     .font(PaperFont.font(size: 16, weight: .semibold))
-                                    .foregroundColor(Paper.onAccent)
+                                    .foregroundColor(Paper.onGold)
                                 
                                 Spacer()
                                 
                                 Image(systemName: "sparkles")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundColor(Paper.onAccent.opacity(0.7))
+                                    .foregroundColor(Paper.onGold.opacity(0.7))
                             }
                             .padding(16)
-                            .background(Paper.gold)
+                            .background(lightCandleFill)
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paper.gold.opacity(0.55), lineWidth: 1))
                             .shadow(color: Paper.shadow, radius: 12, y: 5)
@@ -253,7 +265,14 @@ struct CandleStandCellView: View {
     let language: AppLanguage
     var isSelectedForWidget: Bool = false
     let onTap: () -> Void
-    
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Подложка ячейки: в светлой теме лист, как у остальных карточек
+    private var standFill: Color {
+        if isSelectedForWidget { return Paper.fillMuted }
+        return colorScheme == .light ? SanctuaryPalette.surface : Paper.fillSubtle
+    }
+
     var body: some View {
         Button {
             onTap()
@@ -272,7 +291,7 @@ struct CandleStandCellView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Paper.gold.opacity(isSelectedForWidget ? 0.6 : 0.25), lineWidth: 1)
+                            .strokeBorder(colorScheme == .light ? Paper.goldFill.opacity(0.7) : Paper.gold.opacity(isSelectedForWidget ? 0.6 : 0.25), lineWidth: 1)
                     )
                     .padding(.top, 8)
                     .padding(.horizontal, 8)
@@ -327,7 +346,7 @@ struct CandleStandCellView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .background(isSelectedForWidget ? Paper.fillMuted : Paper.fillSubtle)
+            .background(standFill)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .applyIf(isSelectedForWidget) { view in
                 view.overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paper.gold.opacity(0.55), lineWidth: 1))
@@ -336,7 +355,7 @@ struct CandleStandCellView: View {
                 view.overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(
-                            candle.tier == .generous ? Paper.gold.opacity(0.35) : Paper.fillMuted,
+                            candle.tier == .generous ? Paper.gold.opacity(0.35) : (colorScheme == .light ? Paper.hairline : Paper.fillMuted),
                             lineWidth: 1.0
                         )
                 )
@@ -468,22 +487,22 @@ struct LightCandleFormSheetView: View {
                                 HStack(spacing: 10) {
                                     if candleManager.isPurchasing {
                                         ProgressView()
-                                            .tint(Paper.onAccent)
+                                            .tint(Paper.onGold)
                                         Text(loadingText)
                                             .font(PaperFont.font(size: 15, weight: .semibold))
-                                            .foregroundColor(Paper.onAccent)
+                                            .foregroundColor(Paper.onGold)
                                     } else {
                                         Image(systemName: "pencil.and.outline")
                                             .font(.system(size: 18, weight: .semibold))
-                                            .foregroundColor(Paper.onAccent)
+                                            .foregroundColor(Paper.onGold)
                                         Text(continueToPrayerTitle)
                                             .font(PaperFont.font(size: 16, weight: .semibold))
-                                            .foregroundColor(Paper.onAccent)
+                                            .foregroundColor(Paper.onGold)
                                     }
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 16)
-                                .background(Paper.gold)
+                                .background(Paper.goldFill)
                                 .cornerRadius(16)
                                 .shadow(color: Paper.shadow, radius: 10, y: 4)
                             }
@@ -876,7 +895,7 @@ struct CandleDetailPrayerSheetView: View {
         NavigationStack {
             ZStack {
                 PaperBackground()
-                DivineBreathingGlow(color: Paper.gold).offset(y: -50)
+                DivineBreathingGlow(color: Paper.candleGlow).offset(y: -50)
                 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
@@ -1101,11 +1120,11 @@ struct CandleDetailPrayerSheetView: View {
                         } label: {
                             Text(language.pick(hy: "Ամէն", ru: "Аминь", en: "Amen"))
                                 .font(PaperFont.font(size: 16, weight: .semibold))
-                                .foregroundColor(Paper.onAccent)
+                                .foregroundColor(Paper.onGold)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(
-                                    Paper.gold
+                                    Paper.goldFill
                                 )
                                 .cornerRadius(14)
                         }
