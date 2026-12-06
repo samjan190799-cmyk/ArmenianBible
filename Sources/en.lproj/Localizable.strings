@@ -78,6 +78,10 @@
 "notification_church_calendar_desc" = "Reminders the evening before feasts and fast days (including Wednesdays and Fridays) at 7:30 PM";
 "notification_reading_plan_title" = "Reading Plan & Streak";
 "notification_reading_plan_desc" = "Gentle reminder to keep your daily reading streak alive";
+"prayer_text_title" = "Prayer text";
+"prayer_text_desc" = "Prayers on the Prayers by the Hour screen and in the evening notification appear in the Armenian you choose: modern or Grabar (Classical).";
+"prayer_text_modern" = "Modern";
+"prayer_text_grabar" = "Grabar";
 "notification_time_title" = "Reminder Time";
 "notification_enable_title" = "Verse of the day every morning";
 "share_button" = "Share";

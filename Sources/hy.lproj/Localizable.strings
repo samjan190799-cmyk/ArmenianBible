@@ -78,6 +78,10 @@
 "notification_church_calendar_desc" = "Ծանուցումներ տոների և պահքի օրերի (այդ թվում՝ չորեքշաբթի և ուրբաթ) նախօրեին ժամը 19:30-ին";
 "notification_reading_plan_title" = "Ընթերցանություն և սթրիք";
 "notification_reading_plan_desc" = "Հիշեցում՝ օրական սթրիքը չխզելու և Սուրբ Գիրքն ընթերցելու համար";
+"prayer_text_title" = "Աղոթքների տեքստը";
+"prayer_text_desc" = "Աղոթքները «Աղոթք ժամերով» էկրանում և երեկոյան ծանուցման մեջ ցուցադրվում են ընտրված հայերենով։";
+"prayer_text_modern" = "Ժամանակակից";
+"prayer_text_grabar" = "Գրաբար";
 "notification_time_title" = "Ծանուցման ժամը";
 "notification_enable_title" = "Օրվա տողը ամեն առավոտ";
 "share_button" = "Կիսվել";
