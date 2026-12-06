@@ -293,6 +293,8 @@ struct HomeView: View {
     @State private var isShowingPuzzle = false
     @State private var isShowingPrayerHours = false
     @State private var isShowingRecap = false
+    /// «Основы веры» (FaithBasicsView.swift)
+    @State private var isShowingFaithBasics = false
     /// Пока несут карточку раздела, главный экран не листается (HomeSectionReorder.swift)
     @State private var isReorderingSections = false
 
@@ -700,6 +702,10 @@ struct HomeView: View {
             isShowingRecap: $isShowingRecap,
             colorScheme: manager.appearanceMode.colorScheme
         ))
+        .modifier(FaithBasicsSheet(
+            isPresented: $isShowingFaithBasics,
+            colorScheme: manager.appearanceMode.colorScheme
+        ))
         .modifier(HomeVisitMarks(
             candle: isShowingSanctuary,
             manuscript: isShowingCodex,
@@ -821,6 +827,7 @@ struct HomeView: View {
             manager.openBibleReader(bookId: bookId, chapter: chapter, verse: verse)
         case .bible: manager.openBibleReader()
         case .recap: isShowingRecap = true
+        case .faithBasics: isShowingFaithBasics = true
         case .narek: manager.openNarekatsi()
         case .assistant: manager.activeTabSelection = 2
         case .prayerHours: isShowingPrayerHours = true
@@ -987,6 +994,17 @@ struct HomeView: View {
                 onOpenCalendar: {
                     triggerHaptic(.soft)
                     isShowingCalendar = true
+                }
+            )
+        case .faithBasics:
+            // Карточка «Основы веры»: двенадцать коротких тем (FaithBasicsView.swift)
+            FaithBasicsBannerCardView(
+                language: manager.appLanguage,
+                primaryTextColor: primaryTextColor,
+                secondaryAccentColor: secondaryAccentColor,
+                onOpen: {
+                    triggerHaptic(.soft)
+                    isShowingFaithBasics = true
                 }
             )
         case .sanctuaryMap:
