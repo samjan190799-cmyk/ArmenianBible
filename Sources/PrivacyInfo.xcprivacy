@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Манифест конфиденциальности приложения.
-  Раздел о данных повторяет то, что объявлено на странице App Store (App Privacy, сверено 2026-12-05).
+  Раздел о данных повторяет то, что объявлено на странице App Store (App Privacy, сверено 2026-12-05;
+  приблизительное местоположение добавлено 2026-12-06 по решению владельца, отметка в App Store Connect его).
   Меняете ответы в App Store Connect или то, что приложение отправляет, меняйте и здесь.
 -->
 <plist version="1.0">
@@ -59,6 +60,19 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<!-- Страна по IP-адресу для статистики (сервер): приблизительное местоположение, не связано с человеком -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 	</array>
