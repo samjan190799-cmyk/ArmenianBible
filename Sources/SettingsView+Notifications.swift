@@ -132,6 +132,16 @@ extension SettingsView {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(inputFieldBorderColor, lineWidth: 1)
             )
+
+            // Текст молитвы: современный армянский или грабар (экран «Молитвы по часам» и вечернее уведомление)
+            if selectedLanguage == .armenian {
+                PrayerTextRegisterCard(
+                    language: selectedLanguage,
+                    accentColor: selectedTheme.color,
+                    titleColor: primaryTextColor,
+                    cardColor: cardBackgroundColor
+                )
+            }
         }
         .padding(16)
         .paperField(cornerRadius: 18)

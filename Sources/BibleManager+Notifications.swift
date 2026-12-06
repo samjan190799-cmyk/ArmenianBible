@@ -195,7 +195,7 @@ extension BibleManager {
 
                 let content = UNMutableNotificationContent()
                 content.title = appLanguage == .armenian ? "Երեկոյան աղոթք և խաղաղություն" : (appLanguage == .russian ? "Вечерняя молитва и покой" : "Evening Peace & Prayer")
-                content.body = prayer.text(for: appLanguage)
+                content.body = prayer.hourText(for: appLanguage)
                 content.sound = .default
 
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)

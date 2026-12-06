@@ -78,6 +78,10 @@
 "notification_church_calendar_desc" = "Напоминания накануне праздников и постных дней (в том числе среды и пятницы) в 19:30";
 "notification_reading_plan_title" = "План чтения и стрик";
 "notification_reading_plan_desc" = "Напоминание уделить время Писанию, чтобы не прервать серию";
+"prayer_text_title" = "Текст молитв";
+"prayer_text_desc" = "Молитвы на экране «Молитвы по часам» и в вечернем уведомлении показываются на выбранном армянском: современном или грабаре.";
+"prayer_text_modern" = "Современный";
+"prayer_text_grabar" = "Грабар";
 "notification_time_title" = "Время напоминания";
 "notification_enable_title" = "Стих дня каждое утро";
 "share_button" = "Поделиться";

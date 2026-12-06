@@ -182,6 +182,44 @@ for (const hour of hours) {
 }
 console.log(`молитв в приложении: ${prayers.length}; из них показываются по часам: ${used.size}`);
 
+// --- Тексты молитв по часам (Sources/PrayerHoursTexts.swift): у каждой показываемой молитвы два армянских текста
+// (современный и грабар), в них только армянские буквы и знаки, регистры не перепутаны, происхождение грабара названо
+const textsSource = swift('PrayerHoursTexts.swift');
+const textEntries = textsSource.split('\n        PrayerHoursText(').slice(1).map((block) => {
+  const body = block.slice(0, block.indexOf('\n        )'));
+  const modern = body.match(/modern: (nil|"((?:\\.|[^"\\])*)"),\n/);
+  return {
+    ru: body.match(/ruStart: "((?:\\.|[^"\\])*)"/)?.[1] || '',
+    modern: modern ? (modern[1] === 'nil' ? null : modern[2]) : undefined,
+    grabar: body.match(/grabar: "((?:\\.|[^"\\])*)",\n/)?.[1] || '',
+    origin: body.match(/grabarOrigin: \.(\w+)/)?.[1] || '',
+  };
+});
+const ORIGINS = new Set(['breviary', 'breviaryAndNew', 'newFromScripture', 'new']);
+const ALLOWED = /^[Ա-֏ ,.;]+$/; // армянский блок (буквы, знаки ՛ ՝ ՞, «։») и обычные пробел, запятая, точка, точка с запятой
+for (const e of textEntries) {
+  const found = prayers.filter((p) => p.ru.startsWith(e.ru));
+  if (found.length !== 1) { fail(`тексты молитв: начало «${e.ru}» находит ${found.length} молитв, нужна ровно одна`); continue; }
+  if (e.modern === undefined) { fail(`тексты молитв «${e.ru}»: нет поля modern`); continue; }
+  const modern = e.modern === null ? found[0].hy : e.modern;
+  for (const [label, text] of [['современный', modern], ['грабар', e.grabar]]) {
+    if (!text) { fail(`тексты молитв «${e.ru}»: нет текста (${label})`); continue; }
+    if (!ALLOWED.test(text)) {
+      const stray = [...new Set([...text].filter((ch) => !ALLOWED.test(ch)))].map((ch) => `«${ch}» U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+      fail(`тексты молитв «${e.ru}» (${label}): посторонние знаки (латиница, кириллица или другое): ${stray.join(', ')}`);
+    }
+  }
+  if (modern.includes('եւ')) fail(`тексты молитв «${e.ru}»: в современном тексте «եւ» из старой орфографии, нужно «և»`);
+  if (e.grabar.includes('և')) fail(`тексты молитв «${e.ru}»: в грабаре «և» из новой орфографии, нужно «եւ»`);
+  if (modern === e.grabar) fail(`тексты молитв «${e.ru}»: современный текст и грабар одинаковые`);
+  if (!ORIGINS.has(e.origin)) fail(`тексты молитв «${e.ru}»: у грабара не названо происхождение (${e.origin || 'пусто'})`);
+}
+for (const start of new Set(hours.flatMap((hour) => [...(lists.match(new RegExp(`case \\.${hour}: return \\[(.*)\\]`))?.[1] || '').matchAll(/"([^"]*)"/g)].map((m) => m[1])))) {
+  if (textEntries.filter((e) => e.ru === start).length !== 1) fail(`тексты молитв: у молитвы «${start}» должна быть ровно одна запись в PrayerHoursTexts.swift`);
+}
+if (textEntries.length !== used.size) fail(`тексты молитв: записей ${textEntries.length}, а показываемых молитв ${used.size}`);
+console.log(`записей текстов молитв: ${textEntries.length}; грабар: ${['breviary', 'breviaryAndNew', 'newFromScripture', 'new'].map((o) => `${o} ${textEntries.filter((e) => e.origin === o).length}`).join(', ')}`);
+
 const total = hours.reduce((s, h) => s + (table[h] || []).length, 0);
 console.log(`наборов: ${total} (${hours.map((h) => `${h} ${(table[h] || []).length}`).join(', ')}); глав проверено: ${seenChapters.size}; стихов: ${verses}; ошибок: ${errors}`);
 process.exit(errors ? 1 : 0);

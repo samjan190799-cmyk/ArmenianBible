@@ -423,6 +423,8 @@ struct PrayerHoursView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var manager = BibleManager.shared
     @ObservedObject private var store = PrayerHoursStore.shared
+    /// Выбор «современный / грабар»: экран перерисовывается, если выбор сменили
+    @ObservedObject private var textSettings = PrayerTextSettings.shared
 
     @State private var selected: PrayerHour
     @State private var passages: [PrayerPassageText] = []
@@ -664,7 +666,7 @@ struct PrayerHoursView: View {
 
             if let prayer {
                 VStack(spacing: 8) {
-                    Text(prayer.text(for: language))
+                    Text(prayer.hourText(for: language))
                         .font(PaperFont.font(size: 18))
                         .foregroundColor(Paper.ink)
                         .multilineTextAlignment(.center)
