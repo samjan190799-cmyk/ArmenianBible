@@ -1,183 +1,93 @@
 import SwiftUI
 
-/// Специальное нативное представление экрана блокировки iPad (iPadOS 17/18) со стихами и виджетами Armenian Bible
+/// Макет экрана блокировки для снимков в CI (-openTab lockscreen): обои, дата, часы и настоящие виджеты приложения
+/// (крест с цитатой и круглый хачкар из LockScreenQuoteViews.swift). Подходит и iPhone, и iPad.
 struct iPadLockScreenShowcaseView: View {
     @ObservedObject var manager = BibleManager.shared
-    
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var language: AppLanguage { manager.appLanguage }
+    private var isPad: Bool { sizeClass == .regular }
+
+    /// Известный стих из подборки экрана блокировки, который помещается в виджет целиком
+    private var verse: BibleVerse {
+        for ref in ["Psalms 27:1", "Matthew 28:20", "John 8:12", "Psalms 23:1"] {
+            if let found = BibleVerse.lockQuotes.first(where: { $0.refEn == ref }),
+               LockQuoteCard.fitsAtSmallestSize(found.widgetText(for: language), design: .serif, widget: LockWidgetPreviewScene.widgetSize) {
+                return found
+            }
+        }
+        return BibleVerse.lockQuotes[0]
+    }
+
+    private var dateText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeCode)
+        formatter.setLocalizedDateFormatFromTemplate("EEEE d MMMM")
+        let text = formatter.string(from: Date())
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     var body: some View {
         ZStack {
-            // 1. Художественный фон экрана блокировки
-            WallpaperArtBackground(theme: .ararat)
-            
-            // Полупрозрачный градиент глубины
+            WallpaperArtBackground(theme: .ararat, photoSize: .full)
+                .ignoresSafeArea()
+
             LinearGradient(
-                colors: [Color.black.opacity(0.2), Color.clear, Color.black.opacity(0.35)],
+                colors: [Color.black.opacity(0.28), Color.clear, Color.black.opacity(0.45)],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
-            
+
             VStack(spacing: 0) {
-                // Отступ сверху под статус-бар симулятора
-                Spacer().frame(height: 75)
-                
-                // Иконка замка Lock Screen
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(.system(size: 24, weight: .semibold))
                     .foregroundColor(.white.opacity(0.9))
-                    .shadow(color: .black.opacity(0.5), radius: 8, x: 0, y: 2)
-                    .padding(.bottom, 18)
-                
-                // Дата на армянском языке
-                Text("Շաբաթ, 12 Սեպտեմբերի")
-                    .font(PaperFont.font(size: 28, weight: .medium))
-                    .foregroundColor(.white.opacity(0.95))
-                    .shadow(color: .black.opacity(0.6), radius: 10, x: 0, y: 3)
-                    .padding(.bottom, 4)
-                
-                // Крупные часы iPadOS
-                Text("09:41")
-                    .font(PaperFont.font(size: 154, weight: .semibold))
-                    .foregroundColor(.white)
-                    .shadow(color: .black.opacity(0.55), radius: 20, x: 0, y: 8)
-                    .padding(.bottom, 26)
-                
-                // Ряд нативных виджетов экрана блокировки iPadOS
-                HStack(spacing: 18) {
-                    // Виджет 1: Цитата из Библии (accessoryRectangular)
-                    HStack(spacing: 0) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Տերն իմ լույսն է և իմ փրկությունը, ումի՞ց ես վախենամ:")
-                                .font(PaperFont.font(size: 17, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(2)
-                                .lineSpacing(2)
-                                .multilineTextAlignment(.leading)
-                            
-                            Spacer(minLength: 0)
-                            
-                            HStack(spacing: 4) {
-                                Text("✝")
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                                Text("Սաղմոսներ 27:1")
-                                    .font(PaperFont.font(size: 13, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.9))
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                    }
-                    .frame(width: 270, height: 100)
-                    .background(Paper.page)
-                    .background(Color.white.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(Color.white.opacity(0.28), lineWidth: 1.2)
-                    )
-                    .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 6)
-                    
-                    // Виджет 2: Круглый виджет ежедневной молитвы (accessoryCircular)
-                    ZStack {
-                        Circle()
-                            .fill(.ultraThinMaterial)
-                            .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.2))
-                        
-                        VStack(spacing: 4) {
-                            Image(systemName: "cross.fill")
-                                .font(.system(size: 26, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                            Text("Օրվա խոսք")
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.95))
-                        }
-                    }
-                    .frame(width: 100, height: 100)
-                    .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 6)
-                    
-                    // Виджет 3: Церковный календарь (accessoryRectangular)
-                    HStack(spacing: 0) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 4) {
-                                Text("📅")
-                                    .font(PaperFont.font(size: 12))
-                                Text("13 Սեպտեմբերի")
-                                    .font(PaperFont.font(size: 13, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                            }
-                            
-                            Text("Խաչվերացի Տոն")
-                                .font(PaperFont.font(size: 16, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                            
-                            Spacer(minLength: 0)
-                            
-                            Text("Հայ Եկեղեցական Տոնացույց")
-                                .font(PaperFont.font(size: 12, weight: .medium))
-                                .foregroundColor(.white.opacity(0.85))
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                    }
-                    .frame(width: 270, height: 100)
-                    .background(Paper.page)
-                    .background(Color.white.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(Color.white.opacity(0.28), lineWidth: 1.2)
-                    )
-                    .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 6)
-                }
-                
-                Spacer()
-                
-                // Уведомление на экране блокировки со стихом дня
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "cross.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(Paper.gold)
-                        Text("Armenian Bible • Օրվա Համար")
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.9))
-                        Spacer()
-                        Text("հենց նոր")
-                            .font(PaperFont.font(size: 12))
-                            .foregroundColor(.white.opacity(0.6))
-                    }
-                    
-                    Text("«Ամեն ինչ կարող եմ ինձ զորացնող Քրիստոսի միջոցով:»")
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(.white)
-                    
-                    Text("Փիլիպպեցիս 4:13")
-                        .font(PaperFont.font(size: 13, weight: .medium))
-                        .foregroundColor(Paper.gold)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
-                .frame(maxWidth: 580)
-                .background(Paper.page)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.35), radius: 16, x: 0, y: 8)
-                .padding(.bottom, 60)
-                
-                // Нижняя полоса Home Bar
-                Capsule()
-                    .fill(Color.white.opacity(0.75))
-                    .frame(width: 320, height: 5.5)
+                    .padding(.top, 20)
                     .padding(.bottom, 16)
+
+                Text(dateText)
+                    .font(.system(size: isPad ? 28 : 22, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.95))
+
+                Text("9:41")
+                    .font(.system(size: isPad ? 150 : 108, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.bottom, 8)
+
+                HStack(spacing: 14) {
+                    LockQuoteCard(text: verse.widgetText(for: language), reference: verse.reference(for: language), design: .serif, forceMono: true)
+                        .frame(width: 172, height: 76)
+
+                    ZStack {
+                        Circle().fill(.ultraThinMaterial)
+                        LockQuoteCircle(prayerDone: false, systemPlate: false, forceMono: true)
+                    }
+                    .frame(width: 76, height: 76)
+                }
+                .shadow(color: .black.opacity(0.35), radius: 10, y: 3)
+
+                Spacer()
+
+                HStack {
+                    lockButton("flashlight.off.fill")
+                    Spacer()
+                    lockButton("camera.fill")
+                }
+                .padding(.horizontal, 44)
+                .frame(maxWidth: isPad ? 700 : .infinity)
+                .padding(.bottom, 28)
             }
         }
-        .ignoresSafeArea()
+        .statusBarHidden(true)
+    }
+
+    private func lockButton(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 20, weight: .medium))
+            .foregroundColor(.white)
+            .frame(width: 52, height: 52)
+            .background(Circle().fill(.ultraThinMaterial))
     }
 }
