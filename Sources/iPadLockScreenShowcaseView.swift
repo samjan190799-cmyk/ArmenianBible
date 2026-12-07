@@ -57,8 +57,7 @@ struct iPadLockScreenShowcaseView: View {
                     .padding(.bottom, 8)
 
                 HStack(spacing: 14) {
-                    LockQuoteCard(text: verse.widgetText(for: language), reference: verse.reference(for: language), design: .serif, forceMono: true)
-                        .frame(width: 172, height: 76)
+                    quoteWidget
 
                     ZStack {
                         Circle().fill(.ultraThinMaterial)
@@ -81,6 +80,26 @@ struct iPadLockScreenShowcaseView: View {
             }
         }
         .statusBarHidden(true)
+        .onAppear { exportWidgetIfRequested() }
+    }
+
+    private var quoteWidget: some View {
+        LockQuoteCard(text: verse.widgetText(for: language), reference: verse.reference(for: language), design: .serif, forceMono: true)
+            .frame(width: 172, height: 76)
+    }
+
+    /// Крупная картинка самого виджета для увеличенной врезки на кадре магазина (-lock_export YES):
+    /// снимок экрана при увеличении был бы мутным
+    private func exportWidgetIfRequested() {
+        guard UserDefaults.standard.bool(forKey: "lock_export") else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            let renderer = ImageRenderer(content: quoteWidget)
+            renderer.scale = 8
+            guard let data = renderer.uiImage?.pngData(),
+                  let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+            try? data.write(to: folder.appendingPathComponent("lock_widget.png"), options: .atomic)
+        }
     }
 
     private func lockButton(_ symbol: String) -> some View {

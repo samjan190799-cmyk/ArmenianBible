@@ -408,7 +408,9 @@ jobs:
                 }
                 shoot a01_home_light light -openTab home
                 shoot a02_home_dark dark -openTab home
-                shoot a03_lock dark -openTab lockscreen
+                shoot a03_lock dark -openTab lockscreen -lock_export YES
+                local CONTAINER=$(xcrun simctl get_app_container "$UDID" com.samvel.armenianbible data)
+                cp "$CONTAINER/Documents/lock_widget.png" "$OUT_DIR/$L/lock_widget.png" || echo "⚠️ крупный виджет не найден"
                 shoot a04_reader light -openTab bibleverse -bible_book 43 -bible_chapter 1 -bible_verse 1
                 shoot a05_ai light -openTab ai
                 shoot a06_faith light -openTab faith
