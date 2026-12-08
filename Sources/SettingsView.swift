@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State var selectedScope: VerseSourceScope = .allBible
     @State var selectedTheme: AccentColorTheme = .cinnabar
     @State var selectedAppearanceMode: AppAppearanceMode = .dark
+    @AppStorage(VerseCardStyle.storageKey) var verseCardStyleRaw: String = ""
     @State var selectedWidgetLanguage: WidgetLanguage = .followApp
     @State var selectedWidgetStyle: WidgetVisualStyle = .posterFrame
     @State var selectedLockCategory: LockScreenCategory = .pearls
@@ -162,6 +163,7 @@ struct SettingsView: View {
                 items: [
                     SettingsSectionItem(id: "language", view: AnyView(appLanguageSection), isFlat: true),
                     SettingsSectionItem(id: "appearance", view: AnyView(appearanceModeSection), isFlat: true),
+                    SettingsSectionItem(id: "verseCard", view: AnyView(verseCardStyleSection), isFlat: true),
                     SettingsSectionItem(id: "theme", view: AnyView(colorThemeSection), isFlat: true),
                     SettingsSectionItem(id: "icon", view: AnyView(appIconSection), isFlat: true)
                 ]
@@ -872,7 +874,52 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 4)
     }
-    
+
+    /// Вид карточки стиха на Главной: выбранный действует и в светлой, и в тёмной теме
+    @ViewBuilder
+    var verseCardStyleSection: some View {
+        let current = VerseCardStyle.resolved(verseCardStyleRaw, isLightTheme: colorScheme == .light)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("verse_card_style_title".localized(for: selectedLanguage))
+                .font(PaperFont.font(size: 15, weight: .semibold))
+                .foregroundColor(primaryTextColor)
+
+            HStack(spacing: 12) {
+                ForEach(VerseCardStyle.allCases) { style in
+                    let isSelected = current == style
+                    Button {
+                        // Сохраняем и нажатие на уже отмеченный вид: после этого он не меняется вместе с темой
+                        Haptics.impact(.light)
+                        verseCardStyleRaw = style.rawValue
+                    } label: {
+                        VStack(spacing: 8) {
+                            VerseCardStyleSample(style: style)
+                            Text(style.localizedName(for: selectedLanguage))
+                                .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .regular))
+                                .foregroundColor(isSelected ? primaryTextColor : Paper.inkSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(isSelected ? Paper.fillMuted : Paper.fillSubtle)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(isSelected ? Paper.gold : Paper.hairline, lineWidth: isSelected ? 1.5 : 1)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+    }
+
     @ViewBuilder
     var colorThemeSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1043,4 +1090,47 @@ struct SettingsView: View {
         .padding(.horizontal, 4)
     }
     
+}
+
+// MARK: - Набросок карточки стиха для настроек: где фото, а где стих
+private struct VerseCardStyleSample: View {
+    let style: VerseCardStyle
+
+    private var sky: LinearGradient {
+        LinearGradient(
+            colors: [Color(red: 0.36, green: 0.47, blue: 0.62), Color(red: 0.07, green: 0.10, blue: 0.17)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func textLines(_ color: Color) -> some View {
+        VStack(spacing: 5) {
+            Capsule().fill(color).frame(width: 56, height: 4)
+            Capsule().fill(color).frame(width: 66, height: 4)
+            Capsule().fill(color).frame(width: 44, height: 4)
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        VStack(spacing: 0) {
+            if style == .full {
+                ZStack {
+                    sky
+                    textLines(CinematicPalette.text)
+                }
+            } else {
+                sky.frame(height: 42)
+                Rectangle().fill(Paper.goldFill).frame(height: 1.5)
+                textLines(Paper.inkSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Paper.sheet)
+            }
+        }
+        .frame(width: 96, height: 88)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Paper.hairline, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
 }

@@ -129,6 +129,28 @@ enum TextCategory: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+// MARK: - Вид карточки стиха на Главной
+enum VerseCardStyle: String, CaseIterable, Identifiable {
+    case full = "full"
+    case photoTop = "photo_top"
+
+    static let storageKey = "verse_card_style"
+
+    var id: String { self.rawValue }
+
+    /// Пока человек сам не выбрал, вид идёт за темой: в тёмной фото на всю карточку, в светлой сверху
+    static func resolved(_ raw: String, isLightTheme: Bool) -> VerseCardStyle {
+        VerseCardStyle(rawValue: raw) ?? (isLightTheme ? .photoTop : .full)
+    }
+
+    func localizedName(for language: AppLanguage) -> String {
+        switch self {
+        case .full: return "verse_card_style_full".localized(for: language)
+        case .photoTop: return "verse_card_style_top".localized(for: language)
+        }
+    }
+}
+
 // MARK: - Режимы темы оформления (Системная / Светлая / Темная)
 enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable {
     case system = "system"

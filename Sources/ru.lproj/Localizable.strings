@@ -67,6 +67,9 @@
 "appearance_system" = "Системная";
 "appearance_light" = "Светлая";
 "appearance_dark" = "Темная";
+"verse_card_style_title" = "Карточка стиха дня";
+"verse_card_style_full" = "Фото на всю карточку";
+"verse_card_style_top" = "Фото сверху";
 "theme_section_title" = "Цветовая тема оформления";
 "notification_section_title" = "Духовные напоминания";
 "notification_section_desc" = "Стихи дня, вечерние молитвы, праздники Церкви и чтение Библии:";

@@ -67,6 +67,9 @@
 "appearance_system" = "Համակարգային";
 "appearance_light" = "Լուսավոր";
 "appearance_dark" = "Մութ";
+"verse_card_style_title" = "Օրվա տողի քարտը";
+"verse_card_style_full" = "Նկարը՝ ամբողջ քարտով";
+"verse_card_style_top" = "Նկարը՝ վերևում";
 "theme_section_title" = "Գունային թեմա";
 "notification_section_title" = "Հոգևոր հիշեցումներ";
 "notification_section_desc" = "Օրվա համարներ, երեկոյան աղոթքներ, Եկեղեցու տոներ և Աստվածաշնչի ընթերցում:";

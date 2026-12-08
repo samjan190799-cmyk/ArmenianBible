@@ -270,6 +270,7 @@ struct HomeView: View {
     /// Фотография за стихом дня (CinematicQuoteBackdrop.swift): подбирается по смыслу стиха
     @State private var verseBackdrop: QuoteBackdropChoice? = nil
     @State private var verseBackdropKey: String? = nil
+    @AppStorage(VerseCardStyle.storageKey) private var verseCardStyleRaw: String = ""
     @State private var isHeartBouncing = false
     @State private var isSparkBurstActive = false
     @State private var cardFlipAngle: Double = 0.0
@@ -339,11 +340,13 @@ struct HomeView: View {
     }
 
     // MARK: - Стих дня
-    // Тёмная тема: кадр-фотография по смыслу стиха, поверх него текст.
-    // Светлая тема: «миниатюра» рукописи — фотография сверху, под золотой чертой стих чернилами на пергаменте.
+    // Два вида на выбор в настройках (VerseCardStyle):
+    // на всю карточку — кадр-фотография по смыслу стиха, поверх него текст;
+    // фото сверху — «миниатюра» рукописи: под золотой чертой стих чернилами на листе цвета темы.
+    // Без выбора в тёмной теме первый, в светлой второй.
 
     private var isVerseMiniature: Bool {
-        colorScheme == .light
+        VerseCardStyle.resolved(verseCardStyleRaw, isLightTheme: colorScheme == .light) == .photoTop
     }
 
     private var verseReferenceColor: Color {

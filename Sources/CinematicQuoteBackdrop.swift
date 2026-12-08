@@ -154,7 +154,7 @@ struct CinematicQuoteBackground: View {
     let choice: QuoteBackdropChoice?
     /// Медленный наезд камеры и параллакс при прокрутке. Выключаются в режиме «Уменьшение движения»
     var animated: Bool = true
-    /// Затемнение под текстом. Выключается, когда поверх кадра ничего не пишут («миниатюра» в светлой теме)
+    /// Затемнение под текстом. Выключается, когда поверх кадра ничего не пишут (вид «фото сверху»)
     var scrim: Bool = true
 
     @State private var entry: QuoteBackdropCache.Entry?
