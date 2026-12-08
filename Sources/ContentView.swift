@@ -29,6 +29,12 @@ struct ContentView: View {
                 iPadLockScreenShowcaseView()
             } else if UserDefaults.standard.string(forKey: "openTab") == "widgetposters" {
                 WidgetPosterShowcaseView()
+            } else if UserDefaults.standard.string(forKey: "openTab") == "noah" {
+                // То же для «Ноева ковчега»: -noah_scene N -noah_t СЕКУНДА
+                NoahStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "noah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "noah_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "noah_t")
+                )
             } else if UserDefaults.standard.string(forKey: "openTab") == "nativity" {
                 // Отладка для съёмки в CI: -nativity_scene N -nativity_t СЕКУНДА ставят мультфильм на паузу в этом кадре
                 NativityStoryView(
@@ -291,6 +297,7 @@ struct HomeView: View {
     @State private var isShowingConsolation = false
     @State private var isShowingSanctuaryMap = false
     @State private var isShowingNativity = false
+    @State private var isShowingNoah = false
     @State private var isShowingPuzzle = false
     @State private var isShowingPrayerHours = false
     @State private var isShowingRecap = false
@@ -748,6 +755,9 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $isShowingNativity) {
             NativityStoryView()
         }
+        .fullScreenCover(isPresented: $isShowingNoah) {
+            NoahStoryView()
+        }
         .sheet(isPresented: $isShowingConsolation) {
             NarekConsolationView()
                 .preferredColorScheme(manager.appearanceMode.colorScheme)
@@ -901,6 +911,7 @@ struct HomeView: View {
         case .manuscript: isShowingCodex = true
         case .map: isShowingSanctuaryMap = true
         case .nativity: isShowingNativity = true
+        case .noah: isShowingNoah = true
         }
     }
 
@@ -961,6 +972,17 @@ struct HomeView: View {
                 onOpen: {
                     triggerHaptic(.soft)
                     isShowingNativity = true
+                }
+            )
+        case .noah:
+            // Карточка мультфильма «Ноев ковчег»
+            NoahBannerCardView(
+                language: manager.appLanguage,
+                secondaryAccentColor: secondaryAccentColor,
+                primaryTextColor: primaryTextColor,
+                onOpen: {
+                    triggerHaptic(.soft)
+                    isShowingNoah = true
                 }
             )
         case .prayer:

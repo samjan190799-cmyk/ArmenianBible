@@ -14,6 +14,8 @@ enum HomeTileArt: String, CaseIterable {
     case consolation
     /// Рождество: звезда над вертепом
     case nativity
+    /// Ноев ковчег: ковчег на волнах под радугой, за ним Арарат
+    case noah
     /// Храмовые свечи в песке
     case candles
     /// План чтения: свиток с отмеченными днями
@@ -27,12 +29,18 @@ enum HomeTileArt: String, CaseIterable {
     /// Premium: золотой венец
     case premium
 
-    /// В светлой теме у карты вместо ночного неба рассвет; остальные рисунки не меняются
+    /// В светлой теме у карты вместо ночного неба рассвет, у ковчега — дневное небо; остальные рисунки не меняются
     var parchmentScript: String {
-        guard self == .map else { return script }
-        return script
-            .replacingOccurrences(of: "#1A2140,#4A3447", with: "#A9BCD3,#F0D3B0")
-            .replacingOccurrences(of: "#FFF3D0", with: "#FFF6DA")
+        switch self {
+        case .map:
+            return script
+                .replacingOccurrences(of: "#1A2140,#4A3447", with: "#A9BCD3,#F0D3B0")
+                .replacingOccurrences(of: "#FFF3D0", with: "#FFF6DA")
+        case .noah:
+            return script.replacingOccurrences(of: "#1F3A6E,#8C7FB0", with: "#6F9ED0,#FBE6C2")
+        default:
+            return script
+        }
     }
 
     var script: String {
@@ -105,6 +113,32 @@ enum HomeTileArt: String, CaseIterable {
             f=rg(34,52.6,4,#FFFFFF,#FFF3C4@0) ; c 34 52.6 4
             f=#FFF8DC ; c 34 52.8 1.5
             f=#0B0F1C ; p M 0 59 Q 34 56 68 59 L 68 68 L 0 68 Z
+            """
+        case .noah:
+            return """
+            f=lg(0,0,0,68,#1F3A6E,#8C7FB0) ; r 0 0 68 68 0
+            s=#E8574A w=2.4 ; p M 7 42 C 7 3 61 3 61 42
+            s=#F39A3D w=2.4 ; p M 9.4 42 C 9.4 7 58.6 7 58.6 42
+            s=#F6D152 w=2.4 ; p M 11.8 42 C 11.8 11 56.2 11 56.2 42
+            s=#6CC36A w=2.4 ; p M 14.2 42 C 14.2 15 53.8 15 53.8 42
+            s=#4AA8E0 w=2.4 ; p M 16.6 42 C 16.6 19 51.4 19 51.4 42
+            f=#4B5584 ; p M 0 52 L 15 37 L 21 43 L 40 24 L 47 25 L 68 50 L 68 56 L 0 56 Z
+            f=#F6F4FF ; p M 35.5 28.5 L 40 24 L 47 25 L 51.5 30 L 47.5 29 L 44.5 32.5 L 41 28.5 Z
+            f=#F6F4FF ; p M 12.2 40 L 15 37 L 17.8 39.8 L 15 39 Z
+            f=#FFFFFF ; p M 51 12.5 Q 54 9.5 59 11 L 65.5 8.6 L 63.8 14 Q 57.5 17.5 51 12.5 Z
+            f=#FFFFFF ; c 51.6 11.4 2.2
+            f=#FFFFFF ; p M 54.2 11.8 Q 53.4 4.6 61.5 2.6 Q 60.6 8 59.4 12.2 Z
+            f=#E8A05A ; p M 49.8 10.6 L 47.2 12 L 49.9 12.8 Z
+            f=lg(34,45,34,58,#A8713F,#5D3A22) s=#3F2616 w=0.6 ; p M 13 45 Q 14 55 22 57 L 46 57 Q 54 55 55 45 Q 34 48 13 45 Z
+            s=#4A2D1A w=0.6 ; p M 15.5 50 Q 34 53 52.5 50
+            f=#BF8A52 ; r 23 37 22 9.4 1
+            f=#6A3D22 ; p M 20 37.8 L 34 30 L 48 37.8 Z
+            f=#FFD27A ; r 26 39.6 2.6 3.6 1
+            f=#FFD27A ; r 32.7 39.6 2.6 3.6 1
+            f=#FFD27A ; r 39.4 39.6 2.6 3.6 1
+            f=lg(0,52,0,68,#4C8FC4,#14264E) ; p M 0 55 Q 8.5 51.5 17 55 Q 25.5 58.5 34 55 Q 42.5 51.5 51 55 Q 59.5 58.5 68 55 L 68 68 L 0 68 Z
+            s=#EAF6FF@0.6 w=0.8 cap ; p M 8 61 Q 13 59 18 61
+            s=#EAF6FF@0.5 w=0.8 cap ; p M 42 63 Q 47 61 52 63
             """
         case .candles:
             return """

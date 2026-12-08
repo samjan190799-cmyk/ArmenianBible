@@ -10,6 +10,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
     case narekatsi
     case consolation
     case nativity
+    case noah
     case prayer
     case prayerHours
     case tree
