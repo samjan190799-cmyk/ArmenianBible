@@ -388,11 +388,18 @@ jobs:
               return 0
             fi
 
-            # 25. Страница App Store: ключевые экраны на русском и английском, светлая и тёмная тема
+            # 25. Страница App Store: ключевые экраны на русском и английском, светлая и тёмная тема.
+            # language=armenian: те же экраны только на армянском (для ролика в соцсетях)
             if [ "$SCOPE" = "appstore" ]; then
-              for L in russian english; do
+              local LANGS="russian english"
+              if [ "$STORE_LANG" = "armenian" ]; then LANGS="armenian"; fi
+              # все четыре молитвы открыты с полуночи: иначе по часам машины на снимке может оказаться закрытая карточка
+              local PRAYER_OPEN=()
+              for H in morning noon evening night; do PRAYER_OPEN+=("-prayer_hour_${H}_minutes_v1" "<integer>0</integer>"); done
+              for L in $LANGS; do
                 mkdir -p "$OUT_DIR/$L"
                 case "$L" in
+                  armenian) PERSON="Աննա"; CONSOLE_TEXT="Ես վախենում եմ և մենակ եմ զգում" ;;
                   english) PERSON="Anna"; CONSOLE_TEXT="I am afraid and I feel so alone" ;;
                   *) PERSON="Анна"; CONSOLE_TEXT="Мне страшно, и я чувствую себя одиноко" ;;
                 esac
@@ -414,7 +421,10 @@ jobs:
                 shoot a04_reader light -openTab bibleverse -bible_book 43 -bible_chapter 1 -bible_verse 1
                 shoot a05_ai light -openTab ai
                 shoot a06_faith light -openTab faith
-                shoot a07_prayers dark -openTab prayers
+                shoot a07_prayers dark -openTab prayers "${PRAYER_OPEN[@]}"
+                if [ "$L" = "armenian" ]; then
+                  shoot a07b_prayers_grabar dark -openTab prayers -prayer_text_register_v1 grabar "${PRAYER_OPEN[@]}"
+                fi
                 shoot a08_candles dark -openTab sanctuary -candle_seed YES -candle_time 5.9
                 shoot a09_consolation light -openTab consolation -consolation_reset YES -consolation_text "$CONSOLE_TEXT" -consolation_chips fear -consolation_full YES
                 shoot a10_tree light -openTab tree -pomegranate_debug_days 45
