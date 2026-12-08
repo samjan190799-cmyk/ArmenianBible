@@ -15,7 +15,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.22"
+        CFBundleShortVersionString: "4.3.23"
         CFBundlePackageType: APPL
         CFBundleExecutable: ArmenianBible
         ITSAppUsesNonExemptEncryption: "NO"
@@ -124,7 +124,7 @@ targets:
         CFBundleDisplayName: BibleWidget
         CFBundleIdentifier: com.samvel.armenianbible.BibleWidget
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.22"
+        CFBundleShortVersionString: "4.3.23"
         CFBundlePackageType: XPC!
         CFBundleExecutable: BibleWidget
         UIAppFonts:
