@@ -93,6 +93,9 @@ struct CartoonStoryView: View {
     @State private var isShowingPaywall = false
     @State private var isShowingReview = false
 
+    /// Сцены, о которых в статистику уже сообщили при этом открытии экрана (номера с нуля)
+    @State private var reportedScenes: Set<Int> = []
+
     private let captionTexts: [[CartoonCaptionText]]
     private let crossfade = 0.9
 
@@ -191,6 +194,11 @@ struct CartoonStoryView: View {
             guard !Task.isCancelled, resumeDate == started else { return }
             finishStory()
         }
+        .task(id: resumeDate) {
+            // Статистика: пока история идёт, отмечаем сцены, до которых дошёл человек
+            guard let started = resumeDate else { return }
+            await trackScenes(since: started)
+        }
         .overlay {
             if isShowingOffer { offerOverlay }
         }
@@ -209,6 +217,27 @@ struct CartoonStoryView: View {
                 baseTime = storyTime(at: Date())
                 resumeDate = nil
             }
+        }
+    }
+
+    // MARK: Статистика: до какой сцены дошли
+
+    /// Пока история идёт, отмечает каждую сцену, до которой человек дошёл, раз за открытие экрана: «nativity_scene_3».
+    /// Так видно, где уходят. Пауза и перемотка перезапускают ожидатель, закрытие экрана отменяет его
+    @MainActor
+    private func trackScenes(since started: Date) async {
+        var index = story.locate(storyTime(at: started)).index
+        while !Task.isCancelled, resumeDate == started {
+            if !reportedScenes.contains(index) {
+                reportedScenes.insert(index)
+                Funnel.track("feature_used", ["feature": "\(story.id)_scene_\(index + 1)"])
+            }
+            guard index + 1 < story.scenes.count else { return }
+            let wait = story.start(of: index + 1) - storyTime(at: Date())
+            if wait > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            }
+            index += 1
         }
     }
 
