@@ -24,12 +24,20 @@ struct CartoonCaptionText {
     let text: String
 }
 
-struct CartoonStory {
+struct CartoonStory: Identifiable {
     /// Начало названий событий статистики и ключей настроек: «nativity», «noah»
     let id: String
     let scenes: [CartoonScene]
     let title: (AppLanguage) -> String
     let subtitle: (AppLanguage) -> String
+    /// Одна-две строки о мультфильме для списка «Мультфильмы по Библии»
+    let blurb: (AppLanguage) -> String
+    /// Картинка в списке и на карточке Главной
+    let tile: HomeTileArt
+    /// В какой части списка стоит: Ветхий или Новый Завет
+    let testament: CartoonTestament
+    /// Номер по порядку выхода: новый мультфильм получает следующий, карточка на Главной показывает его первым
+    let release: Int
     /// Кадр: номер сцены, секунда сцены, часы для мерцания, размер экрана, холст
     let render: (Int, Double, Double, CGSize, inout GraphicsContext) -> Void
 
@@ -182,6 +190,7 @@ struct CartoonStoryView: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             Funnel.track("feature_used", ["feature": story.id])
+            CartoonProgress.shared.markOpened(story.id)
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .task(id: resumeDate) {
@@ -253,6 +262,7 @@ struct CartoonStoryView: View {
 
     private func finishStory() {
         Funnel.track("feature_used", ["feature": "\(story.id)_finished"])
+        CartoonProgress.shared.markFinished(story.id)
         if !subscription.isPremium, offerAllowed {
             UserDefaults.standard.set(Date(), forKey: story.offerKey)
             Funnel.track("feature_used", ["feature": "\(story.id)_offer_shown"])

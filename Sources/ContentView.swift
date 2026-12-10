@@ -296,8 +296,10 @@ struct HomeView: View {
     @State private var isShowingCodex = false
     @State private var isShowingConsolation = false
     @State private var isShowingSanctuaryMap = false
-    @State private var isShowingNativity = false
-    @State private var isShowingNoah = false
+    /// Список «Мультфильмы по Библии» (CartoonLibrary.swift)
+    @State private var isShowingCartoons = false
+    /// Мультфильм, открытый подсказкой в шапке прямо в плеере, без списка
+    @State private var playingCartoon: CartoonStory?
     @State private var isShowingPuzzle = false
     @State private var isShowingPrayerHours = false
     @State private var isShowingRecap = false
@@ -752,11 +754,12 @@ struct HomeView: View {
         .fullScreenCover(item: $manuscriptLaunch) { launch in
             ManuscriptStudioView(source: launch.source)
         }
-        .fullScreenCover(isPresented: $isShowingNativity) {
-            NativityStoryView()
+        .fullScreenCover(item: $playingCartoon) { story in
+            CartoonStoryView(story: story)
         }
-        .fullScreenCover(isPresented: $isShowingNoah) {
-            NoahStoryView()
+        .sheet(isPresented: $isShowingCartoons) {
+            CartoonLibraryView()
+                .preferredColorScheme(manager.appearanceMode.colorScheme)
         }
         .sheet(isPresented: $isShowingConsolation) {
             NarekConsolationView()
@@ -910,8 +913,8 @@ struct HomeView: View {
         case .consolation: isShowingConsolation = true
         case .manuscript: isShowingCodex = true
         case .map: isShowingSanctuaryMap = true
-        case .nativity: isShowingNativity = true
-        case .noah: isShowingNoah = true
+        case .nativity: playingCartoon = NativityStory.story
+        case .noah: playingCartoon = NoahStory.story
         }
     }
 
@@ -963,26 +966,15 @@ struct HomeView: View {
                     isShowingConsolation = true
                 }
             )
-        case .nativity:
-            // Карточка мультфильма «Рождество Христово»
-            NativityBannerCardView(
+        case .cartoons:
+            // Одна карточка на все мультфильмы: открывает список «Мультфильмы по Библии»
+            CartoonsBannerCardView(
                 language: manager.appLanguage,
                 secondaryAccentColor: secondaryAccentColor,
                 primaryTextColor: primaryTextColor,
                 onOpen: {
                     triggerHaptic(.soft)
-                    isShowingNativity = true
-                }
-            )
-        case .noah:
-            // Карточка мультфильма «Ноев ковчег»
-            NoahBannerCardView(
-                language: manager.appLanguage,
-                secondaryAccentColor: secondaryAccentColor,
-                primaryTextColor: primaryTextColor,
-                onOpen: {
-                    triggerHaptic(.soft)
-                    isShowingNoah = true
+                    isShowingCartoons = true
                 }
             )
         case .prayer:

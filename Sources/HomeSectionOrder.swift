@@ -9,8 +9,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
     case manuscript
     case narekatsi
     case consolation
-    case nativity
-    case noah
+    /// Все мультфильмы одной карточкой (раньше «Рождество Христово» и «Ноев ковчег» стояли отдельно: см. `HomeSectionOrder.merged`)
+    case cartoons
     case prayer
     case prayerHours
     case tree
@@ -42,12 +42,16 @@ enum HomeSectionOrder {
         ids.joined(separator: ",")
     }
 
+    /// Разделы, слитые в другой: их сохранённое место переходит к новому разделу
+    static let merged: [String: String] = ["nativity": "cartoons", "noah": "cartoons"]
+
     /// Сохранённый порядок + набор по умолчанию.
     /// Неизвестные и повторяющиеся идентификаторы отбрасываются; недостающие (новые) разделы
     /// встают сразу после своего предыдущего соседа из порядка по умолчанию (или в начало).
     static func merge(saved: [String], defaults: [String]) -> [String] {
         var result: [String] = []
-        for id in saved {
+        for raw in saved {
+            let id = merged[raw] ?? raw
             if defaults.contains(id) && !result.contains(id) {
                 result.append(id)
             }

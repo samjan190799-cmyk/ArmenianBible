@@ -46,6 +46,10 @@ enum NoahStory {
         scenes: scenes,
         title: { $0.pick(hy: "Նոյյան տապանը", ru: "Ноев ковчег", en: "Noah's Ark") },
         subtitle: { $0.pick(hy: "Ըստ Ծննդոց գրքի, գլուխներ 6–9", ru: "По книге Бытие, главы 6–9", en: "From the Book of Genesis, chapters 6–9") },
+        blurb: { NoahStory.blurb($0) },
+        tile: .noah,
+        testament: .old,
+        release: 2,
         render: { scene, time, ambient, size, context in
             NoahArt.render(scene: scene, time: time, ambient: ambient, size: size, in: &context)
         }
@@ -62,51 +66,14 @@ struct NoahStoryView: View {
     }
 }
 
-// MARK: - Карточка на главном экране
+// MARK: - Описание для списка мультфильмов
 
-struct NoahBannerCardView: View {
-    let language: AppLanguage
-    let secondaryAccentColor: Color
-    let primaryTextColor: Color
-    let onOpen: () -> Void
-
-    var body: some View {
-        Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .noah)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(language.pick(hy: "ՄՈՒԼՏՖԻԼՄ", ru: "МУЛЬТФИЛЬМ", en: "ANIMATION"))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .tracking(1.2)
-                    Text(NoahStory.story.title(language))
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(language.pick(
-                        hy: "Ջրհեղեղի պատմությունը շարժման մեջ՝ Ծննդոց գրքի խոսքերով",
-                        ru: "История потопа в движении, словами книги Бытие",
-                        en: "The story of the flood in motion, in the words of Genesis"
-                    ))
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(secondaryAccentColor)
-                    .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+extension NoahStory {
+    static func blurb(_ language: AppLanguage) -> String {
+        language.pick(
+            hy: "Ջրհեղեղի պատմությունը շարժման մեջ՝ Ծննդոց գրքի խոսքերով",
+            ru: "История потопа в движении, словами книги Бытие",
+            en: "The story of the flood in motion, in the words of Genesis"
+        )
     }
 }

@@ -39,6 +39,10 @@ enum NativityStory {
         scenes: scenes,
         title: { $0.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity") },
         subtitle: { $0.pick(hy: "Ըստ Ղուկասի և Մատթեոսի Ավետարանների", ru: "По Евангелиям от Луки и Матфея", en: "From the Gospels of Luke and Matthew") },
+        blurb: { NativityStory.blurb($0) },
+        tile: .nativity,
+        testament: .new,
+        release: 1,
         render: { scene, time, ambient, size, context in
             NativityArt.render(scene: scene, time: time, ambient: ambient, size: size, in: &context)
         }
@@ -63,51 +67,14 @@ struct NativityStoryView: View {
     }
 }
 
-// MARK: - Карточка на главном экране
+// MARK: - Описание для списка мультфильмов (раньше — текст карточки на Главной)
 
-struct NativityBannerCardView: View {
-    let language: AppLanguage
-    let secondaryAccentColor: Color
-    let primaryTextColor: Color
-    let onOpen: () -> Void
-
-    var body: some View {
-        Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .nativity)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(language.pick(hy: "ՄՈՒԼՏՖԻԼՄ", ru: "МУЛЬТФИЛЬМ", en: "ANIMATION"))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .tracking(1.2)
-                    Text(language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"))
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(language.pick(
-                        hy: "Ավետարանական պատմություն շարժման մեջ՝ Ղուկասի և Մատթեոսի խոսքերով",
-                        ru: "Евангельская история в движении, словами Луки и Матфея",
-                        en: "The Gospel story in motion, in the words of Luke and Matthew"
-                    ))
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(secondaryAccentColor)
-                    .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+extension NativityStory {
+    static func blurb(_ language: AppLanguage) -> String {
+        language.pick(
+            hy: "Ավետարանական պատմություն շարժման մեջ՝ Ղուկասի և Մատթեոսի խոսքերով",
+            ru: "Евангельская история в движении, словами Луки и Матфея",
+            en: "The Gospel story in motion, in the words of Luke and Matthew"
+        )
     }
 }
