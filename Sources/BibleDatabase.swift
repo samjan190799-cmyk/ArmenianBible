@@ -368,7 +368,11 @@ class BibleDatabase {
     }
     
     // MARK: - Полнотекстовый поиск FTS5
-    
+
+    /// SQL и разбор слов запроса живут в BibleTextSearchEngine (его проверяет тест на настоящей базе)
+    private let textSearch = BibleTextSearchEngine()
+
+    /// Стихи по словам запроса на языке `language`: регистр, знаки препинания и «е/ё» не важны, стихи со словами подряд идут первыми.
     func search(query: String, language: AppLanguage) -> [BibleSearchResult] {
         let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cleanQuery.count >= 2 else { return [] }
@@ -379,101 +383,38 @@ class BibleDatabase {
         ensureDatabaseOpen()
         guard db != nil else { return [] }
         
-        var results: [BibleSearchResult] = []
-        
-        let searchColumn: String
+        // Для армянского сначала столбец выбранного издания, потом другой: слова в изданиях пишутся по-разному
+        // («Աստված» у Арарата, «Աստուած» у Эчмиадзина), и запрос в чужом написании иначе не нашёл бы ничего.
+        let columns: [String]
         switch language {
         case .armenian:
-            searchColumn = BibleManager.shared.armenianEdition == .ararat ? "text_hy_ararat" : "text_hy"
+            columns = BibleManager.shared.armenianEdition == .ararat ? ["text_hy_ararat", "text_hy"] : ["text_hy", "text_hy_ararat"]
         case .russian:
-            searchColumn = "text_ru"
+            columns = ["text_ru"]
         case .english:
-            searchColumn = "text_en"
+            columns = ["text_en"]
         }
         
-        let sql = """
-        SELECT v.book_id, b.name_hy, b.name_ru, b.name_en, v.chapter, v.verse, v.text_hy, v.text_ru, v.text_en, COALESCE(v.text_hy_ararat, '')
-        FROM verses_fts f
-        JOIN verses v ON v.id = f.rowid
-        JOIN books b ON b.id = v.book_id
-        WHERE f.\(searchColumn) MATCH ?
-        LIMIT 100;
-        """
-        
-        var statement: OpaquePointer?
-        
-        if sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK {
-            // В запрос идут только слова (буквы и цифры), каждое в кавычках. Раньше знаки препинания попадали в запрос
-            // как есть: запятая, точка, «?», «:» или дефис — это синтаксис FTS5, запрос падал с ошибкой, и поиск
-            // молча ничего не находил («Господи, помилуй», «Иоанна 3:16», «не убий!»).
-            let words = cleanQuery
-                .split(whereSeparator: { !($0.isLetter || $0.isNumber) })
-                .map(String.init)
-            guard !words.isEmpty else {
-                sqlite3_finalize(statement)
-                return []
-            }
-            let phrase = "\"" + words.joined(separator: " ") + "\""
-            // Все слова должны встретиться в стихе, последнее может быть началом слова
-            let allWords = words.enumerated()
-                .map { index, word in index == words.count - 1 ? "\"\(word)\"*" : "\"\(word)\"" }
-                .joined(separator: " ")
-            let ftsQuery = "\(phrase) OR (\(allWords))"
-
-            let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-            sqlite3_bind_text(statement, 1, (ftsQuery as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            
-            while sqlite3_step(statement) == SQLITE_ROW {
-                let bookId = Int(sqlite3_column_int(statement, 0))
-                
-                let bNameHy = columnText(statement, 1)
-                let bNameRu = columnText(statement, 2)
-                let bNameEn = columnText(statement, 3)
-                
-                let chapter = Int(sqlite3_column_int(statement, 4))
-                let verseNum = Int(sqlite3_column_int(statement, 5))
-                
-                let textHy = verseColumn(statement, 6)
-                let textRu = verseColumn(statement, 7)
-                let textEn = verseColumn(statement, 8)
-                let textHyArarat = verseColumn(statement, 9)
-                
+        for column in columns {
+            let hits = textSearch.search(db: db, query: cleanQuery, column: column)
+            if hits.isEmpty { continue }
+            return hits.map { hit in
                 let bookName: String
-                let displayedText: String
                 switch language {
-                case .armenian:
-                    bookName = bNameHy
-                    if BibleManager.shared.armenianEdition == .ararat && !textHyArarat.isEmpty {
-                        displayedText = textHyArarat
-                    } else {
-                        displayedText = textHy
-                    }
-                case .russian:
-                    bookName = bNameRu
-                    displayedText = textRu
-                case .english:
-                    bookName = bNameEn
-                    displayedText = textEn
+                case .armenian: bookName = hit.nameHy
+                case .russian: bookName = hit.nameRu
+                case .english: bookName = hit.nameEn
                 }
-                
-                let result = BibleSearchResult(
-                    bookId: bookId,
+                return BibleSearchResult(
+                    bookId: hit.bookId,
                     bookName: bookName,
-                    chapter: chapter,
-                    verseNumber: verseNum,
-                    text: displayedText
+                    chapter: hit.chapter,
+                    verseNumber: hit.verse,
+                    text: hit.text
                 )
-                results.append(result)
-            }
-        } else {
-            print("Error preparing FTS5 search query.")
-            if let errorMsg = sqlite3_errmsg(db) {
-                print("SQLite FTS5 Error: \(String(cString: errorMsg))")
             }
         }
-        
-        sqlite3_finalize(statement)
-        return results
+        return []
     }
     
     // MARK: - Получение случайного стиха из всей базы Библии
