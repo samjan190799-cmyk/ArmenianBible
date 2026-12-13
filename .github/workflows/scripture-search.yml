@@ -1,0 +1,50 @@
+name: Scripture Search
+
+# Настоящий Swift-код поиска по Библии (разбор ссылок «Ин 3:16», слова запроса, запросы к FTS5, подсветка, SQL по настоящей bible.db)
+# без приложения и без симулятора: Sources/ScriptureQueryParser.swift, BibleTextSearch.swift, BibleTextSearchEngine.swift.
+# В TestFlight ничего не отправляет: пуш в feat/** и вручную.
+on:
+  push:
+    branches: [ "feat/**" ]
+    paths:
+      - "Sources/ScriptureQueryParser.swift"
+      - "Sources/BibleTextSearch.swift"
+      - "Sources/BibleTextSearchEngine.swift"
+      - "Sources/VerseTextCleaner.swift"
+      - "Sources/bible.db"
+      - "Tests/ScriptureSearchTests/**"
+      - ".github/workflows/scripture-search.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    name: Поиск по Библии (разбор ссылок и текст)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Компиляция
+        run: |
+          swiftc -O \
+            Sources/ScriptureQueryParser.swift \
+            Sources/BibleTextSearch.swift \
+            Sources/BibleTextSearchEngine.swift \
+            Sources/VerseTextCleaner.swift \
+            Tests/ScriptureSearchTests/main.swift \
+            -o "$RUNNER_TEMP/scripture-search-tests"
+
+      - name: Запуск на всей базе
+        run: |
+          "$RUNNER_TEMP/scripture-search-tests" "$GITHUB_WORKSPACE/Sources/bible.db"
