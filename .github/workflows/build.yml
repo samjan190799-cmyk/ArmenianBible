@@ -136,7 +136,12 @@ jobs:
             exit 1
           fi
 
-          PROFILES_DICT="<key>com.samvel.armenianbible</key><string>${MAIN_APP_PROFILE_UUID}</string><key>com.samvel.armenianbible.BibleWidget</key><string>${WIDGET_PROFILE_UUID}</string>"
+          if [ -z "$WATCH_PROFILE_UUID" ]; then
+            echo "::error::WATCH_PROFILE_UUID не найден!"
+            exit 1
+          fi
+
+          PROFILES_DICT="<key>com.samvel.armenianbible</key><string>${MAIN_APP_PROFILE_UUID}</string><key>com.samvel.armenianbible.BibleWidget</key><string>${WIDGET_PROFILE_UUID}</string><key>com.samvel.armenianbible.watchkitapp</key><string>${WATCH_PROFILE_UUID}</string>"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" << PLIST_EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -197,6 +202,15 @@ jobs:
             tail -50 "$RUNNER_TEMP/export.log"
             exit 1
           fi
+
+          # Приложение для часов должно лежать внутри и быть подписано своим профилем. Без этого отправлять нечего
+          for NEEDED in "Watch/LuysWatch.app/embedded.mobileprovision" "Watch/LuysWatch.app/_CodeSignature/CodeResources"; do
+            if ! unzip -l "$IPA" | grep -F "$NEEDED" > /dev/null; then
+              echo "::error::В IPA нет $NEEDED"
+              unzip -l "$IPA" | grep -F "Watch/" | head -40
+              exit 1
+            fi
+          done
 
           echo "📦 Проверка содержимого собранного IPA:"
           unzip -l "$IPA" | grep -i "Frameworks" || echo "⚠️ Предупреждение: папка Frameworks не найдена в IPA!"

@@ -76,9 +76,54 @@ targets:
           - "@executable_path/Frameworks"
     dependencies:
       - target: BibleWidget
+      - target: LuysWatch
       - sdk: libsqlite3.dylib
       - sdk: libxml2.tbd
       - sdk: libz.tbd
+
+  # Приложение для Apple Watch: стих дня. Едет внутри приложения для iPhone, версия и номер сборки те же.
+  # Общие файлы берутся из Sources, только те, что не тянут за собой виджеты и базу
+  LuysWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: Watch
+      - path: Sources/BibleVerse.swift
+      - path: Sources/AppTypes.swift
+      - path: Sources/AppGroupConstants.swift
+      - path: Sources/BibleVerseDatabase+LockQuotes.swift
+      - path: Sources/QuoteRotation.swift
+      - path: Sources/Fonts
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleName: LuysWatch
+        CFBundleDisplayName: Luys
+        CFBundleIdentifier: com.samvel.armenianbible.watchkitapp
+        CFBundleVersion: "${BUILD_NUMBER:1}"
+        CFBundleShortVersionString: "4.3.23"
+        CFBundlePackageType: APPL
+        CFBundleExecutable: LuysWatch
+        ITSAppUsesNonExemptEncryption: "NO"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.samvel.armenianbible
+        UIAppFonts:
+          - NotoSerifArmenian-Regular.ttf
+          - NotoSerifArmenian-Medium.ttf
+          - NotoSerifArmenian-SemiBold.ttf
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "4"
+        SWIFT_VERSION: "5.9"
+        PRODUCT_NAME: LuysWatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible.watchkitapp
+        GENERATE_INFOPLIST_FILE: "NO"
+        DEVELOPMENT_TEAM: "V7J345DY58"
+        CODE_SIGN_STYLE: "Automatic"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Без этого архив получит два приложения рядом и не экспортируется
+        SKIP_INSTALL: "YES"
 
   BibleWidget:
     type: app-extension

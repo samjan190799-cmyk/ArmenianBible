@@ -284,6 +284,8 @@ extension BibleVerse {{
 {(',' + chr(10)).join(entries)}
     ]
 
+    // Темы и категории нужны только виджету. Часы берут одни стихи, без `LockScreenCategory`
+#if !os(watchOS)
     private static let lockFaithRefs: Set<String> = [
 {refs('f')}
     ]
@@ -308,6 +310,7 @@ extension BibleVerse {{
         case .narekatsi: return shortNarekatsi
         }}
     }}
+#endif
 }}
 '''
 

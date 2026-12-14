@@ -120,7 +120,8 @@ enum AppGroupConstants {
         }
     }
 
-    /// Отказоустойчивое чтение выбранного стиля виджета
+    /// Отказоустойчивое чтение выбранного стиля виджета (на часах виджетов приложения нет)
+#if !os(watchOS)
     static func sharedVisualStyle() -> WidgetVisualStyle {
         let keys = ["widget_visual_style", "widgetVisualStyle"]
         for key in keys {
@@ -132,7 +133,8 @@ enum AppGroupConstants {
         // Пока человек ничего не выбирал: «Кадр», фотография по смыслу стиха
         return .posterFrame
     }
-    
+#endif
+
     static func syncToAll(_ update: (UserDefaults) -> Void) {
         for suite in allSuites {
             if let defs = UserDefaults(suiteName: suite) {

@@ -1078,6 +1078,8 @@ extension BibleVerse {
         )
     ]
 
+    // Темы и категории нужны только виджету. Часы берут одни стихи, без `LockScreenCategory`
+#if !os(watchOS)
     private static let lockFaithRefs: Set<String> = [
         "Exodus 14:14", "Joshua 1:9", "1 Chronicles 16:11", "Psalms 16:8",
         "Psalms 23:1", "Psalms 23:4", "Psalms 27:1", "Psalms 28:7",
@@ -1127,4 +1129,5 @@ extension BibleVerse {
         case .narekatsi: return shortNarekatsi
         }
     }
+#endif
 }
