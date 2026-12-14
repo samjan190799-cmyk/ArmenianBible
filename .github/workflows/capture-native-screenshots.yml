@@ -120,6 +120,7 @@ jobs:
 
             local APP_PATH=$(find ./DerivedData -name "ArmenianBible.app" | head -1)
             # Для сцены «island» расширение виджетов нужно: именно оно рисует свечу в острове
+            rm -rf "$APP_PATH/Watch"
             if [ "$SCOPE" != "island" ]; then rm -rf "$APP_PATH/PlugIns"; fi
             if [ "$SCOPE" = "island" ]; then
               echo "--- Info.plist расширения"
