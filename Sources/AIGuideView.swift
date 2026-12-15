@@ -14,6 +14,8 @@ struct AIGuideView: View {
     @State private var isShowingMemory = false
     /// Растёт, когда под ответом появляется «Запомнено»: чат докручивается до неё
     @State private var memoryNoteTick = 0
+    /// Вопрос, который ждёт в поле ввода: его кладёт сюда экран «Стих по фото» (PhotoVerseCard.swift)
+    @ObservedObject private var prefill = AIQuestionPrefill.shared
 
     // Ошибки и подтверждения
     @State private var showingErrorAlert = false
@@ -204,6 +206,8 @@ struct AIGuideView: View {
             }
         }
         .modifier(AIFreshChatOnOpen(store: store))
+        .onAppear { applyPrefill() }
+        .onChange(of: prefill.text) { _ in applyPrefill() }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "ai")
         }
@@ -695,6 +699,14 @@ extension AIGuideView {
 
     private func closeHistory() {
         isHistoryOpen = false
+    }
+
+    /// Вопрос, присланный из другого экрана, ложится в поле ввода. Сам он не отправляется:
+    /// человек читает его и отправляет сам, поэтому бесплатные вопросы не тратятся втихую
+    private func applyPrefill() {
+        guard let text = prefill.text, !text.isEmpty else { return }
+        questionText = text
+        prefill.text = nil
     }
 
     private func startNewChat() {
