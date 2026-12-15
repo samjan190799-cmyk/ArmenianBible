@@ -714,6 +714,12 @@ struct HomeView: View {
                         isShowingPrayerHours = true
                     }
                 }
+                // Для снимков в App Store: список «Мультфильмы по Библии»
+                if tabArg == "cartoons" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isShowingCartoons = true
+                    }
+                }
                 #endif
                 UserDefaults.standard.removeObject(forKey: "openTab")
             }
