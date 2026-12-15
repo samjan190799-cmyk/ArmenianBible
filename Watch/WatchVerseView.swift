@@ -5,11 +5,12 @@ struct WatchVerseView: View {
     /// Настройки телефона сюда не приходят: у часов своё хранилище
     @AppStorage("app_language") private var languageRaw = AppLanguage.fromSystemSettings.rawValue
 
+    /// Экран молитвы открыт: кнопкой под стихом или нажатием на окошко «Молитвы» на циферблате
+    @State private var isShowingPrayer = false
+
     private var language: AppLanguage {
         AppLanguage(rawValue: languageRaw) ?? .fromSystemSettings
     }
-
-    private static let gold = Color(red: 0.83, green: 0.69, blue: 0.43)
 
     var body: some View {
         NavigationStack {
@@ -18,6 +19,13 @@ struct WatchVerseView: View {
                 verseScroll(WatchDailyVerse.verse(on: context.date))
             }
             .navigationTitle("Luys")
+            .navigationDestination(isPresented: $isShowingPrayer) {
+                WatchPrayerView()
+            }
+        }
+        // Окошки циферблата открывают приложение ссылкой luys://prayer или luys://verse
+        .onOpenURL { url in
+            isShowingPrayer = (url.host == "prayer")
         }
     }
 
@@ -25,44 +33,32 @@ struct WatchVerseView: View {
         ScrollView {
             VStack(spacing: 10) {
                 Text(verse.text(for: language))
-                    .font(textFont)
+                    .font(WatchStyle.textFont(language))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(verse.reference(for: language))
-                    .font(referenceFont)
-                    .foregroundStyle(Self.gold)
+                    .font(WatchStyle.referenceFont(language))
+                    .foregroundStyle(WatchStyle.gold)
                     .multilineTextAlignment(.center)
 
                 Button {
-                    languageRaw = next(after: language).rawValue
+                    languageRaw = WatchStyle.next(after: language).rawValue
                 } label: {
                     Label(language.displayName, systemImage: "globe")
                         .font(.footnote)
                 }
                 .padding(.top, 6)
+
+                Button {
+                    isShowingPrayer = true
+                } label: {
+                    Label(WatchTitles.prayer(language), systemImage: "hands.sparkles.fill")
+                        .font(.footnote)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 4)
         }
-    }
-
-    private var textFont: Font {
-        language == .armenian
-            ? .custom("NotoSerifArmenian-Regular", size: 17, relativeTo: .body)
-            : .system(.body, design: .serif)
-    }
-
-    private var referenceFont: Font {
-        language == .armenian
-            ? .custom("NotoSerifArmenian-Medium", size: 13, relativeTo: .footnote)
-            : .system(.footnote, design: .serif)
-    }
-
-    /// Нажатие по кнопке языка перебирает языки по кругу
-    private func next(after language: AppLanguage) -> AppLanguage {
-        let all = AppLanguage.allCases
-        let index = all.firstIndex(of: language) ?? 0
-        return all[(index + 1) % all.count]
     }
 }

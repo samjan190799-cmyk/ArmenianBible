@@ -93,8 +93,11 @@ targets:
       - path: Sources/AppTypes.swift
       - path: Sources/AppGroupConstants.swift
       - path: Sources/BibleVerseDatabase+LockQuotes.swift
+      - path: Sources/BibleVerseDatabase+Prayers.swift
       - path: Sources/QuoteRotation.swift
       - path: Sources/Fonts
+    dependencies:
+      - target: LuysWatchComplications
     info:
       path: Watch/Info.plist
       properties:
@@ -124,6 +127,48 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Без этого архив получит два приложения рядом и не экспортируется
         SKIP_INSTALL: "YES"
+
+  # Окошки для циферблата Apple Watch: стих дня и молитва. Лежат внутри приложения для часов.
+  # Берут стих из тех же общих файлов, что и приложение для часов; шрифтов не несут, армянский рисуется системным
+  LuysWatchComplications:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: WatchComplications
+      - path: Watch/WatchDailyVerse.swift
+      - path: Watch/WatchTitles.swift
+      - path: Sources/BibleVerse.swift
+      - path: Sources/AppTypes.swift
+      - path: Sources/AppGroupConstants.swift
+      - path: Sources/BibleVerseDatabase+LockQuotes.swift
+      - path: Sources/QuoteRotation.swift
+    info:
+      path: WatchComplications/Info.plist
+      properties:
+        CFBundleName: LuysWatchComplications
+        CFBundleDisplayName: Luys
+        CFBundleIdentifier: com.samvel.armenianbible.watchkitapp.complications
+        CFBundleVersion: "${BUILD_NUMBER:1}"
+        CFBundleShortVersionString: "4.3.23"
+        CFBundlePackageType: XPC!
+        CFBundleExecutable: LuysWatchComplications
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "4"
+        SWIFT_VERSION: "5.9"
+        PRODUCT_NAME: LuysWatchComplications
+        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible.watchkitapp.complications
+        GENERATE_INFOPLIST_FILE: "NO"
+        DEVELOPMENT_TEAM: "V7J345DY58"
+        CODE_SIGN_STYLE: "Automatic"
+        SKIP_INSTALL: "YES"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
 
   BibleWidget:
     type: app-extension

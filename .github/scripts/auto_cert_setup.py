@@ -233,6 +233,27 @@ if cer_b64:
                 watch_b_id = create_watch_res["data"]["id"]
                 print(f"✅ Bundle ID приложения для часов зарегистрирован: {watch_b_id}")
 
+        # Окошки для циферблата часов (WidgetKit): тоже без App Group и iCloud. Идентификатор обязан начинаться
+        # с идентификатора приложения для часов, иначе Apple не примет вложенное расширение
+        complications_b_id = find_bundle_id("com.samvel.armenianbible.watchkitapp.complications")
+        if not complications_b_id:
+            print("⚙️ Регистрация нового Bundle ID [com.samvel.armenianbible.watchkitapp.complications]...")
+            create_complications_res = api_request("POST", "/bundleIds", {
+                "data": {
+                    "type": "bundleIds",
+                    "attributes": {
+                        "identifier": "com.samvel.armenianbible.watchkitapp.complications",
+                        "name": "Luys Watch Complications",
+                        "platform": "IOS"
+                    }
+                }
+            })
+            if "data" in create_complications_res:
+                complications_b_id = create_complications_res["data"]["id"]
+                print(f"✅ Bundle ID окошек для циферблата зарегистрирован: {complications_b_id}")
+            else:
+                print(f"⚠️ Bundle ID окошек не зарегистрирован: {create_complications_res}")
+
         # ─── Гарантия наличия App Group и привязки к Bundle ID ────────
         target_group_id = None
         app_groups_res = api_request("GET", "/appGroups?limit=100")
@@ -341,6 +362,11 @@ if cer_b64:
         if watch_b_id:
             create_profile_with_retry("Luys_Watch_AppStore", watch_b_id, cert_id_new)
 
+        # Имя начинается с «Luys_Watch», поэтому старый профиль чистится в цикле выше. «Widget» в имени нет нарочно:
+        # по этому слову скрипт узнаёт профиль виджета для iPhone
+        if complications_b_id:
+            create_profile_with_retry("Luys_Watch_Complications_AppStore", complications_b_id, cert_id_new)
+
 print("📲 [3/4] Скачивание профилей для приложения, виджета и часов...")
 time.sleep(2)
 pp_dir = Path.home() / "Library/MobileDevice/Provisioning Profiles"
@@ -349,10 +375,11 @@ pp_dir.mkdir(parents=True, exist_ok=True)
 main_uuid = None
 widget_uuid = None
 watch_uuid = None
+complications_uuid = None
 last_uuid = None
 
 def fetch_and_install_profiles():
-    global main_uuid, widget_uuid, watch_uuid, last_uuid
+    global main_uuid, widget_uuid, watch_uuid, complications_uuid, last_uuid
     profiles_res = api_request("GET", "/profiles?filter[profileType]=IOS_APP_STORE&limit=100")
     for p in profiles_res.get("data", []):
         name = p["attributes"]["name"]
@@ -376,6 +403,13 @@ def fetch_and_install_profiles():
         dest_pp = pp_dir / f"{uuid}.mobileprovision"
         dest_pp.write_bytes(pp_bytes)
 
+        # Профиль окошек циферблата тоже узнаётся только по App ID: он не должен достаться ни часам, ни виджету iPhone
+        if app_id.endswith(".com.samvel.armenianbible.watchkitapp.complications"):
+            if not complications_uuid:
+                complications_uuid = uuid
+                print(f"✅ Профиль окошек циферблата смонтирован [{name}] (App ID: {app_id}): {uuid}")
+            continue
+
         # Профиль часов узнаётся только по App ID и не должен достаться приложению или виджету
         if app_id.endswith(".com.samvel.armenianbible.watchkitapp"):
             if not watch_uuid:
@@ -393,7 +427,7 @@ def fetch_and_install_profiles():
 
 fetch_and_install_profiles()
 
-if not main_uuid or not widget_uuid or not watch_uuid:
+if not main_uuid or not widget_uuid or not watch_uuid or not complications_uuid:
     print("⏳ Ожидание обновления профилей в Apple API...")
     time.sleep(3)
     fetch_and_install_profiles()
@@ -410,5 +444,7 @@ with open(github_env, "a", encoding="utf-8") as f:
         f.write(f"WIDGET_PROFILE_UUID={widget_uuid}\n")
     if watch_uuid:
         f.write(f"WATCH_PROFILE_UUID={watch_uuid}\n")
+    if complications_uuid:
+        f.write(f"WATCH_COMPLICATIONS_PROFILE_UUID={complications_uuid}\n")
 
 print("✨ [4/4] Подготовка завершена!")
