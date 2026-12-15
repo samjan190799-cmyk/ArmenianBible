@@ -12,19 +12,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Cache Homebrew / XcodeGen
-        id: cache-homebrew
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/Library/Caches/Homebrew
-            /opt/homebrew/Cellar/xcodegen
-            /opt/homebrew/bin/xcodegen
-          key: ${{ runner.os }}-homebrew-xcodegen-v4
-
+      # Кэш Homebrew убран: из него приходил только бинарник XcodeGen без файлов настроек по умолчанию
+      # («No "watchOS" settings found»), цель приложения для часов получала не ту платформу,
+      # и архив падал с «Unable to find a destination». Ставим XcodeGen заново, как в compile-check.yml.
       - name: Install XcodeGen
-        if: steps.cache-homebrew.outputs.cache-hit != 'true'
-        run: brew update && brew install xcodegen
+        run: brew install xcodegen
 
       - name: Select Latest Xcode
         run: |
