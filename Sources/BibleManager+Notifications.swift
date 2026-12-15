@@ -137,21 +137,22 @@ extension BibleManager {
     func scheduleAllNotifications() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         
+        let hasPathReminders = PersonalPathStore.hasReminders
         let anyEnabled = morningNotificationsEnabled || eveningNotificationsEnabled || churchFeastsNotificationsEnabled || readingPlanNotificationsEnabled
-            || PrayerHoursStore.hasEnabledReminders
+            || PrayerHoursStore.hasEnabledReminders || hasPathReminders
         guard anyEnabled else { return }
-        
+
         let calendar = Calendar.current
         let now = Date()
-        
+
         // 1. Утренний стих дня (почти на три недели вперёд: iOS хранит до 64 запланированных уведомлений,
         //    всего здесь выходит не больше 64 — утро 20, вечер 14, праздники 12, посты 7, план чтения 7,
-        //    молитвы по часам 4 повторяющихся)
+        //    молитвы по часам 4 повторяющихся; при напоминаниях «Личного пути» (4) утро идёт на 16 дней)
         if morningNotificationsEnabled {
             let database = getFilteredDatabase(for: selectedCategory)
             if !database.isEmpty {
                 let timeComponents = calendar.dateComponents([.hour, .minute], from: morningNotificationTime)
-                for dayOffset in 0..<20 {
+                for dayOffset in 0..<(hasPathReminders ? 16 : 20) {
                     let verse = database.randomElement() ?? database[0]
                     let content = UNMutableNotificationContent()
                     content.title = appLanguage == .armenian ? "Առավոտյան օրվա համար" : (appLanguage == .russian ? "Утренний стих дня" : "Morning Verse of the Day")
@@ -324,6 +325,18 @@ extension BibleManager {
 
         // 5. Молитвы по часам (PrayerHours.swift): до четырёх повторяющихся напоминаний, у каждого своё время
         for request in PrayerHoursStore.reminderRequests(language: appLanguage) {
+            UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+        }
+
+        // 6. «Личный путь» (PersonalPathStore.swift): по одному напоминанию в день, до четырёх дней вперёд, с отрывком
+        //    следующего непрочитанного дня. Нажатие открывает путь (NotificationRouter)
+        for reminder in PersonalPathStore.reminders(language: appLanguage, now: now, calendar: calendar) {
+            let content = UNMutableNotificationContent()
+            content.title = reminder.title
+            content.body = reminder.body
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.date, repeats: false)
+            let request = UNNotificationRequest(identifier: reminder.identifier, content: content, trigger: trigger)
             UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
         }
     }

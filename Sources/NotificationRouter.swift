@@ -37,6 +37,11 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
            let hour = Self.prayerHour(for: response.notification.request.identifier) {
             Task { @MainActor in NotificationRouter.shared.open(hour) }
         }
+        // Напоминание «Личного пути» открывает его окно: флаг подхватит главный экран (PersonalPathSheet)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           response.notification.request.identifier.hasPrefix(PersonalPathStore.notificationPrefix) {
+            Task { @MainActor in PersonalPathLauncher.shared.isRequested = true }
+        }
         completionHandler()
     }
 

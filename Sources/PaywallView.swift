@@ -192,6 +192,7 @@ struct PaywallView: View {
         case "candle": id = "candles"
         case "map": id = "map"
         case "ai", "ai_explanation", "quiz", "quiz_result": id = "ai"
+        case "path": id = "path"
         case "manuscript_pen", "manuscript_surface", "manuscript_video", "codex_pdf": id = "manuscript"
         case "wallpaper", "wallpaper_auto": id = "widgets"
         default: return nil
@@ -676,6 +677,18 @@ struct PaywallView: View {
                     ru: "Новые ИИ-вопросы викторины без повторов, толкования в традиции Святых Отцов ААЦ",
                     en: "New AI quiz questions without repeats, explanations in the Armenian Church tradition"
                 ) + memoryTail + aiTail
+            ),
+            Feature(
+                id: "path",
+                icon: "sunrise.fill",
+                color: Paper.gold,
+                // Первый день пути бесплатный, дни со второго по седьмой пишутся и открываются подпиской (PersonalPathView.swift)
+                title: language.pick(hy: "Յոթօրյա անձնական ճանապարհ", ru: "Личный путь на семь дней", en: "Seven-day Personal Path"),
+                subtitle: language.pick(
+                    hy: "ԱԲ-ն կազմում է ընթերցանության ճանապարհ ձեր իրավիճակի համար. ամեն օրվա համար հատված, խորհրդածություն և հարց, առավոտյան հիշեցումով։ Առաջին օրն անվճար է",
+                    ru: "ИИ составляет путь чтения под вашу ситуацию: отрывок, мысль и вопрос на каждый день, с утренним напоминанием. Первый день бесплатно",
+                    en: "AI writes a reading path for your situation: a passage, a reflection and a question for each day, with a morning reminder. The first day is free"
+                )
             ),
             Feature(
                 id: "widgets",

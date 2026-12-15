@@ -296,6 +296,8 @@ struct HomeView: View {
     @State private var isShowingRecap = false
     /// «Основы веры» (FaithBasicsView.swift)
     @State private var isShowingFaithBasics = false
+    /// «Личный путь» (PersonalPathView.swift)
+    @State private var isShowingPersonalPath = false
     /// Пока несут карточку раздела, главный экран не листается (HomeSectionReorder.swift)
     @State private var isReorderingSections = false
 
@@ -766,6 +768,10 @@ struct HomeView: View {
             isPresented: $isShowingFaithBasics,
             colorScheme: manager.appearanceMode.colorScheme
         ))
+        .modifier(PersonalPathSheet(
+            isPresented: $isShowingPersonalPath,
+            colorScheme: manager.appearanceMode.colorScheme
+        ))
         .modifier(HomeVisitMarks(
             candle: isShowingSanctuary,
             manuscript: isShowingCodex,
@@ -1014,6 +1020,17 @@ struct HomeView: View {
                 onOpenPlans: {
                     triggerHaptic(.soft)
                     isShowingReadingPlans = true
+                }
+            )
+        case .personalPath:
+            // Карточка «Личный путь»: семь дней чтения под ситуацию человека (PersonalPathView.swift)
+            PersonalPathBannerCardView(
+                language: manager.appLanguage,
+                primaryTextColor: primaryTextColor,
+                secondaryAccentColor: secondaryAccentColor,
+                onOpen: {
+                    triggerHaptic(.soft)
+                    isShowingPersonalPath = true
                 }
             )
         case .quiz:
