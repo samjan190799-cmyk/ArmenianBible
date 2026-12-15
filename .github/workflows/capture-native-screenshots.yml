@@ -35,6 +35,7 @@ on:
           - verselink
           - matenadaran
           - videoextra
+          - appstore
       language:
         description: 'Язык интерфейса для scope=store (russian, armenian, english)'
         required: false
@@ -388,6 +389,57 @@ jobs:
               return 0
             fi
 
+            # 25. Страница App Store: ключевые экраны на русском и английском, светлая и тёмная тема.
+            # language=armenian: те же экраны только на армянском (для ролика в соцсетях)
+            if [ "$SCOPE" = "appstore" ]; then
+              local LANGS="russian english"
+              if [ "$STORE_LANG" = "armenian" ]; then LANGS="armenian"; fi
+              # все четыре молитвы открыты с полуночи: иначе по часам машины на снимке может оказаться закрытая карточка
+              local PRAYER_OPEN=()
+              for H in morning noon evening night; do PRAYER_OPEN+=("-prayer_hour_${H}_minutes_v1" "<integer>0</integer>"); done
+              for L in $LANGS; do
+                mkdir -p "$OUT_DIR/$L"
+                case "$L" in
+                  armenian) PERSON="Աննա"; CONSOLE_TEXT="Ես վախենում եմ և մենակ եմ զգում" ;;
+                  english) PERSON="Anna"; CONSOLE_TEXT="I am afraid and I feel so alone" ;;
+                  *) PERSON="Анна"; CONSOLE_TEXT="Мне страшно, и я чувствую себя одиноко" ;;
+                esac
+                shoot() {
+                  local NAME="$1"; local LOOK="$2"; shift 2
+                  echo "📸 $NAME ($L, $LOOK)..."
+                  xcrun simctl ui "$UDID" appearance "$LOOK" || true
+                  xcrun simctl launch "$UDID" com.samvel.armenianbible "$@" -k_debug_premium_unlocked YES -luys_debug_language "$L" -luys_debug_appearance "$LOOK"
+                  sleep 10
+                  xcrun simctl io "$UDID" screenshot "$OUT_DIR/$L/$NAME.png"
+                  xcrun simctl terminate "$UDID" com.samvel.armenianbible
+                  sleep 2
+                }
+                shoot a01_home_light light -openTab home
+                shoot a02_home_dark dark -openTab home
+                shoot a03_lock dark -openTab lockscreen -lock_export YES
+                local CONTAINER=$(xcrun simctl get_app_container "$UDID" com.samvel.armenianbible data)
+                cp "$CONTAINER/Documents/lock_widget.png" "$OUT_DIR/$L/lock_widget.png" || echo "⚠️ крупный виджет не найден"
+                shoot a04_reader light -openTab bibleverse -bible_book 43 -bible_chapter 1 -bible_verse 1
+                shoot a05_ai light -openTab ai
+                shoot a06_faith light -openTab faith
+                shoot a07_prayers dark -openTab prayers "${PRAYER_OPEN[@]}"
+                if [ "$L" = "armenian" ]; then
+                  shoot a07b_prayers_grabar dark -openTab prayers -prayer_text_register_v1 grabar "${PRAYER_OPEN[@]}"
+                fi
+                shoot a08_candles dark -openTab sanctuary -candle_seed YES -candle_time 5.9
+                shoot a09_consolation light -openTab consolation -consolation_reset YES -consolation_text "$CONSOLE_TEXT" -consolation_chips fear -consolation_full YES
+                shoot a10_tree light -openTab tree -pomegranate_debug_days 45
+                shoot a11_manuscript dark -openTab manuscript -manuscript_source chapter -manuscript_language "$L" -manuscript_time 30 -manuscript_name "$PERSON" -manuscript_verse long
+                shoot a12_codex dark -openTab manuscript -manuscript_seed_library 12 -manuscript_open_library YES -manuscript_library_scroll top -manuscript_language "$L" -manuscript_time 30
+                shoot a13_map light -openTab map -sanctuary_select khor_virap
+                shoot a14_narek dark -openTab narek
+                shoot a15_puzzle light -openTab puzzle -puzzle_seed YES -puzzle_open level -puzzle_level 5 -puzzle_hints 2 -puzzle_place 2
+              done
+              xcrun simctl shutdown "$UDID" || true
+              echo "✅ Кадры для страницы App Store сняты ($DEV_LABEL)"
+              return 0
+            fi
+
             # 16. Скриншоты для магазина: ключевые экраны на одном языке, Premium включён
             if [ "$SCOPE" = "store" ]; then
               case "$STORE_LANG" in
@@ -641,7 +693,7 @@ jobs:
             capture_device "iPhone 17 Pro Max|iPhone 16 Pro Max|iPhone 15 Pro Max" "iphone_6_9" "iPhone 16 Pro Max (6.9\")"
           fi
 
-          if [ "$TARGET_DEVICE" = "iphone_6_5" ] || [ "$TARGET_DEVICE" = "all" ]; then
+          if [ "$TARGET_DEVICE" = "iphone_6_5" ] || { [ "$TARGET_DEVICE" = "all" ] && [ "$SCOPE" != "appstore" ]; }; then
             capture_device "iPhone 15 Plus|iPhone 14 Plus|iPhone 11 Pro Max" "iphone_6_5" "iPhone 6.5\""
           fi
 
