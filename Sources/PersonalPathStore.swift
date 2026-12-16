@@ -28,16 +28,25 @@ final class PersonalPathStore: ObservableObject {
     private static let pathKey = "personal_path_v1"
     private static let remindersKey = "personal_path_reminders_on_v1"
     private static let minutesKey = "personal_path_reminder_minutes_v1"
+    private static let freeDayUsedKey = "personal_path_free_day_used_v1"
 
     @Published private(set) var path: PersonalPath?
     @Published private(set) var remindersOn: Bool
     /// Минуты от полуночи
     @Published private(set) var reminderMinutes: Int
+    /// Путь на этом телефоне уже составляли. Бесплатный первый день даётся один раз, поэтому отметка переживает `reset()`
+    @Published private(set) var freeDayUsed: Bool
 
     private init() {
-        path = Self.loadPath()
+        let savedPath = Self.loadPath()
+        // Путь, составленный до появления отметки, свой бесплатный день уже потратил
+        if savedPath != nil {
+            UserDefaults.standard.set(true, forKey: Self.freeDayUsedKey)
+        }
+        path = savedPath
         remindersOn = UserDefaults.standard.bool(forKey: Self.remindersKey)
         reminderMinutes = Self.loadMinutes()
+        freeDayUsed = UserDefaults.standard.bool(forKey: Self.freeDayUsedKey)
     }
 
     // MARK: Чтение с диска (в том числе для уведомлений, без самого хранилища)
@@ -65,6 +74,8 @@ final class PersonalPathStore: ObservableObject {
     /// Начинает новый путь: прежний и его отметки удаляются
     func start(topic: PathTopic, days: [PathDay]) {
         path = PersonalPath(id: UUID(), topic: topic, createdAt: Date(), days: days.sorted { $0.number < $1.number }, completed: [])
+        freeDayUsed = true
+        UserDefaults.standard.set(true, forKey: Self.freeDayUsedKey)
         persist()
         refreshReminders()
     }

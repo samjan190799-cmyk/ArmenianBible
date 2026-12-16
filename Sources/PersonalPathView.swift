@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - Экран «Личный путь»
 /// Человек выбирает тему, ИИ составляет путь на семь дней (PersonalPathService.swift): отрывок, мысль и вопрос на вечер.
 /// Первый день бесплатный, дни со второго по седьмой пишутся и открываются с Luys Premium.
+/// Бесплатный первый день даётся один раз: любой следующий путь составляется по подписке.
 /// Отметки и сам путь хранятся на телефоне (PersonalPathStore.swift).
 struct PersonalPathView: View {
     @Environment(\.dismiss) private var dismiss
@@ -22,6 +23,8 @@ struct PersonalPathView: View {
 
     private var language: AppLanguage { manager.appLanguage }
     private var totalDays: Int { PersonalPathLogic.daysPerPath }
+    /// Новый путь: с подпиской или пока бесплатный первый день ещё не потрачен
+    private var canStartNewPath: Bool { subscription.isPremium || !store.freeDayUsed }
 
     var body: some View {
         ZStack {
@@ -153,7 +156,7 @@ struct PersonalPathView: View {
 
             if isWriting {
                 writingRow
-            } else {
+            } else if canStartNewPath {
                 Button {
                     startPath()
                 } label: {
@@ -166,6 +169,25 @@ struct PersonalPathView: View {
                 .buttonStyle(ScaleButtonStyle())
                 .disabled(selectedTopic == nil)
                 .opacity(selectedTopic == nil ? 0.5 : 1)
+            } else {
+                Button {
+                    openPaywallForNewPath()
+                } label: {
+                    actionLabel(
+                        language.pick(hy: "Կազմել ճանապարհը", ru: "Составить путь", en: "Create my path"),
+                        symbol: "crown.fill",
+                        prominent: true
+                    )
+                }
+                .buttonStyle(ScaleButtonStyle())
+
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11))
+                    Text(language.pick(hy: "Կբացվի Premium-ով", ru: "Откроется с Premium", en: "Opens with Premium"))
+                        .font(PaperFont.font(size: 13))
+                }
+                .foregroundColor(Paper.inkSecondary)
             }
 
             errorLabel
@@ -578,13 +600,25 @@ struct PersonalPathView: View {
     private var footer: some View {
         VStack(spacing: 10) {
             Button {
+                // Без подписки прежний путь не стираем: взамен него нового было бы не составить
+                guard canStartNewPath else {
+                    openPaywallForNewPath()
+                    return
+                }
                 Haptics.impact(.light)
                 isConfirmingReset = true
             } label: {
-                Text(language.pick(hy: "Սկսել այլ ճանապարհ", ru: "Начать другой путь", en: "Start another path"))
-                    .font(PaperFont.font(size: 14, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                HStack(spacing: 6) {
+                    if !canStartNewPath {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 12))
+                            .foregroundColor(Paper.gold)
+                    }
+                    Text(language.pick(hy: "Սկսել այլ ճանապարհ", ru: "Начать другой путь", en: "Start another path"))
+                        .font(PaperFont.font(size: 14, weight: .medium))
+                        .foregroundColor(Paper.inkSecondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
             privacyNote
         }
@@ -655,7 +689,17 @@ struct PersonalPathView: View {
     }
 
     // MARK: Действия
+    private func openPaywallForNewPath() {
+        Haptics.impact(.light)
+        Funnel.track("feature_used", ["feature": "path_new_locked_tap"])
+        isShowingPaywall = true
+    }
+
     private func startPath() {
+        guard canStartNewPath else {
+            openPaywallForNewPath()
+            return
+        }
         guard let topic = selectedTopic, !isWriting else { return }
         Haptics.impact(.light)
         Funnel.track("feature_used", ["feature": "path_started"])
@@ -693,6 +737,8 @@ struct PersonalPathView: View {
                     language: writtenIn
                 )
                 if startDay <= 1 {
+                    // Окно можно закрыть, пока ИИ пишет, и запустить второй запрос: бесплатно сохраняется только первый ответ
+                    guard canStartNewPath else { return }
                     store.start(topic: topic, days: days)
                     selectedTopic = nil
                     shownDay = nil
