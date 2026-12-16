@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         PaperAppearance.apply()
         // Нажатия на уведомления: делегат ставится до конца запуска, чтобы не потерять нажатие, открывшее приложение
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+        // Замок Face ID стоит в своём окне поверх листов и алертов (AppLockWindow.swift)
+        AppLockWindow.shared.start()
         return true
     }
 

@@ -103,6 +103,8 @@ struct ContentView: View {
                 }
             }
             
+            // Этот слой закрывает только первый кадр при запуске: листы и алерты ложатся поверх него.
+            // От них приложение закрывает замок в отдельном окне (AppLockWindow.swift)
             if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
                 BiometricLockOverlayView(manager: manager)
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
