@@ -65,7 +65,7 @@ jobs:
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log"
 
           APP_PATH=$(find ./DerivedData -name "ArmenianBible.app" | head -1)
-          rm -rf "$APP_PATH/PlugIns"
+          rm -rf "$APP_PATH/PlugIns" "$APP_PATH/Watch"
 
           capture() {
             local UDID="$1"

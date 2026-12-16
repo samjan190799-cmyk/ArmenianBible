@@ -73,7 +73,7 @@ jobs:
           APP_PATH=$(find ./DerivedData -name "ArmenianBible.app" | head -1)
           echo "Путь к приложению: $APP_PATH"
           # Удаляем appex расширение перед установкой в симулятор во избежание ошибки IXErrorDomain
-          rm -rf "$APP_PATH/PlugIns"
+          rm -rf "$APP_PATH/PlugIns" "$APP_PATH/Watch"
           xcrun simctl install "$UDID" "$APP_PATH"
           
           # Настройка симулятора: скрываем экранную клавиатуру и ставим идеальный статус-бар Apple

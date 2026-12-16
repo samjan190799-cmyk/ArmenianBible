@@ -132,10 +132,10 @@ jobs:
 
           build "$ROOT" branch
           APP="$(find "$ROOT/DerivedData" -name "ArmenianBible.app" | head -1)"
-          rm -rf "$APP/PlugIns"
+          rm -rf "$APP/PlugIns" "$APP/Watch"
           build "$ROOT/base" main
           BASE_APP="$(find "$ROOT/base/DerivedData" -name "ArmenianBible.app" | head -1)"
-          rm -rf "$BASE_APP/PlugIns"
+          rm -rf "$BASE_APP/PlugIns" "$BASE_APP/Watch"
 
           prepare "$PHONE" "$APP"
           screens "$PHONE" "$OUT/light" -luys_debug_appearance light

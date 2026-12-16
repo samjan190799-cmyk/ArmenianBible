@@ -8,6 +8,8 @@ on:
     paths:
       - "Sources/**"
       - "Widget/**"
+      - "Watch/**"
+      - "WatchComplications/**"
       - "project.yml"
   workflow_dispatch:
 
@@ -68,12 +70,13 @@ jobs:
           echo "Предупреждений (уникальных): $(wc -l < "$RUNNER_TEMP/warnings.txt")"
           head -150 "$RUNNER_TEMP/warnings.txt"
 
-      # Манифесты конфиденциальности должны попасть внутрь приложения и виджета, а не просто лежать в репозитории
+      # Манифесты конфиденциальности должны попасть внутрь приложения, виджета и часов, а не просто лежать в репозитории.
+      # Заодно это проверка, что приложение для часов собралось и лежит внутри приложения для iPhone
       - name: Check privacy manifests
         run: |
           APP=$(find ./DerivedData/Build/Products -maxdepth 2 -name "ArmenianBible.app" | head -1)
           [ -n "$APP" ] || { echo "Не найдено собранное приложение"; exit 1; }
-          for FILE in "$APP/PrivacyInfo.xcprivacy" "$APP/PlugIns/BibleWidget.appex/PrivacyInfo.xcprivacy"; do
+          for FILE in "$APP/PrivacyInfo.xcprivacy" "$APP/PlugIns/BibleWidget.appex/PrivacyInfo.xcprivacy" "$APP/Watch/LuysWatch.app/PrivacyInfo.xcprivacy" "$APP/Watch/LuysWatch.app/PlugIns/LuysWatchComplications.appex/PrivacyInfo.xcprivacy"; do
             [ -f "$FILE" ] || { echo "Нет манифеста: $FILE"; exit 1; }
             plutil -lint "$FILE"
           done

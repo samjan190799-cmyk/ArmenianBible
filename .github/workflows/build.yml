@@ -19,7 +19,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Без кэша: кэш отдавал XcodeGen без файлов настроек, а на новой машине он ещё и от другой macOS
+      # Без кэша Homebrew: из него приходил только бинарник XcodeGen без файлов настроек по умолчанию
+      # («No "watchOS" settings found»), цель приложения для часов получала не ту платформу,
+      # и архив падал с «Unable to find a destination»
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -131,7 +133,17 @@ jobs:
             exit 1
           fi
 
-          PROFILES_DICT="<key>com.samvel.armenianbible</key><string>${MAIN_APP_PROFILE_UUID}</string><key>com.samvel.armenianbible.BibleWidget</key><string>${WIDGET_PROFILE_UUID}</string>"
+          if [ -z "$WATCH_PROFILE_UUID" ]; then
+            echo "::error::WATCH_PROFILE_UUID не найден!"
+            exit 1
+          fi
+
+          if [ -z "$WATCH_COMPLICATIONS_PROFILE_UUID" ]; then
+            echo "::error::WATCH_COMPLICATIONS_PROFILE_UUID не найден!"
+            exit 1
+          fi
+
+          PROFILES_DICT="<key>com.samvel.armenianbible</key><string>${MAIN_APP_PROFILE_UUID}</string><key>com.samvel.armenianbible.BibleWidget</key><string>${WIDGET_PROFILE_UUID}</string><key>com.samvel.armenianbible.watchkitapp</key><string>${WATCH_PROFILE_UUID}</string><key>com.samvel.armenianbible.watchkitapp.complications</key><string>${WATCH_COMPLICATIONS_PROFILE_UUID}</string>"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" << PLIST_EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -192,6 +204,15 @@ jobs:
             tail -50 "$RUNNER_TEMP/export.log"
             exit 1
           fi
+
+          # Приложение для часов и окошки для циферблата должны лежать внутри и быть подписаны своими профилями. Без этого отправлять нечего
+          for NEEDED in "Watch/LuysWatch.app/embedded.mobileprovision" "Watch/LuysWatch.app/_CodeSignature/CodeResources" "Watch/LuysWatch.app/PlugIns/LuysWatchComplications.appex/embedded.mobileprovision" "Watch/LuysWatch.app/PlugIns/LuysWatchComplications.appex/_CodeSignature/CodeResources"; do
+            if ! unzip -l "$IPA" | grep -F "$NEEDED" > /dev/null; then
+              echo "::error::В IPA нет $NEEDED"
+              unzip -l "$IPA" | grep -F "Watch/" | head -40
+              exit 1
+            fi
+          done
 
           echo "📦 Проверка содержимого собранного IPA:"
           unzip -l "$IPA" | grep -i "Frameworks" || echo "⚠️ Предупреждение: папка Frameworks не найдена в IPA!"

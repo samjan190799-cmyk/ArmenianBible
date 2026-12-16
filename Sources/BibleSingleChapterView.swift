@@ -517,8 +517,10 @@ struct BibleSingleChapterView: View {
     
     private func shareVerse(verse: BibleVerseText) {
         let reference = "\(book.name) \(chapter):\(verse.verseNumber)"
-        let textToShare = "\(verse.text(for: manager.appLanguage)) (\(reference))"
-        
+        // Подпись с названием и ссылкой: получатель видит, откуда стих, и может открыть приложение.
+        // Только название и адрес, переводить здесь нечего
+        let textToShare = "\(verse.text(for: manager.appLanguage)) (\(reference))\n\nLuys\n\(PairLink.appStoreURL)"
+
         let activityVC = UIActivityViewController(activityItems: [textToShare], applicationActivities: nil)
         
         if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,

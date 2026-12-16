@@ -7,7 +7,7 @@ import Foundation
 /// Автоматические события (`tree_task`, `tree_perfect_day`, `app_open`) выбором человека не считаются.
 enum HabitLog {
     enum Habit: String, CaseIterable {
-        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, assistant, calendar, recap, faith
+        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, noah, assistant, calendar, recap, faith
     }
 
     private static let storageKey = "luys_habits_v1"
@@ -30,6 +30,7 @@ enum HabitLog {
         // Тип назван явно: у опционала есть свой `map`
         case "sanctuary_map": return Habit.map
         case "nativity": return .nativity
+        case "noah": return .noah
         case "ai_question": return .assistant
         case "recap_opened": return .recap
         case "faith_basics_opened": return .faith
@@ -94,7 +95,7 @@ enum HabitLog {
 // MARK: - Подсказка в шапке Главной
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
-    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, assistant, recap, faithBasics
+    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, noah, assistant, recap, faithBasics
 
     /// Какой раздел открывает подсказка
     var section: HabitLog.Habit {
@@ -112,6 +113,7 @@ enum HomeHintTarget: Equatable {
         case .manuscript: return .manuscript
         case .map: return .map
         case .nativity: return .nativity
+        case .noah: return .noah
         case .assistant: return .assistant
         case .recap: return .recap
         case .faithBasics: return .faith
@@ -344,6 +346,7 @@ enum HomeHintEngine {
         }
         add("hands.sparkles", language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)
         add("text.book.closed", language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"), .faithBasics)
+        add("sailboat", language.pick(hy: "Նոյյան տապանը", ru: "Ноев ковчег", en: "Noah's Ark"), .noah)
         add("puzzlepiece.extension", language.pick(hy: "Հավաքեք համարը", ru: "Соберите стих", en: "Verse puzzle"), .puzzle)
         add("heart.text.square", language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"), .consolation)
         add("headphones", language.pick(hy: "Լսեք Նարեկացի", ru: "Послушайте Нарекаци", en: "Listen to Narekatsi"), .narek)
@@ -376,6 +379,7 @@ enum HomeHintEngine {
         case .tree: return PomegranateTreeManager.shared.perfectDays > 0
         case .assistant: return !AIChatStore.shared.summaries.isEmpty
         case .nativity: return defaults.object(forKey: "nativity_offer_last") != nil
+        case .noah: return defaults.object(forKey: "noah_offer_last") != nil
         case .faith: return FaithBasicsStore.shared.readCount > 0
         case .map, .calendar, .recap: return false
         }
