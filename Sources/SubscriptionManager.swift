@@ -228,6 +228,11 @@ final class SubscriptionManager: ObservableObject {
         return max(1, perUnit * offer.period.value * max(1, offer.periodCount))
     }
 
+    /// Дни пробного периода у годовой подписки (она выбрана на экране подписки по умолчанию), если он доступен этому человеку
+    var yearlyTrialDays: Int? {
+        products.first(where: { $0.id == SubscriptionPlan.yearly.rawValue }).flatMap { trialDays(for: $0) }
+    }
+
     /// Во сколько процентов годовая подписка дешевле двенадцати месяцев по месячной цене; nil, если выгода меньше 5%
     /// или цены ещё не загрузились. Считается по настоящим ценам из App Store, а не зашитым в код
     var yearlySavingsPercent: Int? {

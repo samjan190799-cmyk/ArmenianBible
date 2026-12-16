@@ -5,6 +5,8 @@ import SwiftUI
 /// поэтому у тех, кто уже пользуется приложением, знакомства не будет.
 enum OnboardingState {
     static let pendingKey = "onboarding_pending_v1"
+    /// Знакомство пройдено до конца, и ContentView ещё не предлагал после него бесплатную неделю
+    private static let trialOfferKey = "onboarding_trial_offer_pending_v1"
 
     static var shouldShow: Bool {
         guard UserDefaults.standard.bool(forKey: pendingKey) else { return false }
@@ -15,8 +17,17 @@ enum OnboardingState {
         return true
     }
 
-    static func finish() {
+    /// Тому, кто нажал «Пропустить», подписку не предлагаем: он хочет сразу в приложение
+    static func finish(skipped: Bool) {
         UserDefaults.standard.set(false, forKey: pendingKey)
+        UserDefaults.standard.set(!skipped, forKey: trialOfferKey)
+    }
+
+    /// true один раз: сразу после знакомства, пройденного до конца
+    static func takeTrialOffer() -> Bool {
+        guard UserDefaults.standard.bool(forKey: trialOfferKey) else { return false }
+        UserDefaults.standard.set(false, forKey: trialOfferKey)
+        return true
     }
 }
 
@@ -284,7 +295,7 @@ struct OnboardingView: View {
     }
 
     private func finish(skipped: Bool) {
-        OnboardingState.finish()
+        OnboardingState.finish(skipped: skipped)
         Funnel.track("feature_used", ["feature": skipped ? "onboarding_skipped" : "onboarding_done"])
         dismiss()
     }

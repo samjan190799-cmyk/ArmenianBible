@@ -17,9 +17,14 @@ struct PersonalPathView: View {
     /// День, который человек выбрал в списке; пусто: показываем ближайший непрочитанный
     @State private var shownDay: Int? = nil
     @State private var isShowingPaywall = false
+    /// Экран подписки, который открывается сам после первого прочитанного дня (один раз)
+    @State private var isShowingDayOneOffer = false
+    @State private var isOnScreen = false
     @State private var isConfirmingReset = false
     @State private var reminderTime = Date()
     @State private var reminderNote: String? = nil
+
+    private static let dayOneOfferKey = "personal_path_day1_offer_shown_v1"
 
     private var language: AppLanguage { manager.appLanguage }
     private var totalDays: Int { PersonalPathLogic.daysPerPath }
@@ -50,9 +55,13 @@ struct PersonalPathView: View {
             }
         }
         .onAppear {
+            isOnScreen = true
             reminderTime = Self.date(fromMinutes: store.reminderMinutes)
             Funnel.track("feature_used", ["feature": "path_opened"])
             resumeWritingIfNeeded()
+        }
+        .onDisappear {
+            isOnScreen = false
         }
         .onChange(of: subscription.isPremium) { _ in
             resumeWritingIfNeeded()
@@ -60,6 +69,12 @@ struct PersonalPathView: View {
         .sheet(isPresented: $isShowingPaywall, onDismiss: { resumeWritingIfNeeded() }) {
             PaywallView(source: "path")
         }
+        // Отдельным окном на своём фоне: у него свой источник для статистики
+        .background(
+            Color.clear.sheet(isPresented: $isShowingDayOneOffer, onDismiss: { resumeWritingIfNeeded() }) {
+                PaywallView(source: "path_day1")
+            }
+        )
         .confirmationDialog(
             language.pick(
                 hy: "Ընթացիկ ճանապարհն ու նշումները կջնջվեն այս հեռախոսից։",
@@ -131,6 +146,10 @@ struct PersonalPathView: View {
                 .font(PaperFont.font(size: 14))
                 .foregroundColor(Paper.inkSecondary)
                 .multilineTextAlignment(.center)
+
+                if !subscription.isPremium && !store.freeDayUsed {
+                    freeDayNote
+                }
             }
             .padding(24)
             .frame(maxWidth: .infinity)
@@ -193,6 +212,33 @@ struct PersonalPathView: View {
             errorLabel
             privacyNote
         }
+    }
+
+    /// Условия до выбора темы: что бесплатно и что по подписке. Показываем, пока бесплатный день не потрачен
+    private var freeDayNote: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Image(systemName: "gift.fill")
+                    .font(.system(size: 14))
+                Text(language.pick(hy: "Առաջին օրն անվճար է", ru: "Первый день бесплатный", en: "The first day is free"))
+                    .font(PaperFont.font(size: 15, weight: .semibold))
+            }
+            .foregroundColor(Paper.gold)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .overlay(Capsule().stroke(Paper.gold, lineWidth: 1))
+
+            Text(language.pick(
+                hy: "2-ից 7-րդ օրերը գրվում են հենց ձեզ համար և բացվում են Luys Premium-ով։",
+                ru: "Со второго по седьмой дни пишутся лично для вас и открываются с Luys Premium.",
+                en: "Days 2 to 7 are written for you and open with Luys Premium."
+            ))
+            .font(PaperFont.font(size: 12))
+            .foregroundColor(Paper.inkSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 6)
     }
 
     private func topicLabel(_ topic: PathTopic) -> some View {
@@ -763,6 +809,26 @@ struct PersonalPathView: View {
         Haptics.notify(.success)
         shownDay = nil
         trackProgress()
+        if day.number == 1 {
+            offerPremiumAfterFirstDay()
+        }
+    }
+
+    /// Первый день прочитан, остальные ещё закрыты: один раз предлагаем подписку. Пауза, чтобы человек увидел свою отметку
+    private func offerPremiumAfterFirstDay() {
+        guard !subscription.isPremium,
+              let path = store.path, !path.isFullyWritten,
+              !UserDefaults.standard.bool(forKey: Self.dayOneOfferKey) else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            // Окно закрыли, отметку сняли или открыто что-то ещё: предложим в другой раз
+            guard isOnScreen, !isShowingPaywall, !isShowingDayOneOffer, !isConfirmingReset,
+                  !subscription.isPremium,
+                  store.path?.completed.contains(1) == true,
+                  !UserDefaults.standard.bool(forKey: Self.dayOneOfferKey) else { return }
+            UserDefaults.standard.set(true, forKey: Self.dayOneOfferKey)
+            isShowingDayOneOffer = true
+        }
     }
 
     /// Сколько дней отмечено: по порогам статистика видит, на каком дне бросают путь. Тема не передаётся

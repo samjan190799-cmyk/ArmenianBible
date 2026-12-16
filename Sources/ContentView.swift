@@ -8,9 +8,33 @@ struct ContentView: View {
     @ObservedObject private var updateManager = AppUpdateManager.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingOnboarding = OnboardingState.shouldShow
+    /// Экран подписки с бесплатной неделей, один раз после знакомства
+    @State private var isShowingTrialOffer = false
 
     private var accentColor: Color {
         manager.accentTheme.color
+    }
+
+    /// Если бесплатной недели у человека нет (или App Store не ответил за несколько секунд, а человек уже пользуется
+    /// приложением), ничего не показываем
+    private func offerTrialAfterOnboarding() {
+        guard OnboardingState.takeTrialOffer() else { return }
+        let started = Date()
+        let startTab = manager.activeTabSelection
+        Task { @MainActor in
+            let subscription = SubscriptionManager.shared
+            if subscription.products.isEmpty {
+                await subscription.requestProducts()
+            } else {
+                await subscription.refreshTrialEligibility()
+            }
+            guard Date().timeIntervalSince(started) < 5,
+                  manager.activeTabSelection == startTab,
+                  !updateManager.isForceUpdateRequired,
+                  !subscription.isPremium,
+                  subscription.yearlyTrialDays != nil else { return }
+            isShowingTrialOffer = true
+        }
     }
 
     /// Цвет выбранной вкладки: в тёмной теме — старое золото дизайн-системы, в светлой — акцент пользователя
@@ -126,9 +150,16 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: manager.isAppUnlocked)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: updateManager.isForceUpdateRequired)
-        .fullScreenCover(isPresented: $isShowingOnboarding) {
+        .fullScreenCover(isPresented: $isShowingOnboarding, onDismiss: { offerTrialAfterOnboarding() }) {
             OnboardingView()
         }
+        // На своём фоне, как и окно обновления ниже: на самом элементе уже висят знакомство и алерт
+        .background(
+            Color.clear.sheet(isPresented: $isShowingTrialOffer) {
+                PaywallView(source: "onboarding")
+                    .preferredColorScheme(manager.appearanceMode.colorScheme)
+            }
+        )
         .alert(
             manager.appLanguage.pick(hy: "Առավոտյան համար", ru: "Утренний стих", en: "A morning verse"),
             isPresented: $manager.isShowingMorningVerseOffer

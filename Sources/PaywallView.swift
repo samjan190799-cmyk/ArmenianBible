@@ -38,6 +38,12 @@ struct PaywallView: View {
         self.source = source
     }
 
+    /// Экран открылся сам (после знакомства или после первого дня пути), а не по нажатию на замок:
+    /// показываем бесплатную неделю крупно и даём кнопку «Позже»
+    private var isSelfOffered: Bool {
+        source == "onboarding" || source == "path_day1"
+    }
+
     private func planCode(_ plan: SubscriptionPlan) -> String {
         switch plan {
         case .monthly: return "monthly"
@@ -79,6 +85,18 @@ struct PaywallView: View {
                     header
 
                     if let feature = highlightedFeature {
+                        if source == "path_day1" {
+                            Text(language.pick(
+                                hy: "2-ից 7-րդ օրերը գրվում են հենց ձեզ համար և բացվում են Luys Premium-ով։",
+                                ru: "Со второго по седьмой дни пишутся лично для вас и открываются с Luys Premium.",
+                                en: "Days 2 to 7 are written for you and open with Luys Premium."
+                            ))
+                            .font(PaperFont.font(size: 15))
+                            .foregroundColor(Paper.ink)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 24)
+                        }
                         highlightCard(feature)
                     } else {
                         Text(headerSubtitle)
@@ -181,6 +199,24 @@ struct PaywallView: View {
                 .font(PaperFont.font(size: 24, weight: .semibold))
                 .foregroundColor(Paper.ink)
                 .multilineTextAlignment(.center)
+
+            if isSelfOffered, let days = subscriptionManager.yearlyTrialDays {
+                HStack(spacing: 7) {
+                    Image(systemName: "gift.fill")
+                        .font(.system(size: 14))
+                    Text(language.pick(
+                        hy: "\(daysText(days)) անվճար",
+                        ru: "\(daysText(days)) бесплатно",
+                        en: "\(daysText(days)) free"
+                    ))
+                    .font(PaperFont.font(size: 16, weight: .semibold))
+                }
+                .foregroundColor(Paper.gold)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .overlay(Capsule().stroke(Paper.gold, lineWidth: 1))
+                .padding(.top, 2)
+            }
         }
     }
 
@@ -192,7 +228,7 @@ struct PaywallView: View {
         case "candle": id = "candles"
         case "map": id = "map"
         case "ai", "ai_explanation", "quiz", "quiz_result": id = "ai"
-        case "path": id = "path"
+        case "path", "path_day1": id = "path"
         case "manuscript_pen", "manuscript_surface", "manuscript_video", "codex_pdf": id = "manuscript"
         case "wallpaper", "wallpaper_auto": id = "widgets"
         default: return nil
@@ -304,6 +340,20 @@ struct PaywallView: View {
                 .foregroundColor(Paper.inkTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if isSelfOffered {
+                Button {
+                    triggerHaptic(.light)
+                    dismiss()
+                } label: {
+                    Text(language.pick(hy: "Հետո", ru: "Позже", en: "Later"))
+                        .font(PaperFont.font(size: 15, weight: .medium))
+                        .foregroundColor(Paper.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .disabled(isPurchasing)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
