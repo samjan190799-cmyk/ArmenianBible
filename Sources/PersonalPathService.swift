@@ -6,8 +6,31 @@ import Foundation
 /// подписку для дней 2–7 проверяет само приложение: так сервер Worker этой функцией не затрагивается.
 @MainActor
 enum PersonalPathService {
-    /// Пишет `count` дней, начиная с номера `startDay`. Бросает ошибку с готовым для человека текстом
+    /// Пишет `count` дней, начиная с номера `startDay`. Бросает ошибку с готовым для человека текстом.
+    /// Модели Gemini на сервере отвечают через раз: бывает, что сервер не успевает перебрать их за свои 45 секунд
+    /// или что ответ приходит испорченным. Следующий запрос обычно проходит, поэтому одну такую неудачу повторяем сами
     static func writeDays(topic: PathTopic, startDay: Int, count: Int, avoiding: [PathPassage], language: AppLanguage) async throws -> [PathDay] {
+        do {
+            return try await requestDays(topic: topic, startDay: startDay, count: count, avoiding: avoiding, language: language)
+        } catch let error where isWorthRetrying(error) {
+            Funnel.track("feature_used", ["feature": "path_retry"])
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            return try await requestDays(topic: topic, startDay: startDay, count: count, avoiding: avoiding, language: language)
+        }
+    }
+
+    /// Сервер не дождался ИИ (500, 502, 504: вопрос при этом не засчитан) или из ответа не вышло ни одного дня (422).
+    /// Лимит, отказ по подписке, согласие и отсутствие интернета повтором не лечатся
+    private static func isWorthRetrying(_ error: Error) -> Bool {
+        let failure = error as NSError
+        switch failure.domain {
+        case "AIProxy": return [500, 502, 504].contains(failure.code)
+        case "PersonalPath": return failure.code == 422
+        default: return false
+        }
+    }
+
+    private static func requestDays(topic: PathTopic, startDay: Int, count: Int, avoiding: [PathPassage], language: AppLanguage) async throws -> [PathDay] {
         let asked = count + PersonalPathLogic.extraCandidates
         // Армянский текст занимает заметно больше токенов, чем русский и английский
         let perDay = language == .armenian ? 420 : 240

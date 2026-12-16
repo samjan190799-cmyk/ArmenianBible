@@ -175,20 +175,23 @@ struct PersonalPathView: View {
 
     private func topicLabel(_ topic: PathTopic) -> some View {
         let isSelected = selectedTopic == topic
-        return HStack(spacing: 10) {
+        let title = topic.title(language)
+        // Одно длинное слово («Շնորհակալություն») ужимаем в одну строку: на двух от него отрывается последняя буква
+        let isOneWord = !title.contains(" ")
+        return HStack(spacing: 8) {
             Image(systemName: topic.symbol)
                 .font(.system(size: 16))
                 .foregroundColor(Paper.gold)
-                .frame(width: 22)
-            Text(topic.title(language))
+                .frame(width: 20)
+            Text(title)
                 .font(PaperFont.font(size: 15, weight: .medium))
                 .foregroundColor(Paper.ink)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .lineLimit(isOneWord ? 1 : 2)
+                .minimumScaleFactor(isOneWord ? 0.6 : 0.8)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
         .paperField(cornerRadius: 14)
