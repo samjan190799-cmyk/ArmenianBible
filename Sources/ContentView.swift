@@ -960,8 +960,12 @@ struct HomeView: View {
     // MARK: - Подсказка из шапки (HomeHints.swift)
     private func openHint(_ hint: HomeHint) {
         triggerHaptic(.soft)
-        HabitLog.markVisited(hint.target.section)
+        if let section = hint.target.section {
+            HabitLog.markVisited(section)
+        }
         switch hint.target {
+        // Обычно подписку открывает сама шапка, со своим источником для статистики
+        case .premium: isShowingPaywall = true
         case let .reading(bookId, chapter, verse):
             manager.openBibleReader(bookId: bookId, chapter: chapter, verse: verse)
         case .bible: manager.openBibleReader()

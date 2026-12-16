@@ -96,10 +96,13 @@ enum HabitLog {
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
     case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, noah, assistant, recap, faithBasics
+    /// Экран подписки
+    case premium
 
-    /// Какой раздел открывает подсказка
-    var section: HabitLog.Habit {
+    /// Какой раздел открывает подсказка; у предложения подписки раздела нет
+    var section: HabitLog.Habit? {
         switch self {
+        case .premium: return nil
         case .reading, .bible: return .reading
         case .narek: return .narek
         case .prayerHours: return .prayerHours
@@ -134,6 +137,7 @@ struct HomeHint: Identifiable, Equatable {
 // MARK: - Подбор подсказок
 /// Своё — то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым), и в каждом круге
 /// раздел, где он ещё не был. Если своего меньше трёх, новыми разделами круг добирается до трёх.
+/// Без подписки в каждом круге ещё и предложение Luys Premium.
 @MainActor
 enum HomeHintEngine {
     static let maxOwnHints = 3
@@ -141,6 +145,33 @@ enum HomeHintEngine {
     private static let cursorKey = "luys_hint_new_cursor_v1"
 
     static func hints(language: AppLanguage, now: Date = Date()) -> [HomeHint] {
+        var round = sectionHints(language: language, now: now)
+        // Подписку вторым: первой остаётся самая нужная человеку подсказка
+        if let offer = premiumHint(language: language) {
+            round.insert(offer, at: min(1, round.count))
+        }
+        return round
+    }
+
+    private static func premiumHint(language: AppLanguage) -> HomeHint? {
+        let subscription = SubscriptionManager.shared
+        guard !subscription.isPremium else { return nil }
+        if let days = subscription.yearlyTrialDays {
+            let period = PaywallView.daysText(days, language: language)
+            return HomeHint(
+                id: "premium", symbol: "gift.fill", caption: "Luys Premium",
+                title: language.pick(hy: "\(period) անվճար", ru: "\(period) бесплатно", en: "\(period) free"),
+                target: .premium
+            )
+        }
+        return HomeHint(
+            id: "premium", symbol: "crown.fill", caption: "Luys Premium",
+            title: language.pick(hy: "Բացել Premium-ը", ru: "Открыть Premium", en: "Unlock Premium"),
+            target: .premium
+        )
+    }
+
+    private static func sectionHints(language: AppLanguage, now: Date) -> [HomeHint] {
         let weights = HabitLog.weights(now: now)
         let own = ownHints(language: language, weights: weights, now: now)
             .sorted { $0.score > $1.score }
@@ -334,8 +365,7 @@ enum HomeHintEngine {
         let visited = HabitLog.visited()
         var result: [HomeHint] = []
         func add(_ symbol: String, _ title: String, _ target: HomeHintTarget) {
-            let section = target.section
-            guard !visited.contains(section), !hasTraces(section) else { return }
+            guard let section = target.section, !visited.contains(section), !hasTraces(section) else { return }
             result.append(HomeHint(id: "new_\(section.rawValue)", symbol: symbol, caption: caption, title: title, target: target))
         }
 

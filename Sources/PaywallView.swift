@@ -44,6 +44,11 @@ struct PaywallView: View {
         source == "onboarding" || source == "path_day1"
     }
 
+    /// Бесплатная неделя крупно над тарифами: и там, где экран открылся сам, и после подсказки в шапке Главной, которая её обещала
+    private var showsTrialBadge: Bool {
+        isSelfOffered || source == "home_header"
+    }
+
     private func planCode(_ plan: SubscriptionPlan) -> String {
         switch plan {
         case .monthly: return "monthly"
@@ -200,7 +205,7 @@ struct PaywallView: View {
                 .foregroundColor(Paper.ink)
                 .multilineTextAlignment(.center)
 
-            if isSelfOffered, let days = subscriptionManager.yearlyTrialDays {
+            if showsTrialBadge, let days = subscriptionManager.yearlyTrialDays {
                 HStack(spacing: 7) {
                     Image(systemName: "gift.fill")
                         .font(.system(size: 14))
@@ -543,8 +548,12 @@ struct PaywallView: View {
         return language.pick(hy: "≈ \(monthly) / ամիս", ru: "≈ \(monthly) / мес", en: "≈ \(monthly) / mo")
     }
 
-    /// «7 дней», «3 дня», «1 день»
     private func daysText(_ days: Int) -> String {
+        Self.daysText(days, language: language)
+    }
+
+    /// «7 дней», «3 дня», «1 день». Нужно и подсказке в шапке Главной (HomeHints.swift)
+    static func daysText(_ days: Int, language: AppLanguage) -> String {
         switch language {
         case .armenian:
             return "\(days) օր"

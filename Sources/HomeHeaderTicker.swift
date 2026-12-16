@@ -29,6 +29,8 @@ struct HomeHeaderTicker: View {
 
     /// nil — показана дата
     @State private var shown: HomeHint? = nil
+    /// Экран подписки после нажатия на предложение Premium. Висит на шапке, а не на кнопке: кнопка через 6 секунд сменится
+    @State private var isShowingPaywall = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// Сколько стоит дата сразу после открытия, затем сколько стоит каждая подсказка и дата в следующих кругах
@@ -56,6 +58,10 @@ struct HomeHeaderTicker: View {
         .task(id: "\(language.localeCode) \(scenePhase == .active)") {
             await rotate()
         }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallView(source: "home_header")
+                .preferredColorScheme(BibleManager.shared.appearanceMode.colorScheme)
+        }
     }
 
     /// Старое уходит вверх за край экрана, новое поднимается снизу
@@ -69,7 +75,12 @@ struct HomeHeaderTicker: View {
 
     private func button(_ hint: HomeHint) -> some View {
         Button {
-            onOpen(hint)
+            if hint.target == .premium {
+                Haptics.impact(.light)
+                isShowingPaywall = true
+            } else {
+                onOpen(hint)
+            }
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: hint.symbol)
@@ -96,7 +107,7 @@ struct HomeHeaderTicker: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .background(Capsule().fill(SanctuaryPalette.surface))
-            .overlay(Capsule().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .overlay(Capsule().strokeBorder(hint.target == .premium ? Paper.gold.opacity(0.65) : SanctuaryPalette.border, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
@@ -121,6 +132,8 @@ struct HomeHeaderTicker: View {
             pause = Self.holdSeconds
             // Новый круг начинается после даты: список берётся заново, чтобы сделанное уже не предлагалось
             if shown == nil { queue = HomeHintEngine.hints(language: language) }
+            // Подписку купили посреди круга: предлагать её больше нечего
+            if SubscriptionManager.shared.isPremium { queue.removeAll { $0.target == .premium } }
             let next: HomeHint? = queue.isEmpty ? nil : queue.removeFirst()
             withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
                 shown = next
