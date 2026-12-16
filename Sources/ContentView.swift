@@ -709,6 +709,23 @@ struct HomeView: View {
                         isShowingPuzzle = true
                     }
                 }
+                // Для снимков в App Store: «Основы веры» и «Молитвы по часам»
+                if tabArg == "faith" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isShowingFaithBasics = true
+                    }
+                }
+                if tabArg == "prayers" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isShowingPrayerHours = true
+                    }
+                }
+                // Для снимков в App Store: список «Мультфильмы по Библии»
+                if tabArg == "cartoons" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        isShowingCartoons = true
+                    }
+                }
                 #endif
                 UserDefaults.standard.removeObject(forKey: "openTab")
             }

@@ -64,6 +64,14 @@ struct BibleReaderView: View {
             .onAppear {
                 // При входе на экран Библии открываем каталог книг (если нет ссылки на конкретное место)
                 resetToCatalogRoot()
+                #if DEBUG || targetEnvironment(simulator)
+                // Для снимков в App Store: -bible_search_query "текст" открывает поиск сразу с этим запросом
+                if UserDefaults.standard.string(forKey: "bible_search_query") != nil {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        showingSearch = true
+                    }
+                }
+                #endif
             }
             .onChange(of: manager.activeTabSelection) { newTab in
                 if newTab == 3 {

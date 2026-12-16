@@ -188,8 +188,17 @@ struct BibleSearchView: View {
                 handleQueryChange(newValue)
             }
             .onAppear {
-                isSearchFieldFocused = true
                 loadBooksIfNeeded()
+                #if DEBUG || targetEnvironment(simulator)
+                // Для снимков в App Store: запрос берётся из аргумента запуска -bible_search_query, клавиатуру не показываем
+                if let debugQuery = UserDefaults.standard.string(forKey: "bible_search_query") {
+                    searchQuery = debugQuery
+                } else {
+                    isSearchFieldFocused = true
+                }
+                #else
+                isSearchFieldFocused = true
+                #endif
             }
         }
     }
