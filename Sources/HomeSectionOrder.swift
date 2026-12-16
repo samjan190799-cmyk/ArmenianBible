@@ -17,6 +17,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
     case personalPath
     case quiz
     case puzzle
+    case photoVerse
     case feasts
     case faithBasics
     case sanctuaryMap

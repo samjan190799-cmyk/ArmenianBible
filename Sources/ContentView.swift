@@ -298,6 +298,8 @@ struct HomeView: View {
     @State private var isShowingFaithBasics = false
     /// «Личный путь» (PersonalPathView.swift)
     @State private var isShowingPersonalPath = false
+    /// «Стих по фото» (PhotoVerseView.swift)
+    @State private var isShowingPhotoVerse = false
     /// Пока несут карточку раздела, главный экран не листается (HomeSectionReorder.swift)
     @State private var isReorderingSections = false
 
@@ -772,6 +774,10 @@ struct HomeView: View {
             isPresented: $isShowingPersonalPath,
             colorScheme: manager.appearanceMode.colorScheme
         ))
+        .modifier(PhotoVerseSheet(
+            isPresented: $isShowingPhotoVerse,
+            colorScheme: manager.appearanceMode.colorScheme
+        ))
         .modifier(HomeVisitMarks(
             candle: isShowingSanctuary,
             manuscript: isShowingCodex,
@@ -1057,6 +1063,17 @@ struct HomeView: View {
                 onOpen: {
                     triggerHaptic(.soft)
                     isShowingPuzzle = true
+                }
+            )
+        case .photoVerse:
+            // Карточка «Стих по фото»: снимок → стих → открытка (PhotoVerseView.swift)
+            PhotoVerseBannerCardView(
+                language: manager.appLanguage,
+                primaryTextColor: primaryTextColor,
+                secondaryAccentColor: secondaryAccentColor,
+                onOpen: {
+                    triggerHaptic(.soft)
+                    isShowingPhotoVerse = true
                 }
             )
         case .feasts:
