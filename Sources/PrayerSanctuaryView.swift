@@ -873,6 +873,10 @@ struct LightCandleFormSheetView: View {
 struct CandleDetailPrayerSheetView: View {
     let candle: PrayerCandle
     let language: AppLanguage
+    /// Лист открыт кнопкой «Помолиться»: только свеча, имя, молитва и «Аминь», без настроек свечи
+    let isPrayerMode: Bool
+    /// Закрытие, когда лист показан поверх приложения (CandlePrayerRouter)
+    let onClose: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var candleManager = CandleManager.shared
     @ObservedObject private var islandManager = CandleIslandManager.shared
@@ -881,6 +885,13 @@ struct CandleDetailPrayerSheetView: View {
     @State private var isSimulatingMelting: Bool = false
     @State private var selectedDuration: Double = 4.0 // 4 секунды по умолчанию
     
+    init(candle: PrayerCandle, language: AppLanguage, isPrayerMode: Bool = false, onClose: (() -> Void)? = nil) {
+        self.candle = candle
+        self.language = language
+        self.isPrayerMode = isPrayerMode
+        self.onClose = onClose
+    }
+
     private var currentBurnProgress: Double {
         #if DEBUG || targetEnvironment(simulator)
         // -candle_burn 0.5: показать свечу на этой стадии горения (для скриншотов в CI)
@@ -907,7 +918,7 @@ struct CandleDetailPrayerSheetView: View {
                             randomSeed: Double(abs(candle.id.hashValue % 100_000)),
                             quality: .hero
                         )
-                        .frame(height: 340)
+                        .frame(height: isPrayerMode ? 280 : 340)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .overlay(
@@ -931,106 +942,13 @@ struct CandleDetailPrayerSheetView: View {
                         .foregroundColor(Paper.gold)
                         
                         // Панель таяния свечи
-                        VStack(spacing: 10) {
-                            HStack {
-                                Label(meltingTitleText, systemImage: "flame.circle.fill")
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                                
-                                Spacer()
-                                
-                                let remainingPercent = Int(round((1.0 - currentBurnProgress) * 100))
-                                Text("\(remainingPercent)% \(waxRemainingText)")
-                                    .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                                    .foregroundColor(Paper.ink)
-                            }
-                            
-                            // Шкала расхода воска
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Paper.fillMuted)
-                                        .frame(height: 5)
-                                    
-                                    Capsule()
-                                        .fill(Paper.gold)
-                                        .frame(width: max(5, geo.size.width * CGFloat(1.0 - currentBurnProgress)), height: 5)
-                                }
-                            }
-                            .frame(height: 5)
-                            
-                            // Кнопки управления анимацией таяния
-                            HStack(spacing: 8) {
-                                Button {
-                                    startMeltingSimulation()
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: isSimulatingMelting ? "sparkles" : "play.fill")
-                                            .font(.system(size: 10, weight: .semibold))
-                                        Text(watchMeltingText)
-                                            .font(PaperFont.font(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundColor(Paper.ink)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(Paper.gold.opacity(0.35))
-                                    .cornerRadius(10)
-                                }
-                                .disabled(isSimulatingMelting)
-                                
-                                if previewBurnProgress != nil {
-                                    Button {
-                                        triggerHaptic(.light)
-                                        withAnimation(.easeInOut(duration: 0.3)) {
-                                            previewBurnProgress = nil
-                                            isSimulatingMelting = false
-                                        }
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "arrow.counterclockwise")
-                                                .font(.system(size: 10, weight: .semibold))
-                                            Text(resetText)
-                                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                        }
-                                        .foregroundColor(Paper.inkSecondary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 7)
-                                        .background(Paper.fillSubtle)
-                                        .cornerRadius(10)
-                                    }
-                                }
-                                
-                                Spacer()
-                                
-                                // Меню выбора длительности: 3с, 4с, 8с
-                                Menu {
-                                    Button("3 \(secondsUnitText)") { selectedDuration = 3.0 }
-                                    Button("4 \(secondsUnitText)") { selectedDuration = 4.0 }
-                                    Button("8 \(secondsUnitText)") { selectedDuration = 8.0 }
-                                } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "timer")
-                                            .font(.system(size: 10))
-                                        Text("\(Int(selectedDuration))\(secondsUnitText)")
-                                            .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                                    }
-                                    .foregroundColor(Paper.inkSecondary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 6)
-                                    .background(Paper.fillSubtle)
-                                    .cornerRadius(8)
-                                }
-                            }
-                            .padding(.top, 2)
+                        if !isPrayerMode {
+                            meltingPanel
                         }
-                        .padding(14)
-                        .background(Paper.fillSubtle)
-                        .cornerRadius(14)
-                        .padding(.horizontal, 24)
                         
-                        if let prayer = candle.customPrayer, !prayer.isEmpty {
+                        if let prayer = shownPrayer {
                             Text(prayer)
-                                .font(PaperFont.font(size: 15, weight: .medium))
+                                .font(PaperFont.font(size: isPrayerMode ? 18 : 15, weight: .medium))
                                 .foregroundColor(Paper.ink)
                                 .multilineTextAlignment(.center)
                                 .lineSpacing(6)
@@ -1044,79 +962,13 @@ struct CandleDetailPrayerSheetView: View {
                             .font(PaperFont.font(size: 12, weight: .semibold).monospacedDigit())
                             .foregroundColor(Paper.inkSecondary)
                         
-                        // Кнопка: установить эту свечу на виджет Lock Screen и Home Screen
-                        let isCurrentWidgetCandle = candleManager.selectedWidgetCandleId == candle.id.uuidString
-                        Button {
-                            if isCurrentWidgetCandle {
-                                candleManager.setSelectedWidgetCandle(id: nil) // Сброс в авторежим (последняя свеча)
-                            } else {
-                                candleManager.setSelectedWidgetCandle(id: candle.id.uuidString)
-                            }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: isCurrentWidgetCandle ? "checkmark.circle.fill" : "apps.iphone")
-                                    .font(.system(size: 15, weight: .semibold))
-                                Text(isCurrentWidgetCandle
-                                     ? (language == .armenian ? "✓ Ցուցադրվում է վիջեթում" : (language == .russian ? "✓ Выбрана для виджета" : "✓ Active on Widget"))
-                                     : (language == .armenian ? "Տեղադրել վիջեթում" : (language == .russian ? "Поставить на виджет" : "Set for Widget")))
-                                    .font(PaperFont.font(size: 14, weight: .semibold))
-                            }
-                            .foregroundColor(isCurrentWidgetCandle ? Paper.gold : Paper.ink)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                            .background(
-                                isCurrentWidgetCandle
-                                    ? Paper.gold.opacity(0.25)
-                                    : Paper.fillMuted
-                            )
-                            .cornerRadius(14)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14)
-                                    .stroke(
-                                        isCurrentWidgetCandle
-                                            ? Paper.gold
-                                            : Paper.fillMuted,
-                                        lineWidth: 1.2
-                                    )
-                            )
-                        }
-                        .buttonStyle(ScaleButtonStyle())
-
-                        // Кнопка: показать эту свечу в Dynamic Island и на экране блокировки
-                        if candle.isLit && (islandManager.isAvailable || islandManager.isShowing(candle)) {
-                            let isInIsland = islandManager.isShowing(candle)
-                            Button {
-                                Haptics.notify(.success)
-                                if isInIsland {
-                                    islandManager.hide()
-                                } else {
-                                    islandManager.show(candle, language: language)
-                                }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: isInIsland ? "checkmark.circle.fill" : "flame")
-                                        .font(.system(size: 15, weight: .semibold))
-                                    Text(isInIsland
-                                         ? (language == .armenian ? "✓ Ցուցադրվում է Dynamic Island-ում" : (language == .russian ? "✓ Свеча в острове" : "✓ Showing in Dynamic Island"))
-                                         : (language == .armenian ? "Ցուցադրել Dynamic Island-ում" : (language == .russian ? "Показать в острове" : "Show in Dynamic Island")))
-                                        .font(PaperFont.font(size: 14, weight: .semibold))
-                                }
-                                .foregroundColor(isInIsland ? Paper.gold : Paper.ink)
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 12)
-                                .background(isInIsland ? Paper.gold.opacity(0.25) : Paper.fillMuted)
-                                .cornerRadius(14)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14)
-                                        .stroke(isInIsland ? Paper.gold : Paper.fillMuted, lineWidth: 1.2)
-                                )
-                            }
-                            .buttonStyle(ScaleButtonStyle())
+                        if !isPrayerMode {
+                            placementButtons
                         }
 
                         Button {
                             Haptics.notify(.success)
-                            dismiss()
+                            close()
                         } label: {
                             Text(language.pick(hy: "Ամէն", ru: "Аминь", en: "Amen"))
                                 .font(PaperFont.font(size: 16, weight: .semibold))
@@ -1138,7 +990,7 @@ struct CandleDetailPrayerSheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { dismiss() } label: {
+                    Button { close() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 20))
                             .foregroundColor(Paper.inkSecondary)
@@ -1148,6 +1000,194 @@ struct CandleDetailPrayerSheetView: View {
         }
     }
     
+    /// Панель таяния свечи
+    private var meltingPanel: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Label(meltingTitleText, systemImage: "flame.circle.fill")
+                    .font(PaperFont.font(size: 12, weight: .semibold))
+                    .foregroundColor(Paper.gold)
+                
+                Spacer()
+                
+                let remainingPercent = Int(round((1.0 - currentBurnProgress) * 100))
+                Text("\(remainingPercent)% \(waxRemainingText)")
+                    .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundColor(Paper.ink)
+            }
+            
+            // Шкала расхода воска
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Paper.fillMuted)
+                        .frame(height: 5)
+                    
+                    Capsule()
+                        .fill(Paper.gold)
+                        .frame(width: max(5, geo.size.width * CGFloat(1.0 - currentBurnProgress)), height: 5)
+                }
+            }
+            .frame(height: 5)
+            
+            // Кнопки управления анимацией таяния
+            HStack(spacing: 8) {
+                Button {
+                    startMeltingSimulation()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isSimulatingMelting ? "sparkles" : "play.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(watchMeltingText)
+                            .font(PaperFont.font(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(Paper.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Paper.gold.opacity(0.35))
+                    .cornerRadius(10)
+                }
+                .disabled(isSimulatingMelting)
+                
+                if previewBurnProgress != nil {
+                    Button {
+                        triggerHaptic(.light)
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            previewBurnProgress = nil
+                            isSimulatingMelting = false
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(resetText)
+                                .font(PaperFont.font(size: 11, weight: .semibold))
+                        }
+                        .foregroundColor(Paper.inkSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Paper.fillSubtle)
+                        .cornerRadius(10)
+                    }
+                }
+                
+                Spacer()
+                
+                // Меню выбора длительности: 3с, 4с, 8с
+                Menu {
+                    Button("3 \(secondsUnitText)") { selectedDuration = 3.0 }
+                    Button("4 \(secondsUnitText)") { selectedDuration = 4.0 }
+                    Button("8 \(secondsUnitText)") { selectedDuration = 8.0 }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 10))
+                        Text("\(Int(selectedDuration))\(secondsUnitText)")
+                            .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
+                    }
+                    .foregroundColor(Paper.inkSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Paper.fillSubtle)
+                    .cornerRadius(8)
+                }
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .background(Paper.fillSubtle)
+        .cornerRadius(14)
+        .padding(.horizontal, 24)
+    }
+
+    /// «Поставить на виджет» и «Показать в острове»
+    @ViewBuilder
+    private var placementButtons: some View {
+        // Кнопка: установить эту свечу на виджет Lock Screen и Home Screen
+        let isCurrentWidgetCandle = candleManager.selectedWidgetCandleId == candle.id.uuidString
+        Button {
+            if isCurrentWidgetCandle {
+                candleManager.setSelectedWidgetCandle(id: nil) // Сброс в авторежим (последняя свеча)
+            } else {
+                candleManager.setSelectedWidgetCandle(id: candle.id.uuidString)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isCurrentWidgetCandle ? "checkmark.circle.fill" : "apps.iphone")
+                    .font(.system(size: 15, weight: .semibold))
+                Text(isCurrentWidgetCandle
+                     ? (language == .armenian ? "✓ Ցուցադրվում է վիջեթում" : (language == .russian ? "✓ Выбрана для виджета" : "✓ Active on Widget"))
+                     : (language == .armenian ? "Տեղադրել վիջեթում" : (language == .russian ? "Поставить на виджет" : "Set for Widget")))
+                    .font(PaperFont.font(size: 14, weight: .semibold))
+            }
+            .foregroundColor(isCurrentWidgetCandle ? Paper.gold : Paper.ink)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(
+                isCurrentWidgetCandle
+                    ? Paper.gold.opacity(0.25)
+                    : Paper.fillMuted
+            )
+            .cornerRadius(14)
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(
+                        isCurrentWidgetCandle
+                            ? Paper.gold
+                            : Paper.fillMuted,
+                        lineWidth: 1.2
+                    )
+            )
+        }
+        .buttonStyle(ScaleButtonStyle())
+
+        // Кнопка: показать эту свечу в Dynamic Island и на экране блокировки
+        if candle.isLit && (islandManager.isAvailable || islandManager.isShowing(candle)) {
+            let isInIsland = islandManager.isShowing(candle)
+            Button {
+                Haptics.notify(.success)
+                if isInIsland {
+                    islandManager.hide()
+                } else {
+                    islandManager.show(candle, language: language)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: isInIsland ? "checkmark.circle.fill" : "flame")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(isInIsland
+                         ? (language == .armenian ? "✓ Ցուցադրվում է Dynamic Island-ում" : (language == .russian ? "✓ Свеча в острове" : "✓ Showing in Dynamic Island"))
+                         : (language == .armenian ? "Ցուցադրել Dynamic Island-ում" : (language == .russian ? "Показать в острове" : "Show in Dynamic Island")))
+                        .font(PaperFont.font(size: 14, weight: .semibold))
+                }
+                .foregroundColor(isInIsland ? Paper.gold : Paper.ink)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(isInIsland ? Paper.gold.opacity(0.25) : Paper.fillMuted)
+                .cornerRadius(14)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(isInIsland ? Paper.gold : Paper.fillMuted, lineWidth: 1.2)
+                )
+            }
+            .buttonStyle(ScaleButtonStyle())
+        }
+    }
+
+    /// Текст под свечой. По кнопке «Помолиться» он есть всегда: свой или молитва намерения
+    private var shownPrayer: String? {
+        if let own = candle.customPrayer, !own.isEmpty { return own }
+        return isPrayerMode ? candle.intention.defaultPrayer(for: language) : nil
+    }
+
+    private func close() {
+        if let onClose {
+            onClose()
+        } else {
+            dismiss()
+        }
+    }
+
     private func startMeltingSimulation() {
         triggerHaptic(.soft)
         isSimulatingMelting = true

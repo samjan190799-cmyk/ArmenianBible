@@ -12,17 +12,21 @@ struct CandleLiveActivity: Widget {
                 .activitySystemActionForegroundColor(CandleIslandPalette.amberSoft)
         } dynamicIsland: { context in
             DynamicIsland {
+                // Раскрытый остров не выше 160 pt: время стоит под именем, чтобы кнопка поместилась снизу
                 DynamicIslandExpandedRegion(.leading) {
                     IslandCandleView(attributes: context.attributes)
-                        .frame(width: 54, height: 80)
+                        .frame(width: 50, height: 72)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    CandleIslandTitle(attributes: context.attributes, alignment: .center)
+                    VStack(spacing: 5) {
+                        CandleIslandTitle(attributes: context.attributes, alignment: .center)
+                        CandleRemainingText(attributes: context.attributes)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
                         CandleBurnBar(attributes: context.attributes)
-                        CandleRemainingText(attributes: context.attributes)
+                        CandlePrayButton(attributes: context.attributes, fillsWidth: true)
                     }
                     .padding(.top, 4)
                 }

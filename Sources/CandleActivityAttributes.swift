@@ -26,6 +26,20 @@ struct CandleActivityAttributes: ActivityAttributes {
 
     var tier: CandleTier { CandleTier(rawValue: tierRaw) ?? .rewarded }
 
+    /// Ссылка кнопки «Помолиться»: приложение открывает молитву за эту свечу (CandlePrayerRouter)
+    var prayURL: URL {
+        URL(string: "armenianbible://candle?id=\(candleId)") ?? URL(string: "armenianbible://candle")!
+    }
+
+    /// Подпись кнопки. Выводится из языка, а не хранится в активности: так кнопка есть и у свечей, зажжённых до обновления
+    var prayLabel: String {
+        switch localeIdentifier {
+        case "hy": return "Աղոթել"
+        case "ru": return "Помолиться"
+        default: return "Pray"
+        }
+    }
+
     /// Стабильная для свечи «поза» пламени: hashValue у строки меняется от запуска к запуску
     var flameSeed: Double {
         Double(candleId.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) % 9973 })

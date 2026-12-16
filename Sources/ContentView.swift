@@ -804,7 +804,11 @@ struct HomeView: View {
         }
         .onOpenURL { url in
             if url.scheme == "armenianbible" {
-                if url.host == "sanctuary" || url.host == "candle" {
+                if let candleId = CandlePrayerRouter.litCandleId(from: url) {
+                    // Кнопка «Помолиться» на свече в острове и на экране блокировки
+                    triggerHaptic(.soft)
+                    CandlePrayerRouter.shared.open(candleId)
+                } else if url.host == "sanctuary" || url.host == "candle" {
                     triggerHaptic(.soft)
                     manager.activeTabSelection = 0
                     isShowingSanctuary = true

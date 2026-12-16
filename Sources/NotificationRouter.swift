@@ -87,7 +87,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         top.present(controller, animated: true)
     }
 
-    private static func topViewController() -> UIViewController? {
+    static func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return nil }

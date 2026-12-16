@@ -152,10 +152,15 @@ struct CandleLockScreenView: View {
                         .strokeBorder(CandleIslandPalette.amber.opacity(0.28), lineWidth: 1)
                 )
 
-            VStack(alignment: .leading, spacing: 9) {
+            // Карточка на экране блокировки не выше 160 pt, поэтому кнопка стоит в одной строке со временем
+            VStack(alignment: .leading, spacing: 7) {
                 CandleIslandTitle(attributes: attributes)
                 CandleBurnBar(attributes: attributes)
-                CandleRemainingText(attributes: attributes)
+                HStack(spacing: 8) {
+                    CandleRemainingText(attributes: attributes)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    CandlePrayButton(attributes: attributes)
+                }
                 if let line = attributes.prayerLine, !line.isEmpty {
                     Text(line)
                         .font(.system(size: 12, design: .serif))
@@ -166,6 +171,30 @@ struct CandleLockScreenView: View {
                 }
             }
         }
-        .padding(16)
+        .padding(14)
+    }
+}
+
+// MARK: - Кнопка «Помолиться»
+/// Обычная ссылка в приложение: в Live Activity такие работают с iOS 16, App Intents не нужны
+@available(iOS 16.2, *)
+struct CandlePrayButton: View {
+    let attributes: CandleActivityAttributes
+    /// В раскрытом острове кнопка во всю ширину, на экране блокировки — по размеру слова
+    var fillsWidth = false
+
+    var body: some View {
+        Link(destination: attributes.prayURL) {
+            Text(attributes.prayLabel)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(CandleIslandPalette.background)
+                .lineLimit(1)
+                .fixedSize(horizontal: !fillsWidth, vertical: false)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .frame(height: 30)
+                .background(Capsule().fill(CandleIslandPalette.amber))
+                .contentShape(Capsule())
+        }
     }
 }

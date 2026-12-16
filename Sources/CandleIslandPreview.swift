@@ -96,17 +96,18 @@ struct CandleIslandPreviewView: View {
     private func expandedIsland(_ a: CandleActivityAttributes) -> some View {
         VStack(spacing: 6) {
             HStack(alignment: .top) {
-                IslandCandleView(attributes: a).frame(width: 54, height: 80)
+                IslandCandleView(attributes: a).frame(width: 50, height: 72)
                 Spacer(minLength: 0)
-                VStack(spacing: 0) {
-                    Color.clear.frame(width: 100, height: 22)
+                VStack(spacing: 5) {
+                    Color.clear.frame(width: 100, height: 17)
                     CandleIslandTitle(attributes: a, alignment: .center)
+                    CandleRemainingText(attributes: a)
                 }
                 Spacer(minLength: 0)
                 Color.clear.frame(width: 40, height: 40)
             }
             CandleBurnBar(attributes: a)
-            CandleRemainingText(attributes: a)
+            CandlePrayButton(attributes: a, fillsWidth: true)
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 18)
