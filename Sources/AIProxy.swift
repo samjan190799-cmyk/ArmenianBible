@@ -84,7 +84,8 @@ enum AIServerConsent {
     private static func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return nil }
+        // Не ключевое окно напрямую: пока стоит замок Face ID, ключевое — он, а показать надо под ним
+        guard var top = AppLockWindow.contentWindow(in: scene)?.rootViewController else { return nil }
         while let presented = top.presentedViewController {
             top = presented
         }
