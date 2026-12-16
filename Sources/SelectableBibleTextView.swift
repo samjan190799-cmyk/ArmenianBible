@@ -197,11 +197,13 @@ struct SelectableBibleTextView: UIViewRepresentable {
         }
         
         @available(iOS 16.0, *)
-        func textView(_ textView: UITextView, editMenuFor textRange: UITextRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-            let startOffset = textView.offset(from: textView.beginningOfDocument, to: textRange.start)
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            // Подпись метода должна точно совпадать с UITextViewDelegate, иначе UIKit его не вызывает
+            // и пунктов «Маркер» и «Убрать цвет» в меню нет
+            let startOffset = range.location
             var targetVerseNum: Int? = nil
-            
-            if startOffset < textView.textStorage.length {
+
+            if startOffset >= 0, startOffset < textView.textStorage.length {
                 targetVerseNum = textView.textStorage.attribute(NSAttributedString.Key("verseNumber"), at: startOffset, effectiveRange: nil) as? Int
             }
             
