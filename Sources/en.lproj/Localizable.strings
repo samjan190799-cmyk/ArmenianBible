@@ -70,6 +70,10 @@
 "verse_card_style_title" = "Verse of the Day card";
 "verse_card_style_full" = "Photo fills the card";
 "verse_card_style_top" = "Photo on top";
+"home_layout_title" = "Home screen layout";
+"home_layout_list" = "List";
+"home_layout_tiles" = "Tiles";
+"home_layout_hint" = "Sections can be rearranged in the List view.";
 "theme_section_title" = "Accent Color Theme";
 "notification_section_title" = "Spiritual Reminders";
 "notification_section_desc" = "Daily verses, evening prayers, Church feasts, and Bible reading:";

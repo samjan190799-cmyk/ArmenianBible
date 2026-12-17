@@ -13,7 +13,65 @@ struct PomegranateTreeBannerCardView: View {
     @ObservedObject private var treeManager = PomegranateTreeManager.shared
     @Environment(\.colorScheme) private var colorScheme
     
+    private var eyebrowText: String {
+        language == .armenian ? "ՀՈԳԵՎՈՐ ԱՃԻ ՆՌՆԵՆԻ" : (language == .russian ? "ДРЕВО ДУХОВНОГО РОСТА" : "TREE OF SPIRITUAL GROWTH")
+    }
+
+    private var streakText: String {
+        "\(treeManager.daysStreak) " + (language == .armenian ? "օր Խոսքի մեջ" : (language == .russian ? "дн. в Слове" : "days in Word"))
+    }
+
+    private var tasksText: String {
+        "\(treeManager.completedTasks.count)/\(treeManager.todayTasks.count) " + (language == .armenian ? "առաջադրանք" : (language == .russian ? "заданий" : "tasks"))
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    /// Миниатюра дерева на плитке: та же, что в списке, но 52 pt
+    private var tileIcon: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(colorScheme == .light ? AnyShapeStyle(HomeTileParchment.ground) : AnyShapeStyle(Paper.page))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(colorScheme == .light ? HomeTileParchment.border : Paper.hairline, lineWidth: 1)
+                )
+                .frame(width: 52, height: 52)
+
+            PomegranateTreeView(
+                stage: treeManager.currentStage,
+                style: .compact(height: 46),
+                isThirsting: treeManager.isThirstingForDew
+            )
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpenSanctuary) {
+            HomeTileFace(
+                icon: AnyView(tileIcon),
+                eyebrow: eyebrowText,
+                title: treeManager.currentStage.title(for: language),
+                subtitle: streakText + " · " + tasksText,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary
+            )
+        }
+        .onAppear {
+            treeManager.refreshTasksForToday()
+            treeManager.refreshDewAndStreakStatus()
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenSanctuary()
         } label: {
@@ -39,7 +97,7 @@ struct PomegranateTreeBannerCardView: View {
                 // 2. Информация о ступени духовного роста и плодах
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(language == .armenian ? "ՀՈԳԵՎՈՐ ԱՃԻ ՆՌՆԵՆԻ" : (language == .russian ? "ДРЕВО ДУХОВНОГО РОСТА" : "TREE OF SPIRITUAL GROWTH"))
+                        Text(eyebrowText)
                             .font(PaperFont.font(size: 10, weight: .semibold))
                             .foregroundColor(Paper.cinnabar)
                             .tracking(1.2)
@@ -76,7 +134,7 @@ struct PomegranateTreeBannerCardView: View {
                         .lineLimit(1)
                     
                     HStack(spacing: 6) {
-                        Text("\(treeManager.daysStreak) " + (language == .armenian ? "օր Խոսքի մեջ" : (language == .russian ? "дн. в Слове" : "days in Word")))
+                        Text(streakText)
                             .font(PaperFont.font(size: 12))
                             .foregroundColor(Paper.inkSecondary)
                         
@@ -88,7 +146,7 @@ struct PomegranateTreeBannerCardView: View {
                             Image(systemName: "checklist")
                                 .font(.system(size: 9))
                                 .foregroundColor(Paper.cinnabar)
-                            Text("\(treeManager.completedTasks.count)/\(treeManager.todayTasks.count) " + (language == .armenian ? "առաջադրանք" : (language == .russian ? "заданий" : "tasks")))
+                            Text(tasksText)
                                 .font(PaperFont.font(size: 12, weight: .medium))
                                 .foregroundColor(Paper.cinnabar)
                         }

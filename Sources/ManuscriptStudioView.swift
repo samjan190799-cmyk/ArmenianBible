@@ -1363,7 +1363,68 @@ struct ManuscriptBannerCardView: View {
         return library.activeVolume > 1 ? ManuscriptText.volume(library.activeVolume, language) + " · " + status : status
     }
 
+    private var eyebrowText: String {
+        ManuscriptText.pick(language, hy: "ՁԵՌԱԳԻՐ", ru: "РУКОПИСЬ", en: "MANUSCRIPT")
+    }
+
+    private var titleText: String {
+        ManuscriptText.pick(language, hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran")
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    /// Миниатюра первого листа на плитке: та же, что в списке, но 52 pt
+    private var tileIcon: some View {
+        let inner: CGFloat = 44
+        return ZStack {
+            if colorScheme == .light {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(HomeTileParchment.ground)
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
+                    .frame(width: 52, height: 52)
+            } else {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(ManuscriptPalette.color(0x15100B))
+                    .frame(width: 52, height: 52)
+            }
+            if let page = thumbnailPage {
+                ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
+                    .scaleEffect(inner / ManuscriptGeometry.size.height)
+                    .frame(width: ManuscriptGeometry.size.width * inner / ManuscriptGeometry.size.height, height: inner)
+                    .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
+            }
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: {
+            if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
+        }) {
+            HomeTileFace(
+                icon: AnyView(tileIcon),
+                eyebrow: eyebrowText,
+                title: titleText,
+                subtitle: subtitle,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary
+            )
+        }
+        .onAppear {
+            if samplePage == nil {
+                samplePage = ManuscriptPool.curatedPages(language: language, excluding: [], count: 1).first
+            }
+        }
+    }
+
+    private var listBody: some View {
         HStack(spacing: 10) {
             Button {
                 if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
@@ -1390,7 +1451,7 @@ struct ManuscriptBannerCardView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
-                            Text(ManuscriptText.pick(language, hy: "ՁԵՌԱԳԻՐ", ru: "РУКОПИСЬ", en: "MANUSCRIPT"))
+                            Text(eyebrowText)
                                 .font(PaperFont.font(size: 10, weight: .semibold))
                                 .foregroundColor(Paper.cinnabar)
                                 .tracking(1.2)
@@ -1410,7 +1471,7 @@ struct ManuscriptBannerCardView: View {
                                     .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 0.8))
                             }
                         }
-                        Text(ManuscriptText.pick(language, hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran"))
+                        Text(titleText)
                             .font(PaperFont.font(size: 17, weight: .semibold))
                             .foregroundColor(primaryTextColor)
                             .lineLimit(1)

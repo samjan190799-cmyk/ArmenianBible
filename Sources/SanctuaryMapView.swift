@@ -506,7 +506,47 @@ struct SanctuaryMapBannerCardView: View {
 
     @ObservedObject private var subscription = SubscriptionManager.shared
 
+    private var eyebrowText: String {
+        language.pick(hy: "ՍՐԲԱՎԱՅՐԵՐԻ ՔԱՐՏԵԶ", ru: "КАРТА СВЯТЫНЬ", en: "SANCTUARY MAP")
+    }
+
+    private var titleText: String {
+        language.pick(hy: "Վանքեր և եկեղեցիներ", ru: "Монастыри и храмы Армении", en: "Monasteries and churches of Armenia")
+    }
+
+    private var subtitleText: String {
+        language.pick(
+                        hy: "Պատմություն, տոներ և համարներ յուրաքանչյուր վայրի համար",
+                        ru: "История, праздники и стихи для каждого места",
+                        en: "History, feasts and verses for every place"
+                    )
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpen) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .map, side: 52)),
+                eyebrow: eyebrowText,
+                title: titleText,
+                subtitle: subtitleText,
+                badge: subscription.isPremium ? nil : "PREMIUM",
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: secondaryAccentColor
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpen()
         } label: {
@@ -515,7 +555,7 @@ struct SanctuaryMapBannerCardView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(language.pick(hy: "ՍՐԲԱՎԱՅՐԵՐԻ ՔԱՐՏԵԶ", ru: "КАРТА СВЯТЫНЬ", en: "SANCTUARY MAP"))
+                        Text(eyebrowText)
                             .font(PaperFont.font(size: 10, weight: .semibold))
                             .foregroundColor(Paper.cinnabar)
                             .tracking(1.2)
@@ -528,16 +568,12 @@ struct SanctuaryMapBannerCardView: View {
                                 .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
                         }
                     }
-                    Text(language.pick(hy: "Վանքեր և եկեղեցիներ", ru: "Монастыри и храмы Армении", en: "Monasteries and churches of Armenia"))
+                    Text(titleText)
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(primaryTextColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Text(language.pick(
-                        hy: "Պատմություն, տոներ և համարներ յուրաքանչյուր վայրի համար",
-                        ru: "История, праздники и стихи для каждого места",
-                        en: "History, feasts and verses for every place"
-                    ))
+                    Text(subtitleText)
                     .font(PaperFont.font(size: 13))
                     .foregroundColor(secondaryAccentColor)
                     .lineLimit(2)

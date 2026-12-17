@@ -46,7 +46,31 @@ struct HomeFeatureCard: View {
     let secondaryTextColor: Color
     let onOpen: () -> Void
 
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpen) {
+            HomeTileFace(
+                icon: AnyView(HomeSymbolTile(symbol: symbol, side: 52)),
+                eyebrow: label,
+                eyebrowColor: labelColor,
+                title: title,
+                subtitle: subtitle,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: secondaryTextColor
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpen()
         } label: {

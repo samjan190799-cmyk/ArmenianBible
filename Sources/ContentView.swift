@@ -310,6 +310,8 @@ struct HomeView: View {
     @State private var verseBackdrop: QuoteBackdropChoice? = nil
     @State private var verseBackdropKey: String? = nil
     @AppStorage(VerseCardStyle.storageKey) private var verseCardStyleRaw: String = ""
+    /// Список или плитки (HomeTilesLayout.swift): выбор в Настройках
+    @AppStorage(HomeLayoutStyle.storageKey) private var homeLayoutRaw: String = ""
     @State private var isHeartBouncing = false
     @State private var isSparkBurstActive = false
     @State private var cardFlipAngle: Double = 0.0
@@ -673,9 +675,16 @@ struct HomeView: View {
                     Spacer()
                         .frame(height: 6)
                     
-                    // Разделы переставляются за ручку (три точки в углу карточки): HomeSectionReorder.swift
-                    HomeReorderableSections(language: manager.appLanguage, isReordering: $isReorderingSections) { section in
-                        sectionCard(section)
+                    if HomeLayoutStyle.resolved(homeLayoutRaw) == .tiles {
+                        // Плитки: те же разделы в том же порядке, по две в ряд (HomeTilesLayout.swift). Переставлять можно в списке
+                        HomeTilesGrid { section in
+                            sectionCard(section)
+                        }
+                    } else {
+                        // Разделы переставляются за ручку (три точки в углу карточки): HomeSectionReorder.swift
+                        HomeReorderableSections(language: manager.appLanguage, isReordering: $isReorderingSections) { section in
+                            sectionCard(section)
+                        }
                     }
                 }
                 .padding(.bottom, 30)
@@ -1301,7 +1310,29 @@ struct NarekatsiBannerCardView: View {
         return "narekatsi_subtitle".localized(for: language)
     }
     
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpenNarek) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .narek, side: 52)),
+                title: "narekatsi_title".localized(for: language),
+                subtitle: subtitleText,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: secondaryAccentColor
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenNarek()
         } label: {
@@ -1351,7 +1382,42 @@ struct PrayerSanctuaryBannerCardView: View {
     
     @ObservedObject private var candleManager = CandleManager.shared
     
+    private var giftBadgeText: String {
+        language == .armenian ? "ԱՆՎՃԱՐ" : (language == .russian ? "ДАР" : "FREE")
+    }
+
+    private var titleText: String {
+        language == .armenian ? "Տաճարային մոմավառություն" : (language == .russian ? "Храмовая свеча и молитва" : "Sanctuary prayer candle")
+    }
+
+    private var subtitleText: String {
+        language == .armenian ? "Վառեք մոմ հարազատների առողջության կամ հոգու համար" : (language == .russian ? "Зажгите свечу о здравии или упокоении близких" : "Light a candle for health, peace, or memory")
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpenSanctuary) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .candles, side: 52)),
+                title: titleText,
+                subtitle: subtitleText,
+                badge: candleManager.hasUsedDailyFreeCandle ? nil : giftBadgeText,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenSanctuary()
         } label: {
@@ -1361,7 +1427,7 @@ struct PrayerSanctuaryBannerCardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     // Плитка заняла место по ширине: отметка о бесплатной свече стоит над названием, а не рядом с ним
                     if !candleManager.hasUsedDailyFreeCandle {
-                        Text(language == .armenian ? "ԱՆՎՃԱՐ" : (language == .russian ? "ДАР" : "FREE"))
+                        Text(giftBadgeText)
                             .font(PaperFont.font(size: 9, weight: .semibold))
                             .tracking(0.8)
                             .foregroundColor(Paper.gold)
@@ -1372,13 +1438,13 @@ struct PrayerSanctuaryBannerCardView: View {
                             )
                     }
 
-                    Text(language == .armenian ? "Տաճարային մոմավառություն" : (language == .russian ? "Храмовая свеча и молитва" : "Sanctuary prayer candle"))
+                    Text(titleText)
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(primaryTextColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
 
-                    Text(language == .armenian ? "Վառեք մոմ հարազատների առողջության կամ հոգու համար" : (language == .russian ? "Зажгите свечу о здравии или упокоении близких" : "Light a candle for health, peace, or memory"))
+                    Text(subtitleText)
                         .font(PaperFont.font(size: 13))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(2)
@@ -1421,7 +1487,52 @@ struct ChurchFeastsBannerCardView: View {
         ChurchCalendarService.shared.fastDay(on: Date())
     }
     
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    /// Название на плитке: праздник сегодня, иначе пост сегодня, иначе общее название календаря
+    private var tileTitle: String {
+        if let today = todayFeast {
+            return today.title(for: language)
+        }
+        if let fast = todayFast {
+            return fast.kind.title(for: language)
+        }
+        return "church_calendar_title".localized(for: language)
+    }
+
+    private var tileSubtitle: String {
+        if let today = todayFeast {
+            return today.formattedDate(for: language) + ((today.isFasting || todayFast != nil) ? " • " + "fasting_day_badge".localized(for: language) : "")
+        }
+        if let next = nextDaghavar {
+            return "\(next.feast.title(for: language)) • \(next.daysLeft) " + "days_left_format".localized(for: language)
+        }
+        return "church_calendar_subtitle".localized(for: language)
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpenCalendar) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .calendar, side: 52)),
+                eyebrow: (todayFeast != nil || todayFast != nil) ? "today_badge".localized(for: language) : nil,
+                eyebrowColor: todayFeast != nil ? Paper.cinnabar : Paper.plum,
+                title: tileTitle,
+                subtitle: tileSubtitle,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.gold
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenCalendar()
         } label: {
@@ -1532,7 +1643,40 @@ struct PremiumPromoBannerCardView: View {
     let isPremium: Bool
     let onOpenPaywall: () -> Void
     
+    private var titleText: String {
+        isPremium ? language.pick(hy: "Premium ակտիվ է", ru: "Premium активен", en: "Premium is active") : "Luys Premium"
+    }
+
+    private var subtitleText: String {
+        isPremium
+                         ? language.pick(hy: "Նարեկացին ֆոնում և AI-ն ապաբլոկավորված են", ru: "Нарекаци в фоне и ИИ разблокированы", en: "Narekatsi in the background and AI are unlocked")
+                         : language.pick(hy: "Նարեկացին ֆոնում և անսահմանափակ AI", ru: "Нарекаци в фоне и безлимитный ИИ", en: "Background Narekatsi and unlimited AI")
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(isWide: true, rim: Paper.gold.opacity(0.45), onOpen: onOpenPaywall) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .premium, side: 52)),
+                title: titleText,
+                subtitle: subtitleText,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary,
+                isWide: true
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenPaywall()
         } label: {
@@ -1541,14 +1685,12 @@ struct PremiumPromoBannerCardView: View {
                 HomeArtTile(art: .premium)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isPremium ? language.pick(hy: "Premium ակտիվ է", ru: "Premium активен", en: "Premium is active") : "Luys Premium")
+                    Text(titleText)
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(primaryTextColor)
                         .lineLimit(1)
 
-                    Text(isPremium
-                         ? language.pick(hy: "Նարեկացին ֆոնում և AI-ն ապաբլոկավորված են", ru: "Нарекаци в фоне и ИИ разблокированы", en: "Narekatsi in the background and AI are unlocked")
-                         : language.pick(hy: "Նարեկացին ֆոնում և անսահմանափակ AI", ru: "Нарекаци в фоне и безлимитный ИИ", en: "Background Narekatsi and unlimited AI"))
+                    Text(subtitleText)
                         .font(PaperFont.font(size: 13))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(1)

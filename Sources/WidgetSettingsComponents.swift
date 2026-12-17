@@ -118,7 +118,30 @@ struct BibleQuizCardView: View {
     let primaryTextColor: Color
     let onStartQuiz: () -> Void
     
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onStartQuiz) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .quiz, side: 52)),
+                title: "quiz_title".localized(for: language),
+                subtitle: "quiz_card_subtitle".localized(for: language),
+                badge: bestScore > 0 ? "★ \(bestScore)" : nil,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onStartQuiz()
         } label: {
@@ -462,7 +485,37 @@ struct ReadingPlanBannerCardView: View {
     
     @ObservedObject private var planManager = ReadingPlanManager.shared
     
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileSubtitle: String {
+        if let plan = planManager.activePlan,
+           let day = planManager.nextIncompleteDay(for: plan.id) {
+            return "\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))"
+        }
+        return "reading_plan_card_hint".localized(for: language)
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpenPlans) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .plan, side: 52)),
+                title: "\(planManager.currentStreak) \("streak_days_suffix".localized(for: language))",
+                subtitle: tileSubtitle,
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: Paper.inkSecondary
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpenPlans()
         } label: {

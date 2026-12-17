@@ -70,6 +70,10 @@
 "verse_card_style_title" = "Օրվա տողի քարտը";
 "verse_card_style_full" = "Նկարը՝ ամբողջ քարտով";
 "verse_card_style_top" = "Նկարը՝ վերևում";
+"home_layout_title" = "Գլխավոր էկրանի տեսքը";
+"home_layout_list" = "Ցանկ";
+"home_layout_tiles" = "Սալիկներ";
+"home_layout_hint" = "Բաժինները կարելի է տեղափոխել «Ցանկ» տեսքում:";
 "theme_section_title" = "Գունային թեմա";
 "notification_section_title" = "Հոգևոր հիշեցումներ";
 "notification_section_desc" = "Օրվա համարներ, երեկոյան աղոթքներ, Եկեղեցու տոներ և Աստվածաշնչի ընթերցում:";

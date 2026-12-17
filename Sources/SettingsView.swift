@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State var selectedTheme: AccentColorTheme = .cinnabar
     @State var selectedAppearanceMode: AppAppearanceMode = .dark
     @AppStorage(VerseCardStyle.storageKey) var verseCardStyleRaw: String = ""
+    @AppStorage(HomeLayoutStyle.storageKey) var homeLayoutRaw: String = ""
     @State var selectedWidgetLanguage: WidgetLanguage = .followApp
     @State var selectedWidgetStyle: WidgetVisualStyle = .posterFrame
     @State var selectedLockCategory: LockScreenCategory = .pearls
@@ -164,6 +165,7 @@ struct SettingsView: View {
                     SettingsSectionItem(id: "language", view: AnyView(appLanguageSection), isFlat: true),
                     SettingsSectionItem(id: "appearance", view: AnyView(appearanceModeSection), isFlat: true),
                     SettingsSectionItem(id: "verseCard", view: AnyView(verseCardStyleSection), isFlat: true),
+                    SettingsSectionItem(id: "homeLayout", view: AnyView(homeLayoutSection), isFlat: true),
                     SettingsSectionItem(id: "theme", view: AnyView(colorThemeSection), isFlat: true),
                     SettingsSectionItem(id: "icon", view: AnyView(appIconSection), isFlat: true)
                 ]
@@ -920,6 +922,55 @@ struct SettingsView: View {
         .padding(.horizontal, 4)
     }
 
+    /// Вид Главной: список (как был) или квадратные плитки по две в ряд
+    @ViewBuilder
+    var homeLayoutSection: some View {
+        let current = HomeLayoutStyle.resolved(homeLayoutRaw)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("home_layout_title".localized(for: selectedLanguage))
+                .font(PaperFont.font(size: 15, weight: .semibold))
+                .foregroundColor(primaryTextColor)
+
+            HStack(spacing: 12) {
+                ForEach(HomeLayoutStyle.allCases) { style in
+                    let isSelected = current == style
+                    Button {
+                        Haptics.impact(.light)
+                        homeLayoutRaw = style.rawValue
+                    } label: {
+                        VStack(spacing: 8) {
+                            HomeLayoutSample(style: style)
+                            Text(style.localizedName(for: selectedLanguage))
+                                .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .regular))
+                                .foregroundColor(isSelected ? primaryTextColor : Paper.inkSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(isSelected ? Paper.fillMuted : Paper.fillSubtle)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(isSelected ? Paper.gold : Paper.hairline, lineWidth: isSelected ? 1.5 : 1)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            Text("home_layout_hint".localized(for: selectedLanguage))
+                .font(PaperFont.font(size: 12))
+                .foregroundColor(Paper.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+    }
+
     @ViewBuilder
     var colorThemeSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1090,6 +1141,65 @@ struct SettingsView: View {
         .padding(.horizontal, 4)
     }
     
+}
+
+// MARK: - Набросок Главной для настроек: строки списком или квадратные плитки
+private struct HomeLayoutSample: View {
+    let style: HomeLayoutStyle
+
+    private var tileFill: Color { Paper.fillMuted }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        Group {
+            if style == .list {
+                VStack(spacing: 6) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(Paper.gold.opacity(0.7))
+                                .frame(width: 14, height: 14)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Capsule().fill(Paper.inkSecondary).frame(width: 40, height: 3)
+                                Capsule().fill(Paper.inkTertiary).frame(width: 28, height: 3)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(height: 20)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(tileFill))
+                    }
+                }
+                .padding(8)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        HStack(spacing: 6) {
+                            ForEach(0..<2, id: \.self) { _ in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .fill(Paper.gold.opacity(0.7))
+                                        .frame(width: 12, height: 12)
+                                    Spacer(minLength: 0)
+                                    Capsule().fill(Paper.inkSecondary).frame(width: 30, height: 3)
+                                    Capsule().fill(Paper.inkTertiary).frame(width: 22, height: 3)
+                                }
+                                .padding(6)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(tileFill))
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+            }
+        }
+        .frame(width: 96, height: 88)
+        .background(Paper.sheet)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Paper.hairline, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
 }
 
 // MARK: - Набросок карточки стиха для настроек: где фото, а где стих

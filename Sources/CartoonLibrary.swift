@@ -96,7 +96,33 @@ struct CartoonsBannerCardView: View {
 
     private var stories: [CartoonStory] { CartoonCatalog.all }
 
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        let fresh = progress.newest(in: stories)
+        let latest = stories.max(by: { $0.release < $1.release })
+        let shown = fresh ?? latest
+        return HomeTileButton(onOpen: onOpen) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: shown?.tile ?? .nativity, side: 52)),
+                eyebrow: kicker(isNew: fresh != nil),
+                title: CartoonCatalog.title(language),
+                subtitle: subtitle(fresh: fresh),
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: secondaryAccentColor
+            )
+        }
+    }
+
+    private var listBody: some View {
         let fresh = progress.newest(in: stories)
         let latest = stories.max(by: { $0.release < $1.release })
         let shown = fresh ?? latest

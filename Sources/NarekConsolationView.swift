@@ -521,7 +521,47 @@ struct NarekConsolationBannerCardView: View {
 
     @ObservedObject private var subscription = SubscriptionManager.shared
 
+    private var eyebrowText: String {
+        language.pick(hy: "ՆԱՐԵԿԸ ՄԽԻԹԱՐՈՒՄ Է", ru: "НАРЕК УТЕШАЕТ", en: "NAREK CONSOLES")
+    }
+
+    private var titleText: String {
+        language.pick(hy: "Ասացեք, ինչ կա սրտում", ru: "Скажите, что на сердце", en: "Tell what is on your heart")
+    }
+
+    private var subtitleText: String {
+        language.pick(
+                        hy: "Կգտնենք ձեզ համար աղոթք Նարեկացու ոգով",
+                        ru: "Найдём для вас молитву в духе Нарекаци",
+                        en: "We will find a prayer in the spirit of Narekatsi for you"
+                    )
+    }
+
+    @Environment(\.homeTileMode) private var tileMode
+
     var body: some View {
+        if tileMode {
+            tileBody
+        } else {
+            listBody
+        }
+    }
+
+    private var tileBody: some View {
+        HomeTileButton(onOpen: onOpen) {
+            HomeTileFace(
+                icon: AnyView(HomeArtTile(art: .consolation, side: 52)),
+                eyebrow: eyebrowText,
+                title: titleText,
+                subtitle: subtitleText,
+                badge: subscription.isPremium ? nil : "PREMIUM",
+                primaryTextColor: primaryTextColor,
+                secondaryTextColor: secondaryAccentColor
+            )
+        }
+    }
+
+    private var listBody: some View {
         Button {
             onOpen()
         } label: {
@@ -530,7 +570,7 @@ struct NarekConsolationBannerCardView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(language.pick(hy: "ՆԱՐԵԿԸ ՄԽԻԹԱՐՈՒՄ Է", ru: "НАРЕК УТЕШАЕТ", en: "NAREK CONSOLES"))
+                        Text(eyebrowText)
                             .font(PaperFont.font(size: 10, weight: .semibold))
                             .foregroundColor(Paper.cinnabar)
                             .tracking(1.2)
@@ -543,16 +583,12 @@ struct NarekConsolationBannerCardView: View {
                                 .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
                         }
                     }
-                    Text(language.pick(hy: "Ասացեք, ինչ կա սրտում", ru: "Скажите, что на сердце", en: "Tell what is on your heart"))
+                    Text(titleText)
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(primaryTextColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    Text(language.pick(
-                        hy: "Կգտնենք ձեզ համար աղոթք Նարեկացու ոգով",
-                        ru: "Найдём для вас молитву в духе Нарекаци",
-                        en: "We will find a prayer in the spirit of Narekatsi for you"
-                    ))
+                    Text(subtitleText)
                     .font(PaperFont.font(size: 13))
                     .foregroundColor(secondaryAccentColor)
                     .lineLimit(2)
