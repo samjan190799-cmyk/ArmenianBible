@@ -15,7 +15,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.23"
+        CFBundleShortVersionString: "4.3.24"
         CFBundlePackageType: APPL
         CFBundleExecutable: ArmenianBible
         ITSAppUsesNonExemptEncryption: "NO"
@@ -105,7 +105,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible.watchkitapp
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.23"
+        CFBundleShortVersionString: "4.3.24"
         CFBundlePackageType: APPL
         CFBundleExecutable: LuysWatch
         ITSAppUsesNonExemptEncryption: "NO"
@@ -150,7 +150,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible.watchkitapp.complications
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.23"
+        CFBundleShortVersionString: "4.3.24"
         CFBundlePackageType: XPC!
         CFBundleExecutable: LuysWatchComplications
         NSExtension:
@@ -214,7 +214,7 @@ targets:
         CFBundleDisplayName: BibleWidget
         CFBundleIdentifier: com.samvel.armenianbible.BibleWidget
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.23"
+        CFBundleShortVersionString: "4.3.24"
         CFBundlePackageType: XPC!
         CFBundleExecutable: BibleWidget
         UIAppFonts:
