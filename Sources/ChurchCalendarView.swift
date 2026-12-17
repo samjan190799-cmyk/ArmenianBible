@@ -201,7 +201,7 @@ struct ChurchCalendarView: View {
                                         selectedCategory = isSelected ? nil : cat
                                     } label: {
                                         HStack(spacing: 5) {
-                                            Image(systemName: cat.icon)
+                                            Image(appSymbol: cat.icon, size: 11)
                                                 .font(.system(size: 11, weight: .semibold))
                                             Text(cat.localizedTitle(for: manager.appLanguage))
                                                 .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))
@@ -300,7 +300,7 @@ struct ChurchCalendarView: View {
             .navigationTitle("church_calendar_title".localized(for: manager.appLanguage))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         dismiss()
                     } label: {
@@ -453,7 +453,7 @@ struct ChurchFeastCardView: View {
             HStack(alignment: .center, spacing: 6) {
                 // Иконка и категория
                 HStack(spacing: 4) {
-                    Image(systemName: feast.type.icon)
+                    Image(appSymbol: feast.type.icon, size: 10)
                         .font(.system(size: 10, weight: .semibold))
                     Text(feast.type.localizedTitle(for: language))
                         .font(PaperFont.font(size: 11, weight: .semibold))
@@ -695,7 +695,7 @@ struct FeastMeaningSheetView: View {
                 VStack(spacing: 16) {
                     // MARK: - Шапка праздника
                     VStack(spacing: 8) {
-                        Image(systemName: feast.type.icon)
+                        Image(appSymbol: feast.type.icon, size: 34)
                             .font(.system(size: 34, weight: .semibold))
                             .foregroundColor(feast.type.color)
                             .padding(.bottom, 2)
@@ -911,7 +911,7 @@ struct FeastMeaningSheetView: View {
             .navigationTitle("feast_meaning_title".localized(for: language))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         dismiss()
                     } label: {

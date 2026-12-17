@@ -398,7 +398,7 @@ struct CandleSystemSmallView: View {
                         .padding(.horizontal, 6)
                     
                     HStack(spacing: 3) {
-                        Image(systemName: candle.intention.icon)
+                        Image(appSymbol: candle.intention.icon, size: 8)
                             .font(.system(size: 8))
                         Text(candle.intention.title(for: entry.language))
                             .font(.system(size: 9, weight: .medium))
@@ -528,7 +528,7 @@ struct CandleSystemMediumView: View {
                             Spacer()
                             
                             HStack(spacing: 3) {
-                                Image(systemName: candle.intention.icon)
+                                Image(appSymbol: candle.intention.icon, size: 8)
                                     .font(.system(size: 8))
                                 Text(candle.intention.title(for: entry.language))
                                     .font(.system(size: 9, weight: .bold))

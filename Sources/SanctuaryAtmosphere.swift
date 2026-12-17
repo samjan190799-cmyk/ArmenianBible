@@ -197,7 +197,8 @@ struct SacredTabBarFade: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(
             GeometryReader { proxy in
-                let inset = proxy.safeAreaInsets.bottom
+                // Панель спрятана (открыта глава Библии): внизу только полоска жеста, текст под ней не затемняем
+                let inset = proxy.safeAreaInsets.bottom > 40 ? proxy.safeAreaInsets.bottom : 0
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     LinearGradient(

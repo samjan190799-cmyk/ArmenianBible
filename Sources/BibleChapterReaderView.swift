@@ -73,6 +73,8 @@ struct BibleChapterReaderView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // Пока читают главу, нижнее меню не закрывает текст; оно возвращается вместе с выходом к списку книг
+        .toolbar(.hidden, for: .tabBar)
         .onAppear {
             // Открытие главы место остановки не меняет: оно запишется, когда человек начнёт читать
             currentChapterIndex = initialChapter - 1
@@ -216,11 +218,7 @@ struct BibleChapterReaderView: View {
         .sheet(isPresented: $showingChapterSheet) {
             VStack(spacing: 0) {
                 // Заголовок шторки выбора глав
-                HStack {
-                    Text("\(book.name)")
-                        .font(PaperFont.font(size: 21, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
+                HStack(spacing: 12) {
                     Button {
                         showingChapterSheet = false
                     } label: {
@@ -228,6 +226,10 @@ struct BibleChapterReaderView: View {
                             .font(.system(size: 24))
                             .foregroundColor(Paper.inkSecondary)
                     }
+                    Text("\(book.name)")
+                        .font(PaperFont.font(size: 21, weight: .semibold))
+                        .foregroundColor(Paper.ink)
+                    Spacer()
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 24)

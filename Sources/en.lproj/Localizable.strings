@@ -122,7 +122,7 @@
 /* AI Guide screen */
 "ai_guide_title" = "Spiritual Guide";
 "ai_guide_subtitle" = "Ask any question about life, faith, or trials — AI will find answers in the Holy Bible.";
-"ai_placeholder_prompt" = "Ask your question (e.g. how to overcome fear?)...";
+"ai_placeholder_prompt" = "Ask your question...";
 "button_ask_ai" = "Ask AI";
 "suggested_questions_title" = "Frequent questions:";
 "ai_searching_answer" = "AI is searching for answers in the Scriptures...";

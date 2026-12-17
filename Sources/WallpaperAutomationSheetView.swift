@@ -97,7 +97,7 @@ struct WallpaperAutomationSheetView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         triggerHaptic(.light)
                         dismiss()

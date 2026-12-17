@@ -272,7 +272,7 @@ struct SheetBookCoverContentView: View {
             VStack(spacing: 10) {
                 Spacer()
                 
-                Image(systemName: "cross.fill")
+                Image(appSymbol: "cross.fill", size: 30)
                     .font(.system(size: 30))
                     .foregroundColor(edition.accentColor)
                     .shadow(color: edition.accentColor.opacity(0.4), radius: 3)

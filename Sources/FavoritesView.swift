@@ -183,7 +183,7 @@ struct FavoritesView: View {
                                     }
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: tag.symbol)
+                                        Image(appSymbol: tag.symbol, size: 11)
                                             .font(.system(size: 11))
                                         Text(tag.localizedTitle(for: manager.appLanguage))
                                             .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))
@@ -639,7 +639,7 @@ struct AnnotationCardView: View {
                 HStack(spacing: 6) {
                     ForEach(annotation.tags) { tag in
                         HStack(spacing: 3) {
-                            Image(systemName: tag.symbol)
+                            Image(appSymbol: tag.symbol, size: 10)
                                 .font(.system(size: 10))
                             Text(tag.localizedTitle(for: language))
                                 .font(PaperFont.font(size: 10.5, weight: .semibold))
@@ -757,7 +757,7 @@ struct FavoriteCardView: View {
             HStack(spacing: 6) {
                 ForEach(VerseTag.suggested(for: item)) { tag in
                     HStack(spacing: 3) {
-                        Image(systemName: tag.symbol)
+                        Image(appSymbol: tag.symbol, size: 10)
                             .font(.system(size: 10))
                         Text(tag.localizedTitle(for: language))
                             .font(PaperFont.font(size: 10.5, weight: .semibold))

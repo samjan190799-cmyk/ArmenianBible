@@ -48,7 +48,7 @@ private struct FaithBasicsTile: View {
                 .fill(Paper.gold.opacity(0.12))
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Paper.gold.opacity(0.35), lineWidth: 1)
-            Image(systemName: symbol)
+            Image(appSymbol: symbol, size: side * 0.42)
                 .font(.system(size: side * 0.42, weight: .semibold))
                 .foregroundColor(Paper.gold)
         }

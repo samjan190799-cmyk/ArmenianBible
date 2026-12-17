@@ -127,7 +127,7 @@ struct ExplanationView: View {
                     } else if !explanationText.isEmpty {
                         VStack(alignment: .leading, spacing: 16) {
                             HStack {
-                                Image(systemName: "cross.fill")
+                                Image(appSymbol: "cross.fill", size: 14)
                                     .font(.system(size: 14))
                                     .foregroundColor(secondaryAccentColor)
                                 Text("explain_title".localized(for: manager.appLanguage))

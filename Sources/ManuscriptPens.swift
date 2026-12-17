@@ -313,11 +313,7 @@ struct ManuscriptPenSheet: View {
         ZStack {
             PaperBackground()
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text(language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen"))
-                        .font(PaperFont.font(size: 20, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
+                HStack(spacing: 12) {
                     Button {
                         dismiss()
                     } label: {
@@ -326,6 +322,10 @@ struct ManuscriptPenSheet: View {
                             .foregroundColor(Paper.inkTertiary)
                     }
                     .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
+                    Text(language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen"))
+                        .font(PaperFont.font(size: 20, weight: .semibold))
+                        .foregroundColor(Paper.ink)
+                    Spacer()
                 }
 
                 ScrollView {

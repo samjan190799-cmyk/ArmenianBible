@@ -286,7 +286,7 @@ struct BibleSingleChapterView: View {
                                                     if !ann.tags.isEmpty {
                                                         HStack(spacing: 4) {
                                                             ForEach(ann.tags) { tag in
-                                                                Image(systemName: tag.symbol)
+                                                                Image(appSymbol: tag.symbol, size: 10)
                                                                     .font(.system(size: 10))
                                                                     .foregroundColor(tag.color)
                                                             }

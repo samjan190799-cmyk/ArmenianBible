@@ -117,7 +117,7 @@ struct SanctuaryMapView: View {
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(Paper.ink)
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         dismiss()
                     } label: {
@@ -230,7 +230,7 @@ struct SanctuaryMapView: View {
                         HStack(spacing: 12) {
                             ZStack {
                                 Circle().fill(Paper.gold.opacity(0.12))
-                                Image(systemName: "cross")
+                                Image(appSymbol: "cross", size: 14)
                                     .font(.system(size: 14, weight: .light))
                                     .foregroundColor(Paper.gold)
                             }
@@ -478,7 +478,7 @@ struct SanctuaryPin: View {
                     .frame(width: isSelected ? 36 : 28, height: isSelected ? 36 : 28)
                     .overlay(Circle().strokeBorder(Paper.gold, lineWidth: isSelected ? 2 : 1.5))
                     .shadow(color: Paper.shadow, radius: 4, y: 2)
-                Image(systemName: "cross.fill")
+                Image(appSymbol: "cross.fill", size: isSelected ? 15 : 11)
                     .font(.system(size: isSelected ? 15 : 11, weight: .regular))
                     .foregroundColor(isSelected ? Paper.onAccent : Paper.gold)
             }

@@ -86,11 +86,7 @@ struct AIMemoryView: View {
     // MARK: - Части экрана
 
     private var headerView: some View {
-        HStack {
-            Text(t("ai_memory_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
+        HStack(spacing: 12) {
             Button {
                 dismiss()
             } label: {
@@ -104,6 +100,10 @@ struct AIMemoryView: View {
             }
             .buttonStyle(ScaleButtonStyle())
             .accessibilityLabel(Text(t("alert_cancel_button")))
+            Text(t("ai_memory_title"))
+                .font(PaperFont.font(size: 20, weight: .semibold))
+                .foregroundColor(Paper.ink)
+            Spacer()
         }
         .padding(.horizontal, 16)
         .padding(.top, 16)

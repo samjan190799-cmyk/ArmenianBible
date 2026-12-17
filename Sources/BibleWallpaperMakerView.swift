@@ -427,12 +427,16 @@ struct BibleWallpaperMakerView: View {
                                         triggerHaptic(.light)
                                         selectedDecor = decor
                                     } label: {
-                                        Label(decor.title(for: manager.appLanguage), systemImage: decor.icon)
+                                        Label {
+                                            Text(decor.title(for: manager.appLanguage))
+                                        } icon: {
+                                            Image(appSymbol: decor.icon, size: 17)
+                                        }
                                     }
                                 }
                             } label: {
                                 HStack(spacing: 6) {
-                                    Image(systemName: selectedDecor.icon)
+                                    Image(appSymbol: selectedDecor.icon, size: 12)
                                         .font(.system(size: 12))
                                     Text(selectedDecor.title(for: manager.appLanguage))
                                         .font(PaperFont.font(size: 12, weight: .semibold))
@@ -513,7 +517,7 @@ struct BibleWallpaperMakerView: View {
             .navigationTitle("wallpaper_maker_title".localized(for: manager.appLanguage))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         triggerHaptic(.light)
                         isShowingAutomationSheet = true
@@ -527,7 +531,7 @@ struct BibleWallpaperMakerView: View {
                     }
                 }
                 
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         triggerHaptic(.light)
                         dismiss()
@@ -740,7 +744,7 @@ struct WallpaperArtBackground: View {
                     // Силуэт купола храма внизу
                     VStack {
                         Spacer()
-                        Image(systemName: "cross.circle.fill")
+                        Image(appSymbol: "cross.circle.fill", size: 28)
                             .font(.system(size: 28))
                             .foregroundColor(Color(hex: "38BDF8").opacity(0.6))
                             .padding(.bottom, 4)
@@ -775,7 +779,7 @@ struct WallpaperArtBackground: View {
                     
                     // Золотой крест Хачкара на фоне
                     VStack(spacing: 0) {
-                        Image(systemName: "cross.fill")
+                        Image(appSymbol: "cross.fill", size: 80)
                             .font(.system(size: 80, weight: .ultraLight))
                             .foregroundColor(Paper.artworkGold)
                     }
@@ -920,7 +924,7 @@ struct WallpaperCanvasView: View {
                 // Центральный блок: Стих на весь экран для слабовидящих
                 VStack(spacing: 8) {
                     if decor != .minimal {
-                        Image(systemName: decor.icon)
+                        Image(appSymbol: decor.icon, size: 16)
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(accent)
                             .shadow(color: .black.opacity(0.9), radius: 4, x: 0, y: 2)
@@ -1030,7 +1034,7 @@ struct FullResolutionWallpaperView: View {
                 // Главная зона стиха (максимальный размер для слабовидящих)
                 VStack(spacing: 28) {
                     if decor != .minimal {
-                        Image(systemName: decor.icon)
+                        Image(appSymbol: decor.icon, size: 64)
                             .font(.system(size: 64, weight: .semibold))
                             .foregroundColor(accent)
                             .shadow(color: .black.opacity(0.95), radius: 14, x: 0, y: 6)

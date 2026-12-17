@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Узорный крест в духе хачкара
 // Нарисован кодом: расцветший крест с почками на концах ветвей. Под крестом ничего нет (листья и розетку владелец убрал).
@@ -175,5 +176,39 @@ private struct KhachkarPen {
         let b = line[min(index + 1, line.count - 1)]
         let length = max(hypot(b.x - a.x, b.y - a.y), 0.0001)
         return CGVector(dx: -(b.y - a.y) / length, dy: (b.x - a.x) / length)
+    }
+}
+
+// MARK: - Крест вместо системного значка
+// Значок Apple «cross» — толстый плюс, как вывеска аптеки. Там, где по имени значка выходит крест, рисуем узкий хачкар.
+
+extension Image {
+    /// `size` — тот же размер, что у шрифта значка. Картинка шаблонная: цвет задаёт `foregroundColor`.
+    init(appSymbol name: String, size: CGFloat) {
+        if KhachkarIcon.names.contains(name) {
+            self.init(uiImage: KhachkarIcon.image(size: size))
+        } else {
+            self.init(systemName: name)
+        }
+    }
+}
+
+enum KhachkarIcon {
+    static let names: Set<String> = ["cross", "cross.fill", "cross.circle.fill"]
+
+    private static let cache = NSCache<NSNumber, UIImage>()
+
+    static func image(size: CGFloat) -> UIImage {
+        let key = NSNumber(value: Double(size))
+        if let cached = cache.object(forKey: key) { return cached }
+        let height = (size * 1.2).rounded()
+        let rect = CGRect(x: 0, y: 0, width: (height * 0.74).rounded(), height: height)
+        let drawn = UIGraphicsImageRenderer(size: rect.size).image { context in
+            context.cgContext.addPath(KhachkarSlimShape().path(in: rect).cgPath)
+            context.cgContext.fillPath()
+        }
+        let image = drawn.withRenderingMode(.alwaysTemplate)
+        cache.setObject(image, forKey: key)
+        return image
     }
 }

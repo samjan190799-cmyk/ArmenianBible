@@ -49,7 +49,7 @@ struct PrayerSanctuaryView: View {
                                     .fill(Paper.gold.opacity(0.12))
                                     .frame(width: 72, height: 72)
                                 
-                                Image(systemName: "cross.fill")
+                                Image(appSymbol: "cross.fill", size: 32)
                                     .font(.system(size: 32, weight: .semibold))
                                     .foregroundColor(Paper.gold)
                             }
@@ -143,7 +143,7 @@ struct PrayerSanctuaryView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         triggerHaptic(.light)
                         dismiss()
@@ -305,7 +305,7 @@ struct CandleStandCellView: View {
                     
                     // Духовное намерение с иконкой
                     HStack(spacing: 4) {
-                        Image(systemName: candle.intention.icon)
+                        Image(appSymbol: candle.intention.icon, size: 9)
                             .font(.system(size: 9))
                         Text(candle.intention.title(for: language))
                             .font(PaperFont.font(size: 10, weight: .medium))
@@ -407,7 +407,7 @@ struct LightCandleFormSheetView: View {
                                         customPrayer = intent.defaultPrayer(for: language)
                                     } label: {
                                         HStack(spacing: 8) {
-                                            Image(systemName: intent.icon)
+                                            Image(appSymbol: intent.icon, size: 13)
                                                 .font(.system(size: 13, weight: .semibold))
                                             Text(intent.title(for: language))
                                                 .font(PaperFont.font(size: 12, weight: .semibold))
@@ -589,7 +589,7 @@ struct LightCandleFormSheetView: View {
                 )
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         triggerHaptic(.light)
                         dismiss()
@@ -935,7 +935,7 @@ struct CandleDetailPrayerSheetView: View {
                             .foregroundColor(Paper.ink)
                         
                         HStack(spacing: 6) {
-                            Image(systemName: candle.intention.icon)
+                            Image(appSymbol: candle.intention.icon, size: 13)
                             Text(candle.intention.title(for: language))
                         }
                         .font(.system(size: 13, weight: .semibold))
@@ -989,7 +989,7 @@ struct CandleDetailPrayerSheetView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button { close() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 20))

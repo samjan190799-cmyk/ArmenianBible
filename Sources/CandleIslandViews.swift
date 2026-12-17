@@ -106,7 +106,7 @@ struct CandleIslandTitle: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             HStack(spacing: 5) {
-                Image(systemName: attributes.intentionIcon)
+                Image(appSymbol: attributes.intentionIcon, size: 11)
                     .font(.system(size: 11, weight: .semibold))
                 Text(attributes.intentionTitle)
                     .font(.system(size: 12, weight: .medium))

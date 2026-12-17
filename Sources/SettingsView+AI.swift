@@ -81,7 +81,7 @@ extension SettingsView {
     var aiTheologicalToneSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: "cross.fill")
+                Image(appSymbol: "cross.fill", size: 13)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(selectedTheme.color)
                 Text("ai_theological_tone_title".localized(for: selectedLanguage))
@@ -122,7 +122,7 @@ extension SettingsView {
                         Circle()
                             .fill(isSelected ? tColor : tColor.opacity(0.12))
                             .frame(width: 26, height: 26)
-                        Image(systemName: tone.icon)
+                        Image(appSymbol: tone.icon, size: 12)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(isSelected ? Paper.onAccent : tColor)
                     }

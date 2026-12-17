@@ -79,7 +79,7 @@ struct PaywallView: View {
     }
     
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .topLeading) {
             // MARK: - Фон: тёплая бумага
             PaperBackground()
 
@@ -154,7 +154,7 @@ struct PaywallView: View {
             }
             .frame(width: 44, height: 44)
             .padding(.top, 14)
-            .padding(.trailing, 16)
+            .padding(.leading, 16)
             .zIndex(999)
         }
         .onAppear {

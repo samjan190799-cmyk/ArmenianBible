@@ -228,7 +228,7 @@ struct QuizStartView: View {
                                 selectedCategory = cat
                             } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: cat.icon)
+                                    Image(appSymbol: cat.icon, size: 16)
                                         .font(.system(size: 16, weight: .semibold))
                                         .foregroundColor(selectedCategory == cat ? accentColor : Paper.inkSecondary)
                                         .frame(width: 24)

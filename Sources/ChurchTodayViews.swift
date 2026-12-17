@@ -94,7 +94,7 @@ struct ChurchTodayPanelView: View {
 
                 if let feast = feast {
                     HStack(spacing: 8) {
-                        Image(systemName: feast.type.icon)
+                        Image(appSymbol: feast.type.icon, size: 14)
                             .font(.system(size: 14))
                             .foregroundColor(feast.type.color)
                         Text(feast.title(for: language))

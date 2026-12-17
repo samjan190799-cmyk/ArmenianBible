@@ -165,7 +165,7 @@ extension SettingsView {
                         .fill(iconColor.opacity(0.15))
                         .frame(width: 34, height: 34)
                     
-                    Image(systemName: icon)
+                    Image(appSymbol: icon, size: 15)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(iconColor)
                 }
@@ -345,7 +345,7 @@ extension SettingsView {
                         manager.updateVerseSourceScope(scope)
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: scope.icon)
+                            Image(appSymbol: scope.icon, size: 15)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundColor(selectedScope == scope ? selectedTheme.color : Paper.inkSecondary)
                                 .frame(width: 24)

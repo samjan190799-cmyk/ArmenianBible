@@ -52,7 +52,6 @@ struct LiveDuelEntryView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
                     HStack {
-                        Spacer()
                         Button {
                             onClose()
                         } label: {
@@ -61,6 +60,7 @@ struct LiveDuelEntryView: View {
                                 .foregroundColor(primaryTextColor.opacity(0.6))
                         }
                         .buttonStyle(ScaleButtonStyle())
+                        Spacer()
                     }
                     .padding(.top, 16)
 

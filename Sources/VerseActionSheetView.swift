@@ -164,7 +164,7 @@ struct VerseActionSheetView: View {
                                     saveChanges()
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: tag.symbol)
+                                        Image(appSymbol: tag.symbol, size: 12)
                                             .font(.system(size: 12))
                                         Text(tag.localizedTitle(for: language))
                                             .font(PaperFont.font(size: 12, weight: .semibold))
@@ -306,7 +306,7 @@ struct VerseActionSheetView: View {
             .navigationTitle("\(book.name) \(chapter):\(verse.verseNumber)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         dismiss()
                     } label: {

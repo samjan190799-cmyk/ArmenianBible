@@ -51,7 +51,7 @@ struct QuizResultView: View {
                         
                         ForEach(newlyUnlockedBadges) { badge in
                             HStack(spacing: 12) {
-                                Image(systemName: badge.icon)
+                                Image(appSymbol: badge.icon, size: 20)
                                     .font(.system(size: 20, weight: .semibold))
                                     .foregroundColor(Paper.gold)
                                 

@@ -665,7 +665,7 @@ extension SettingsView {
                                         candleManager.setSelectedWidgetCandle(id: candle.id.uuidString)
                                     } label: {
                                         HStack(spacing: 6) {
-                                            Image(systemName: isSelected ? "checkmark.circle.fill" : candle.intention.icon)
+                                            Image(appSymbol: isSelected ? "checkmark.circle.fill" : candle.intention.icon, size: 11)
                                                 .font(.system(size: 11, weight: .semibold))
                                             Text(name)
                                                 .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))

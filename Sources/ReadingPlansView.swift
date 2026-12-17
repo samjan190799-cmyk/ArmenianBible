@@ -197,7 +197,7 @@ struct ReadingPlansCatalogView: View {
                         .fill(plan.gradient)
                         .frame(width: 44, height: 44)
                     
-                    Image(systemName: plan.icon)
+                    Image(appSymbol: plan.icon, size: 20)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundColor(Paper.onPigment)
                 }
@@ -329,7 +329,7 @@ struct ReadingPlansCatalogView: View {
                         .fill(plan.gradient)
                         .frame(width: 50, height: 50)
                     
-                    Image(systemName: plan.icon)
+                    Image(appSymbol: plan.icon, size: 22)
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundColor(Paper.onPigment)
                 }
@@ -465,7 +465,7 @@ struct ReadingPlanDetailView: View {
                         .fill(plan.gradient)
                         .frame(width: 58, height: 58)
                     
-                    Image(systemName: plan.icon)
+                    Image(appSymbol: plan.icon, size: 26)
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundColor(Paper.onPigment)
                 }

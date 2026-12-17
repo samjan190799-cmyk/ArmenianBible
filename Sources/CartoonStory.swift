@@ -363,7 +363,6 @@ struct CartoonStoryView: View {
                 }
             }
             HStack {
-                Spacer()
                 Button {
                     Haptics.impact(.light)
                     dismiss()
@@ -375,6 +374,7 @@ struct CartoonStoryView: View {
                         .background(Circle().fill(Color.black.opacity(0.35)))
                 }
                 .accessibilityLabel(Text(manager.appLanguage.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
+                Spacer()
             }
         }
         .padding(.horizontal, 16)

@@ -237,7 +237,7 @@ struct PaperOrnament: View {
             Rectangle()
                 .fill(Paper.gold.opacity(0.45))
                 .frame(width: width, height: 0.8)
-            Image(systemName: "cross")
+            Image(appSymbol: "cross", size: 10)
                 .font(.system(size: 10, weight: .light))
                 .foregroundColor(Paper.gold)
             Rectangle()

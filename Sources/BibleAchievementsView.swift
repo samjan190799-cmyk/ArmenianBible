@@ -205,7 +205,7 @@ struct BadgeCardView: View {
                             .frame(width: 60, height: 60)
                             .shadow(color: Color(hex: badge.gradientColors.first ?? "#F59E0B").opacity(0.4), radius: 8, y: 4)
                         
-                        Image(systemName: badge.icon)
+                        Image(appSymbol: badge.icon, size: 26)
                             .font(.system(size: 26, weight: .semibold))
                             .foregroundColor(Paper.onPigment)
                     } else {
@@ -284,7 +284,7 @@ struct BadgeDetailSheet: View {
                         .frame(width: 74, height: 74)
                         .shadow(color: Color(hex: badge.gradientColors.first ?? "#F59E0B").opacity(0.4), radius: 10, y: 4)
                     
-                    Image(systemName: badge.icon)
+                    Image(appSymbol: badge.icon, size: 32)
                         .font(.system(size: 32, weight: .semibold))
                         .foregroundColor(Paper.onPigment)
                 } else {

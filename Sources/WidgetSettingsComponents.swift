@@ -184,7 +184,6 @@ struct WidgetInstructionSheetView: View {
             
             VStack(spacing: 20) {
                 HStack {
-                    Spacer()
                     Button {
                         dismiss()
                     } label: {
@@ -192,6 +191,7 @@ struct WidgetInstructionSheetView: View {
                             .font(.system(size: 24))
                             .foregroundColor(primaryTextColor.opacity(0.4))
                     }
+                    Spacer()
                 }
                 .padding(.top, 16)
                 .padding(.horizontal, 20)
@@ -307,7 +307,7 @@ struct HomeCategoryChipView: View {
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 6) {
-                Image(systemName: cat.icon)
+                Image(appSymbol: cat.icon, size: 12)
                     .font(.system(size: 12, weight: .semibold))
                 Text(cat.localizedTitle(for: selectedLanguage))
                     .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .medium))

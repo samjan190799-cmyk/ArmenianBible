@@ -517,7 +517,9 @@ struct PrayerHoursView: View {
 
     // MARK: Выбор часа
     private var hourSelector: some View {
-        HStack(spacing: 8) {
+        // Строка со временем открытия есть, пока хоть одна молитва ещё впереди: у открытых она пустая, чтобы плитки были одной высоты
+        let showsTimes = PrayerHour.allCases.contains { !store.isOpen($0, at: now) && !store.doneToday.contains($0) }
+        return HStack(spacing: 8) {
             ForEach(PrayerHour.allCases) { hour in
                 let isSelected = hour == selected
                 let isDone = store.doneToday.contains(hour)
@@ -539,11 +541,6 @@ struct PrayerHoursView: View {
                                     .foregroundColor(Paper.moss)
                                     .background(Circle().fill(Paper.page))
                                     .offset(x: 9, y: -6)
-                            } else if isLocked {
-                                Image(systemName: "lock.fill")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundColor(isSelected ? Paper.onAccent : Paper.inkSecondary)
-                                    .offset(x: 9, y: -5)
                             }
                         }
                         Text(hour.shortTitle(for: language))
@@ -551,9 +548,17 @@ struct PrayerHoursView: View {
                             .foregroundColor(isSelected ? Paper.onAccent : Paper.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                        if showsTimes {
+                            Text(isLocked && !isDone ? opensFromText(store.openingMinutes(for: hour)) : " ")
+                                .font(PaperFont.font(size: 10, weight: .medium))
+                                .foregroundColor(isSelected ? Paper.onAccent : Paper.inkSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
+                    .padding(.horizontal, 2)
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(isSelected ? Paper.accentFill : Paper.gold.opacity(0.10))
@@ -587,7 +592,7 @@ struct PrayerHoursView: View {
                 Image(systemName: selected.symbol)
                     .font(.system(size: 34))
                     .foregroundColor(Paper.gold.opacity(0.5))
-                Image(systemName: "lock.fill")
+                Image(systemName: "clock.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Paper.gold)
                     .offset(x: 12, y: 6)
@@ -632,6 +637,12 @@ struct PrayerHoursView: View {
         formatter.dateStyle = .none
         formatter.timeStyle = .short
         return formatter.string(from: date)
+    }
+
+    /// Подпись на плитке часа, который ещё не настал: «с 18:00»
+    private func opensFromText(_ minutes: Int) -> String {
+        let time = timeText(minutes)
+        return language.pick(hy: "\(time)-ից", ru: "с \(time)", en: "from \(time)")
     }
 
     /// Сколько осталось, по-человечески: «2 ч 35 мин», «12 мин»

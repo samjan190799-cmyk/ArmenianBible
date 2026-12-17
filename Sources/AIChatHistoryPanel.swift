@@ -62,11 +62,7 @@ struct AIChatHistoryPanel: View {
     // MARK: - Шапка, новый чат, поиск
 
     private var headerView: some View {
-        HStack {
-            Text(t("ai_history_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
+        HStack(spacing: 12) {
             Button {
                 onClose()
             } label: {
@@ -80,6 +76,10 @@ struct AIChatHistoryPanel: View {
             }
             .buttonStyle(ScaleButtonStyle())
             .accessibilityLabel(Text(t("alert_cancel_button")))
+            Text(t("ai_history_title"))
+                .font(PaperFont.font(size: 20, weight: .semibold))
+                .foregroundColor(Paper.ink)
+            Spacer()
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

@@ -83,11 +83,7 @@ struct PhotoCreditsView: View {
     }
 
     private var headerView: some View {
-        HStack {
-            Text(t("photo_credits_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
+        HStack(spacing: 12) {
             Button {
                 dismiss()
             } label: {
@@ -101,6 +97,10 @@ struct PhotoCreditsView: View {
             }
             .buttonStyle(ScaleButtonStyle())
             .accessibilityLabel(Text(t("close_button")))
+            Text(t("photo_credits_title"))
+                .font(PaperFont.font(size: 20, weight: .semibold))
+                .foregroundColor(Paper.ink)
+            Spacer()
         }
         .padding(.horizontal, 16)
         .padding(.top, 16)
