@@ -1,9 +1,15 @@
 name: Build & Deploy to TestFlight
+run-name: "${{ inputs.appstore && 'Для App Store, без кнопки' || 'TestFlight, с кнопкой Авто / Free / Pro' }} (${{ github.ref_name }})"
 
 on:
   push:
     branches: [ "main", "master" ]
   workflow_dispatch:
+    inputs:
+      appstore:
+        description: 'Сборка для отправки в App Store (без кнопки Авто / Free / Pro)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -14,6 +20,8 @@ jobs:
     # С апреля 2027 Apple принимает только сборки с iOS 27 SDK (ITMS-90725).
     # Xcode 27 у GitHub стоит на отдельной машине xcode-27
     runs-on: xcode-27
+    env:
+      FOR_APPSTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.appstore }}
 
     steps:
       - name: Checkout
@@ -86,10 +94,39 @@ jobs:
           echo "✅ Временный Keychain настроен"
 
       # ─── Генерация Xcode Проекта ─────────────────────────────────
+      # Кнопка тестировщика (Настройки: Авто / Free / Pro, флаг TESTER_PANEL) есть во всех сборках, кроме сборки для App Store:
+      # ту запускают вручную с галочкой appstore. Проверяющий Apple работает с «песочным» чеком и кнопку увидел бы,
+      # поэтому сборку с кнопкой к версии в App Store не прикреплять
       - name: Generate Xcode Project
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: xcodegen generate
+        run: |
+          if grep -qE '^[[:space:]]*SWIFT_ACTIVE_COMPILATION_CONDITIONS:.*TESTER_PANEL' project.yml; then
+            echo "::error::TESTER_PANEL прописан в project.yml. Флаг включает только этот сценарий, уберите строку из файла"
+            exit 1
+          fi
+
+          if [ "$FOR_APPSTORE" != "true" ]; then
+            python3 - <<'PY'
+          anchor = "        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible\n"
+          flag = '        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TESTER_PANEL"\n'
+          text = open("project.yml", encoding="utf-8").read()
+          assert text.count(anchor) == 1, "в project.yml не найдена цель приложения, флаг кнопки ставить некуда"
+          open("project.yml", "w", encoding="utf-8").write(text.replace(anchor, flag + anchor))
+          PY
+          fi
+
+          xcodegen generate
+
+          # Сверяем по готовому проекту, а не по намерению: ошибка в любую сторону останавливает сборку до загрузки
+          if grep -q TESTER_PANEL ArmenianBible.xcodeproj/project.pbxproj; then HAS_BUTTON=true; else HAS_BUTTON=false; fi
+          if [ "$FOR_APPSTORE" = "true" ]; then
+            [ "$HAS_BUTTON" = "false" ] || { echo "::error::Сборка для App Store, а флаг TESTER_PANEL в проекте есть"; exit 1; }
+            echo "Сборка для App Store: кнопки Авто / Free / Pro нет"
+          else
+            [ "$HAS_BUTTON" = "true" ] || { echo "::error::Тестовая сборка, а флаг TESTER_PANEL в проект не попал"; exit 1; }
+            echo "Тестовая сборка: кнопка Авто / Free / Pro включена"
+          fi
 
       # ─── Архивация релиза ──────────────────────────────────────────
       - name: Archive Project
