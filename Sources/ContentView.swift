@@ -677,7 +677,7 @@ struct HomeView: View {
                     
                     if HomeLayoutStyle.resolved(homeLayoutRaw) == .tiles {
                         // Плитки: те же разделы в том же порядке, по две в ряд (HomeTilesLayout.swift).
-                        // Плитку можно подержать и перетащить: HomeTilesReorder.swift
+                        // Плитку можно перетащить за три точки в углу: HomeTilesReorder.swift
                         HomeTilesGrid(language: manager.appLanguage, isReordering: $isReorderingSections) { section in
                             sectionCard(section)
                         }
