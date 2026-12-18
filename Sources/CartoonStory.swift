@@ -25,7 +25,7 @@ struct CartoonCaptionText {
 }
 
 struct CartoonStory: Identifiable {
-    /// Начало названий событий статистики и ключей настроек: «nativity», «noah»
+    /// Начало названий событий статистики и ключей настроек: «nativity», «noah», «baptism»
     let id: String
     let scenes: [CartoonScene]
     let title: (AppLanguage) -> String
@@ -42,7 +42,7 @@ struct CartoonStory: Identifiable {
     let render: (Int, Double, Double, CGSize, inout GraphicsContext) -> Void
 
     /// Когда в конце какого мультфильма предлагали Premium
-    static let offerKeys = ["nativity_offer_last", "noah_offer_last"]
+    static let offerKeys = ["nativity_offer_last", "noah_offer_last", "baptism_offer_last"]
     var offerKey: String { "\(id)_offer_last" }
 
     var total: Double { scenes.reduce(0) { $0 + $1.duration } }

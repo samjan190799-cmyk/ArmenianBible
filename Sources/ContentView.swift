@@ -59,6 +59,12 @@ struct ContentView: View {
                     debugScene: UserDefaults.standard.object(forKey: "noah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "noah_scene"),
                     debugSecond: UserDefaults.standard.double(forKey: "noah_t")
                 )
+            } else if UserDefaults.standard.string(forKey: "openTab") == "baptism" {
+                // То же для «Крещения Господня»: -baptism_scene N -baptism_t СЕКУНДА
+                BaptismStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "baptism_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "baptism_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "baptism_t")
+                )
             } else if UserDefaults.standard.string(forKey: "openTab") == "nativity" {
                 // Отладка для съёмки в CI: -nativity_scene N -nativity_t СЕКУНДА ставят мультфильм на паузу в этом кадре
                 NativityStoryView(
@@ -984,6 +990,7 @@ struct HomeView: View {
         case .manuscript: isShowingCodex = true
         case .map: isShowingSanctuaryMap = true
         case .nativity: playingCartoon = NativityStory.story
+        case .baptism: playingCartoon = BaptismStory.story
         case .noah: playingCartoon = NoahStory.story
         }
     }
