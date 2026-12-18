@@ -73,7 +73,6 @@
 "home_layout_title" = "Home screen layout";
 "home_layout_list" = "List";
 "home_layout_tiles" = "Tiles";
-"home_layout_hint" = "In the List view, drag a card by its three dots. In the Tiles view, hold a tile and drag it.";
 "theme_section_title" = "Accent Color Theme";
 "notification_section_title" = "Spiritual Reminders";
 "notification_section_desc" = "Daily verses, evening prayers, Church feasts, and Bible reading:";

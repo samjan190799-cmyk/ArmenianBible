@@ -183,6 +183,8 @@ private final class HomeTileTouch {
 /// Подключён вместе с прокруткой экрана и с нажатием на плитку, а не вместо них: быстрый тап открывает раздел,
 /// быстрый свайп листает. Плитка поднимается, только если палец продержался на месте.
 private struct HomeTileHoldModifier: ViewModifier {
+    /// Сколько подержать палец, чтобы плитка поднялась (на ручке из трёх точек меньше, чем на всей плитке)
+    var holdDuration: Double = HomeTilesLayoutNumbers.holdDuration
     /// Подъём: положение пальца на экране и сдвиг от места касания. true: плитка поднята
     let onLift: (CGFloat, CGSize) -> Bool
     /// Палец двинулся: положение на экране по вертикали и сдвиг от места касания
@@ -231,7 +233,7 @@ private struct HomeTileHoldModifier: ViewModifier {
                 liftNow()
             }
             touch.timer = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + HomeTilesLayoutNumbers.holdDuration, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration, execute: item)
             return
         }
 
@@ -634,18 +636,31 @@ struct HomeTilesGrid<Card: View>: View {
                     )
                 }
             )
-            .modifier(
-                HomeTileHoldModifier(
-                    onLift: { fingerY, translation in
-                        lift(section, fingerY: fingerY, translation: translation)
-                    },
-                    onDrag: { fingerY, translation in
-                        engine.drag(section: section, fingerY: fingerY, translation: translation)
-                    },
-                    onDrop: { engine.drop(section: section) }
-                )
-            )
+            .overlay(alignment: .topTrailing) {
+                // Ручка: три точки рисует сама плитка, здесь только область нажатия над ними (как у карточек списка)
+                Color.clear
+                    .frame(width: HomeSectionLayout.handleSide, height: HomeSectionLayout.handleSide)
+                    .contentShape(Rectangle())
+                    .modifier(holdModifier(for: section, holdDuration: HomeSectionLayout.holdDuration))
+                    .offset(x: -2, y: -3)
+                    .accessibilityHidden(true)
+            }
+            // Ещё можно подержать палец на самой плитке
+            .modifier(holdModifier(for: section, holdDuration: HomeTilesLayoutNumbers.holdDuration))
             .layoutValue(key: HomeTileIsWideKey.self, value: section.isWideTile)
+    }
+
+    private func holdModifier(for section: HomeSection, holdDuration: Double) -> HomeTileHoldModifier {
+        HomeTileHoldModifier(
+            holdDuration: holdDuration,
+            onLift: { fingerY, translation in
+                lift(section, fingerY: fingerY, translation: translation)
+            },
+            onDrag: { fingerY, translation in
+                engine.drag(section: section, fingerY: fingerY, translation: translation)
+            },
+            onDrop: { engine.drop(section: section) }
+        )
     }
 
     // MARK: Поднятая плитка

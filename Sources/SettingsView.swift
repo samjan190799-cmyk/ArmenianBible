@@ -962,11 +962,6 @@ struct SettingsView: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-
-            Text("home_layout_hint".localized(for: selectedLanguage))
-                .font(PaperFont.font(size: 12))
-                .foregroundColor(Paper.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 4)
     }

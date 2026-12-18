@@ -114,6 +114,9 @@ struct HomeTileFace: View {
                 if let badge {
                     badgeView(badge)
                 }
+                // Три точки: за них плитку переносят (область нажатия делает сетка, HomeTilesReorder.swift)
+                HomeSectionHandleDots()
+                    .padding(.top, 3)
             }
 
             Spacer(minLength: 6)
@@ -153,6 +156,7 @@ struct HomeTileFace: View {
             .font(PaperFont.font(size: 8, weight: .semibold))
             .foregroundColor(Paper.gold)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
@@ -182,6 +186,11 @@ struct HomeTileFace: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Paper.inkTertiary)
+        }
+        // Три точки в углу: за них плитку переносят
+        .overlay(alignment: .topTrailing) {
+            HomeSectionHandleDots()
+                .padding(.top, 3)
         }
     }
 }
