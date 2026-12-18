@@ -48,6 +48,8 @@ struct HomeTileButton<Face: View>: View {
     var rim: Color? = nil
     let onOpen: () -> Void
     private let face: Face
+    /// Есть только внутри сетки плиток: пока плитку несут, нажатие не открывает раздел
+    @Environment(\.homeTileTapGate) private var tapGate
 
     init(isWide: Bool = false, rim: Color? = nil, onOpen: @escaping () -> Void, @ViewBuilder face: () -> Face) {
         self.isWide = isWide
@@ -57,7 +59,7 @@ struct HomeTileButton<Face: View>: View {
     }
 
     var body: some View {
-        Button(action: onOpen) {
+        Button(action: open) {
             face
                 .padding(14)
                 .frame(maxWidth: .infinity, maxHeight: isWide ? nil : CGFloat.infinity, alignment: .topLeading)
@@ -69,6 +71,11 @@ struct HomeTileButton<Face: View>: View {
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
         .aspectRatio(isWide ? nil : 1, contentMode: .fit)
+    }
+
+    private func open() {
+        if tapGate?.isBlocked == true { return }
+        onOpen()
     }
 }
 
@@ -176,74 +183,5 @@ struct HomeTileFace: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Paper.inkTertiary)
         }
-    }
-}
-
-// MARK: - Сетка плиток
-/// Разделы в том же порядке, что и в списке, по две плитки в ряд (на iPad по три).
-/// Широкая плитка занимает ряд целиком. Переставлять разделы можно только в виде «Список».
-struct HomeTilesGrid<Card: View>: View {
-    private let card: (HomeSection) -> Card
-
-    init(@ViewBuilder card: @escaping (HomeSection) -> Card) {
-        self.card = card
-    }
-
-    @AppStorage(HomeSectionOrder.storageKey) private var savedOrderRaw: String = ""
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var columns: Int { horizontalSizeClass == .regular ? 3 : 2 }
-
-    private var orderedSections: [HomeSection] {
-        HomeSectionOrder.merge(saved: HomeSectionOrder.decode(savedOrderRaw), defaults: HomeSection.defaultOrder)
-            .compactMap { HomeSection(rawValue: $0) }
-    }
-
-    /// Ряды плиток: широкая плитка закрывает неполный ряд и встаёт отдельно
-    private var rows: [[HomeSection]] {
-        var result: [[HomeSection]] = []
-        var current: [HomeSection] = []
-        for section in orderedSections {
-            if section.isWideTile {
-                if !current.isEmpty {
-                    result.append(current)
-                    current = []
-                }
-                result.append([section])
-            } else {
-                current.append(section)
-                if current.count == columns {
-                    result.append(current)
-                    current = []
-                }
-            }
-        }
-        if !current.isEmpty {
-            result.append(current)
-        }
-        return result
-    }
-
-    var body: some View {
-        let columnCount = columns
-        VStack(spacing: 12) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 12) {
-                    ForEach(row) { section in
-                        card(section)
-                            .frame(maxWidth: .infinity)
-                    }
-                    // В неполном ряду плитки остаются своей ширины
-                    if let first = row.first, !first.isWideTile, row.count < columnCount {
-                        ForEach(0..<(columnCount - row.count), id: \.self) { _ in
-                            Color.clear
-                                .frame(maxWidth: .infinity, maxHeight: 0)
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 20)
-        .environment(\.homeTileMode, true)
     }
 }
