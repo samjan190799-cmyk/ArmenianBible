@@ -7,7 +7,7 @@ import Foundation
 /// Автоматические события (`tree_task`, `tree_perfect_day`, `app_open`) выбором человека не считаются.
 enum HabitLog {
     enum Habit: String, CaseIterable {
-        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, noah, assistant, calendar, recap, faith
+        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, baptism, noah, assistant, calendar, recap, faith
     }
 
     private static let storageKey = "luys_habits_v1"
@@ -30,6 +30,7 @@ enum HabitLog {
         // Тип назван явно: у опционала есть свой `map`
         case "sanctuary_map": return Habit.map
         case "nativity": return .nativity
+        case "baptism": return .baptism
         case "noah": return .noah
         case "ai_question": return .assistant
         case "recap_opened": return .recap
@@ -95,7 +96,7 @@ enum HabitLog {
 // MARK: - Подсказка в шапке Главной
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
-    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, noah, assistant, recap, faithBasics
+    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, baptism, noah, assistant, recap, faithBasics
     /// Экран подписки
     case premium
 
@@ -116,6 +117,7 @@ enum HomeHintTarget: Equatable {
         case .manuscript: return .manuscript
         case .map: return .map
         case .nativity: return .nativity
+        case .baptism: return .baptism
         case .noah: return .noah
         case .assistant: return .assistant
         case .recap: return .recap
@@ -369,10 +371,11 @@ enum HomeHintEngine {
             result.append(HomeHint(id: "new_\(section.rawValue)", symbol: symbol, caption: caption, title: title, target: target))
         }
 
-        // Мультфильм о Рождестве к месту в декабре и январе
+        // Мультфильмы о Рождестве и Крещении к месту в декабре и январе: Армянская Церковь празднует их 6 января вместе
         let month = Calendar(identifier: .gregorian).component(.month, from: now)
         if month == 12 || month == 1 {
             add("star", language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"), .nativity)
+            add("drop", language.pick(hy: "Տիրոջ մկրտությունը", ru: "Крещение Господне", en: "The Baptism of the Lord"), .baptism)
         }
         add("hands.sparkles", language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)
         add("text.book.closed", language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"), .faithBasics)
@@ -409,6 +412,7 @@ enum HomeHintEngine {
         case .tree: return PomegranateTreeManager.shared.perfectDays > 0
         case .assistant: return !AIChatStore.shared.summaries.isEmpty
         case .nativity: return defaults.object(forKey: "nativity_offer_last") != nil
+        case .baptism: return defaults.object(forKey: "baptism_offer_last") != nil
         case .noah: return defaults.object(forKey: "noah_offer_last") != nil
         case .faith: return FaithBasicsStore.shared.readCount > 0
         case .map, .calendar, .recap: return false
