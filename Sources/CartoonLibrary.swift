@@ -21,7 +21,7 @@ enum CartoonTestament: CaseIterable {
 
 enum CartoonCatalog {
     /// Все мультфильмы в порядке Библии
-    static var all: [CartoonStory] { [NoahStory.story, NativityStory.story, BaptismStory.story] }
+    static var all: [CartoonStory] { [NoahStory.story, DavidStory.story, JonahStory.story, NativityStory.story, BaptismStory.story] }
 
     /// Название раздела
     static func title(_ language: AppLanguage) -> String {

@@ -59,6 +59,18 @@ struct ContentView: View {
                     debugScene: UserDefaults.standard.object(forKey: "noah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "noah_scene"),
                     debugSecond: UserDefaults.standard.double(forKey: "noah_t")
                 )
+            } else if UserDefaults.standard.string(forKey: "openTab") == "jonah" {
+                // То же для «Ионы и кита»: -jonah_scene N -jonah_t СЕКУНДА
+                JonahStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "jonah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "jonah_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "jonah_t")
+                )
+            } else if UserDefaults.standard.string(forKey: "openTab") == "david" {
+                // То же для «Давида и Голиафа»: -david_scene N -david_t СЕКУНДА
+                DavidStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "david_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "david_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "david_t")
+                )
             } else if UserDefaults.standard.string(forKey: "openTab") == "baptism" {
                 // То же для «Крещения Господня»: -baptism_scene N -baptism_t СЕКУНДА
                 BaptismStoryView(
@@ -1002,6 +1014,8 @@ struct HomeView: View {
         case .nativity: playingCartoon = NativityStory.story
         case .baptism: playingCartoon = BaptismStory.story
         case .noah: playingCartoon = NoahStory.story
+        case .jonah: playingCartoon = JonahStory.story
+        case .david: playingCartoon = DavidStory.story
         }
     }
 
