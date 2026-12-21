@@ -204,10 +204,11 @@ jobs:
             # 23. Ролик для соцсетей: кадры анимаций рисует само приложение по одному в точные моменты времени
             # (запись экрана симулятора в CI рваная), ровно 30 кадров в секунду, архивом по сценам
             if [ "$SCOPE" = "promo" ]; then
+              # Имя в памятной записи рукописи то же, что на снимках App Store (ролик уходит в открытый доступ)
               case "$STORE_LANG" in
-                armenian) PERSON="Սամվել" ;;
-                english) PERSON="Samvel" ;;
-                *) PERSON="Самвел" ;;
+                armenian) PERSON="Աննա" ;;
+                english) PERSON="Anna" ;;
+                *) PERSON="Анна" ;;
               esac
               export_frames() {
                 local KIND="$1"
