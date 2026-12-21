@@ -138,6 +138,15 @@ function applyFix(db, fix, ctx) {
     } else throw new Error(`${fix.id}: неизвестная операция ${JSON.stringify(op)}`);
   }
   let warnings = [];
+  if (fix.explicit) {
+    // готовые тексты строк (для списков имён, где автоматическая раскладка путает имена): слова те же, в том же порядке, с теми же заглавными
+    const words = (s) => (String(s).match(/\p{L}+/gu) || []).join(' ');
+    const wanted = tgtRows.map((r) => { const t = fix.explicit[rowKey(r)]; if (t === undefined) throw new Error(`${fix.id}: нет готового текста для ${rowKey(r)}`); return t; });
+    if (Object.keys(fix.explicit).length !== tgtRows.length) throw new Error(`${fix.id}: готовых текстов ${Object.keys(fix.explicit).length}, а строк ${tgtRows.length}`);
+    if (words(units.map((u) => u.text).join(' ')) !== words(wanted.join(' '))) throw new Error(`${fix.id}: слова в готовых текстах не совпадают со словами базы`);
+    tgtRows.forEach((r, j) => { if (String(r[col] ?? '') !== wanted[j]) notes.push({ row: rowKey(r), how: 'слова перенесены между соседними стихами, знаки препинания не менялись', text: wanted[j] }); });
+    units = wanted.map((text, j) => ({ label: rowKey(tgtRows[j]), text }));
+  }
   if (fix.partition) {
     const anchors = tgtRows.map((r) => String(r[fix.partition.anchor] ?? ''));
     const res = partition(col, units, anchors);
