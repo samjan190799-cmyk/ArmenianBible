@@ -202,7 +202,8 @@ async function handleGenerate(request, env, deps, ctx) {
   try {
     const { text, model, trail } = await generate(geminiEnvFor(env, task), { prompt, system, json: body.json === true, maxTokens }, deps.fetch, clock);
     const extra = { speed: speedBucket(clock() - aiStarted) };
-    if (trail.length > 0) extra.fallback = 'yes';
+    // Запасная модель — это другая модель; повтор той же без настройки размышления запасной не считается
+    if (trail.some((step) => step.model !== model)) extra.fallback = 'yes';
     return done(
       json({ text, model, tier, remaining: Math.max(0, mine.result.limit - mine.result.used) }),
       'ok',
