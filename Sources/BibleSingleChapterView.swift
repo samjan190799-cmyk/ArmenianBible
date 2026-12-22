@@ -178,78 +178,25 @@ struct BibleSingleChapterView: View {
             }
 
             if let text = chapterText {
+                let opening = ChapterOpening(firstVerse: text.verses.first?.text(for: manager.appLanguage) ?? "")
+
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 0) {
-                            // Книжный заголовок главы: название книги капителью и крупный номер главы киноварью
-                            VStack(spacing: 6) {
-                                Text(book.name.uppercased())
-                                    .font(PaperFont.font(size: 14, weight: .medium))
-                                    .tracking(2.2)
-                                    .foregroundColor(Paper.inkSecondary)
-                                    .multilineTextAlignment(.center)
-
-                                Text("\(chapter)")
-                                    .font(PaperFont.font(size: 54))
-                                    .foregroundColor(accentColor)
-                                    .accessibilityLabel(Text("\("chapter_title_label".localized(for: manager.appLanguage)) \(chapter)"))
-
-                                PaperOrnament(width: 44)
-                                    .padding(.top, 2)
-                            }
-                            .padding(.top, 32)
-                            .padding(.bottom, 26)
-                            .padding(.horizontal, 24)
-                            .frame(maxWidth: .infinity)
-                            
-                            // MARK: - Непрерывный текст главы со свободным выделением и нативным копированием
-                            SelectableBibleTextView(
-                                attributedText: buildChapterNSAttributedString(from: text),
+                            // Заставка главы: у первой главы книги большая арка с названием, у остальных малая с номером
+                            ReaderChapterHeader(
+                                bookName: book.name,
+                                chapter: chapter,
+                                chapterLabel: "\("chapter_title_label".localized(for: manager.appLanguage)) \(chapter)",
+                                superscription: opening?.superscription,
+                                style: chapterStyle,
                                 language: manager.appLanguage,
-                                onVerseTapped: { verseNum in
-                                    if let v = text.verses.first(where: { $0.verseNumber == verseNum }) {
-                                        triggerHaptic(.light)
-                                        selectedVerseForSheet = v
-                                    }
-                                },
-                                onRemoveHighlight: { verseNum in
-                                    triggerHaptic(.soft)
-                                    manager.setHighlight(
-                                        bookId: book.id,
-                                        chapter: chapter,
-                                        verseNumber: verseNum,
-                                        colorHex: nil
-                                    )
-                                },
-                                scrollToVerse: resolvedTargetVerse(in: text),
-                                onVerseOffset: { offset in
-                                    targetOffset = offset
-                                },
-                                onVerseStarts: { starts in
-                                    tracker.verseStarts = starts
-                                }
+                                textSize: CGFloat(manager.bibleFontSize)
                             )
-                            .padding(.horizontal, 24)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                GeometryReader { geo in
-                                    Color.clear.preference(
-                                        key: ChapterTextTopKey.self,
-                                        value: geo.frame(in: .named(Self.scrollSpaceName)).minY
-                                    )
-                                }
-                            )
-                            .overlay(alignment: .topLeading) {
-                                // Метка на высоте целевого стиха. Отступ делаем соседним элементом, а не padding вокруг метки:
-                                // иначе ScrollViewReader берёт рамку вместе с отступом и прокручивает не туда
-                                if let offset = targetOffset {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Color.clear.frame(width: 1, height: offset)
-                                        Color.clear.frame(width: 1, height: 1).id(Self.verseAnchorId)
-                                    }
-                                }
-                            }
-                            
+
+                            // MARK: - Непрерывный текст главы со свободным выделением и нативным копированием
+                            chapterTextBlock(text, opening: opening)
+
                             // MARK: - Заметки и теги к стихам этой главы (если есть)
                             let chapterAnnotations = text.verses.compactMap { v -> (BibleVerseText, VerseAnnotation)? in
                                 guard let ann = manager.annotation(bookId: book.id, chapter: chapter, verseNumber: v.verseNumber),
@@ -308,6 +255,7 @@ struct BibleSingleChapterView: View {
                                         .buttonStyle(ScaleButtonStyle())
                                     }
                                 }
+                                .frame(maxWidth: ReaderTypeMetrics.columnWidth)
                                 .padding(.horizontal, 24)
                                 .padding(.top, 24)
                             }
@@ -320,10 +268,11 @@ struct BibleSingleChapterView: View {
                                     .font(PaperFont.font(size: 13))
                                     .foregroundColor(Paper.inkTertiary)
                             }
-                            .padding(.vertical, 24)
+                            .padding(.top, 24)
+                            // Конец главы останавливается выше полосы, где строки гаснут
+                            .padding(.bottom, ReaderPageFade.bottomHeight + 16)
                             .frame(maxWidth: .infinity)
                         }
-                        .padding(.bottom, 32)
                     }
                     .coordinateSpace(name: Self.scrollSpaceName)
                     .background(
@@ -331,6 +280,9 @@ struct BibleSingleChapterView: View {
                             Color.clear.preference(key: ChapterViewportHeightKey.self, value: geo.size.height)
                         }
                     )
+                    // Текст идёт до самого низа экрана и там плавно гаснет: раньше последняя строка срезалась пополам
+                    .mask { ReaderPageFade() }
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .onPreferenceChange(ChapterViewportHeightKey.self) { height in
                         tracker.viewportHeight = height
                     }
@@ -435,6 +387,74 @@ struct BibleSingleChapterView: View {
         )
     }
     
+    /// Краски заставки и буквицы: свои у Нового Завета, у псалмов с книгами мудрости и у остального Ветхого Завета
+    private var chapterStyle: ReaderChapterStyle {
+        ReaderChapterStyle(bookId: book.id)
+    }
+
+    /// Текст главы с буквицей. Буквица лежит поверх поля, в вырезе, который ей оставили первые три строки
+    private func chapterTextBlock(_ text: BibleChapterText, opening: ChapterOpening?) -> some View {
+        let type = ReaderTypeMetrics(fontSize: CGFloat(manager.bibleFontSize))
+
+        return SelectableBibleTextView(
+            attributedText: buildChapterNSAttributedString(from: text, opening: opening),
+            language: manager.appLanguage,
+            initialCut: opening == nil ? .zero : type.initialCut,
+            onVerseTapped: { verseNum in
+                if let v = text.verses.first(where: { $0.verseNumber == verseNum }) {
+                    triggerHaptic(.light)
+                    selectedVerseForSheet = v
+                }
+            },
+            onRemoveHighlight: { verseNum in
+                triggerHaptic(.soft)
+                manager.setHighlight(
+                    bookId: book.id,
+                    chapter: chapter,
+                    verseNumber: verseNum,
+                    colorHex: nil
+                )
+            },
+            scrollToVerse: scrollTarget(in: text),
+            onVerseOffset: { offset in
+                targetOffset = offset
+            },
+            onVerseStarts: { starts in
+                tracker.verseStarts = starts
+            }
+        )
+        .overlay(alignment: .topLeading) {
+            if let opening = opening {
+                ReaderInitial(letter: opening.letter, style: chapterStyle)
+                    .equatable()
+                    .frame(width: type.initialSide, height: type.initialSide)
+                    .padding(.leading, ReaderTypeMetrics.sideInset)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(maxWidth: ReaderTypeMetrics.columnWidth + ReaderTypeMetrics.sideInset * 2)
+        .padding(.horizontal, 24 - ReaderTypeMetrics.sideInset)
+        .frame(maxWidth: .infinity)
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: ChapterTextTopKey.self,
+                    value: geo.frame(in: .named(Self.scrollSpaceName)).minY
+                )
+            }
+        )
+        .overlay(alignment: .topLeading) {
+            // Метка на высоте целевого стиха. Отступ делаем соседним элементом, а не padding вокруг метки:
+            // иначе ScrollViewReader берёт рамку вместе с отступом и прокручивает не туда
+            if let offset = targetOffset {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(width: 1, height: offset)
+                    Color.clear.frame(width: 1, height: 1).id(Self.verseAnchorId)
+                }
+            }
+        }
+    }
+
     private func pinToWidget(verse: BibleVerseText) {
         let nameHy = book.nameHy
         let nameRu = book.nameRu
@@ -476,10 +496,10 @@ struct BibleSingleChapterView: View {
                 }
                 // Место остановки начинаем отслеживать, когда страница устоялась: при открытии на стихе — после прокрутки к нему
                 // (она заканчивается примерно через секунду после показа текста), иначе положение «до прокрутки» затёрло бы сохранённый стих
-                let resolvedTarget = data.flatMap { resolvedTargetVerse(in: $0) }
-                let settleDelay: Double = (resolvedTarget == nil) ? 0.8 : 2.2
+                let scrolledTo = data.flatMap { scrollTarget(in: $0) }
+                let settleDelay: Double = (scrolledTo == nil) ? 0.8 : 2.2
                 DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay) {
-                    tracker.markReady(restoredVerse: resolvedTarget)
+                    tracker.markReady(restoredVerse: scrolledTo)
                 }
             }
         }
@@ -501,6 +521,13 @@ struct BibleSingleChapterView: View {
     private func resolvedTargetVerse(in text: BibleChapterText) -> Int? {
         let maxVerse = text.verses.map { $0.verseNumber }.max() ?? 0
         return ReadingProgress.clampedVerse(targetVerse, maxVerse: maxVerse)
+    }
+
+    /// Стих, к которому глава прокручивается при открытии. К первому не прокручиваем: он и так на экране,
+    /// а прокрутка спрятала бы верх заставки
+    private func scrollTarget(in text: BibleChapterText) -> Int? {
+        guard let verse = resolvedTargetVerse(in: text), verse > 1 else { return nil }
+        return verse
     }
 
     private func saveReadingVerseNow() {
@@ -543,64 +570,88 @@ struct BibleSingleChapterView: View {
         }
     }
     
-    private func buildChapterNSAttributedString(from text: BibleChapterText) -> NSAttributedString {
+    /// Текст главы: каждый стих отдельным абзацем, номер мелкий и приподнят. Если у главы есть буквица, первый стих
+    /// начинается без номера, первые слова идут киноварью, а буква под буквицей остаётся в тексте невидимой
+    private func buildChapterNSAttributedString(from text: BibleChapterText, opening: ChapterOpening?) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        let fontSize = manager.bibleFontSize
-        let textColor = Paper.uiInk
-        let uiAccentColor = manager.accentTheme.uiColor
+        let type = ReaderTypeMetrics(fontSize: CGFloat(manager.bibleFontSize))
 
-        // Книжная вёрстка: стих — абзац, умеренный интерлиньяж и небольшой отступ между стихами
+        // Стиль стоит на всём абзаце, вместе с номером: просветы берутся у первого знака абзаца,
+        // и без стиля на номере текст слипался
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = round(fontSize * 0.4)
-        paragraphStyle.paragraphSpacing = round(fontSize * 0.6)
+        paragraphStyle.minimumLineHeight = type.lineHeight
+        paragraphStyle.maximumLineHeight = type.lineHeight
+        paragraphStyle.lineSpacing = type.lineStep - type.lineHeight
+        paragraphStyle.paragraphSpacing = type.verseGap
 
-        let font = PaperFont.uiFont(size: fontSize)
-        let numFont = PaperFont.uiFont(size: max(11, fontSize * 0.62), weight: .semibold)
+        let font = PaperFont.uiFont(size: type.fontSize)
+        let numFont = PaperFont.uiFont(size: max(11, type.fontSize * 0.62), weight: .semibold)
+        let numLift: CGFloat = type.fontSize * 0.3
 
-        let verseKey = NSAttributedString.Key("verseNumber")
-        
         for (index, verse) in text.verses.enumerated() {
-            // Номер стиха надстрочным шрифтом с кликабельной ссылкой
-            let numAttrs: [NSAttributedString.Key: Any] = [
-                .font: numFont,
-                .foregroundColor: uiAccentColor,
-                .baselineOffset: fontSize * 0.3,
-                .link: URL(string: "verse://\(verse.verseNumber)") ?? "",
-                verseKey: verse.verseNumber
-            ]
-            let numStr = NSAttributedString(string: " \(verse.verseNumber) ", attributes: numAttrs)
-            
-            // Текст стиха
-            let verseContent = verse.text(for: manager.appLanguage)
             var verseAttrs: [NSAttributedString.Key: Any] = [
                 .font: font,
-                .foregroundColor: textColor,
+                .foregroundColor: Paper.uiInk,
                 .paragraphStyle: paragraphStyle,
-                verseKey: verse.verseNumber
+                .verseNumber: verse.verseNumber
             ]
-            
-            let ann = manager.annotation(bookId: book.id, chapter: chapter, verseNumber: verse.verseNumber)
-            let savedColorHex = ann?.colorHex ?? manager.highlightColor(bookId: book.id, chapter: chapter, verseNumber: verse.verseNumber)
-            
-            if let hex = savedColorHex, !hex.isEmpty {
-                verseAttrs[.backgroundColor] = UIColor(Color(hex: hex)).withAlphaComponent(colorScheme == .dark ? 0.35 : 0.25)
-            } else if highlightedVerseId == verse.verseNumber {
-                verseAttrs[.backgroundColor] = uiAccentColor.withAlphaComponent(colorScheme == .dark ? 0.25 : 0.18)
+            // Перевод строки без маркера, но со своим стихом: тап за концом последней строки открывает этот стих
+            let lineEnd = NSAttributedString(string: "\n", attributes: verseAttrs)
+            if let marker = markerColor(forVerse: verse.verseNumber) {
+                verseAttrs[.verseMarker] = marker
             }
-            
-            let verseStr = NSAttributedString(string: verseContent, attributes: verseAttrs)
-            
-            result.append(numStr)
-            result.append(verseStr)
-            
+
+            if index == 0, let opening = opening {
+                let first = NSMutableAttributedString(string: opening.body, attributes: verseAttrs)
+                let hidden = NSRange(location: 0, length: opening.hiddenLength)
+                first.removeAttribute(.verseMarker, range: hidden)
+                first.addAttributes([.font: UIFont.systemFont(ofSize: 0.1), .foregroundColor: UIColor.clear], range: hidden)
+                first.addAttributes([
+                    .font: PaperFont.uiFont(size: type.fontSize, weight: .medium),
+                    .foregroundColor: ReaderInk.rubric
+                ], range: NSRange(location: opening.hiddenLength, length: opening.rubricLength))
+                result.append(first)
+            } else {
+                // Номер стиха надстрочным шрифтом с кликабельной ссылкой
+                var numAttrs: [NSAttributedString.Key: Any] = [
+                    .font: numFont,
+                    .foregroundColor: manager.accentTheme.uiColor,
+                    .baselineOffset: numLift,
+                    .paragraphStyle: paragraphStyle,
+                    .verseNumber: verse.verseNumber
+                ]
+                if let link = URL(string: "verse://\(verse.verseNumber)") {
+                    numAttrs[.link] = link
+                }
+                let number = NSMutableAttributedString(string: "\(verse.verseNumber) ", attributes: numAttrs)
+                // Пробел после номера мелкий, как сам номер: чуть расширяем, чтобы цифра не прилипала к слову
+                number.addAttribute(.kern, value: 1.4, range: NSRange(location: number.length - 1, length: 1))
+                result.append(number)
+                result.append(NSAttributedString(string: verse.text(for: manager.appLanguage), attributes: verseAttrs))
+            }
+
             if index < text.verses.count - 1 {
-                result.append(NSAttributedString(string: "\n", attributes: [.font: font, .paragraphStyle: paragraphStyle]))
+                result.append(lineEnd)
             }
         }
-        
+
         return result
     }
-    
+
+    /// Цвет маркера под стихом: сохранённый читателем или короткая подсветка стиха, к которому перешли по ссылке
+    private func markerColor(forVerse verseNumber: Int) -> UIColor? {
+        let annotation = manager.annotation(bookId: book.id, chapter: chapter, verseNumber: verseNumber)
+        let savedColorHex = annotation?.colorHex ?? manager.highlightColor(bookId: book.id, chapter: chapter, verseNumber: verseNumber)
+
+        if let hex = savedColorHex, !hex.isEmpty {
+            return UIColor(Color(hex: hex)).withAlphaComponent(colorScheme == .dark ? 0.35 : 0.25)
+        }
+        if highlightedVerseId == verseNumber {
+            return manager.accentTheme.uiColor.withAlphaComponent(colorScheme == .dark ? 0.25 : 0.18)
+        }
+        return nil
+    }
+
     private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         Haptics.impact(style)
     }

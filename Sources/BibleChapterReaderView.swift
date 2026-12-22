@@ -31,6 +31,8 @@ struct BibleChapterReaderView: View {
             ) { book, chapter, targetV in
                 BibleSingleChapterView(book: book, chapter: chapter, targetVerse: targetV)
             }
+            // Страница доходит до нижнего края экрана: текст гаснет там сам (ReaderPageFade)
+            .ignoresSafeArea(.container, edges: .bottom)
             // Статистика: сколько открывают главы и листают дальше (Funnel, анонимно; без названий книг)
             .onAppear {
                 Funnel.track("feature_used", ["feature": "bible_open"])
