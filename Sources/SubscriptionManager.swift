@@ -291,13 +291,31 @@ final class SubscriptionManager: ObservableObject {
         return await executePurchase(product: product)
     }
     
+    /// Сколько секунд окно покупки Apple было открыто и чем кончилось: «buy_cancel_0_2s», «buy_ok_5_15s» и т. п.
+    /// Отмена быстрее двух секунд значит, что окно закрылось почти сразу, без человека; отмена за секунды — что человек
+    /// увидел цену и закрыл окно сам. Итог и время в одном слове: статистика считает каждый параметр отдельно.
+    /// Событие «feature_used» сервер уже принимает с любым коротким словом, его таблица «Функция» на странице статистики
+    private static func trackPurchaseWait(_ outcome: String, seconds: TimeInterval) {
+        let bucket: String
+        switch seconds {
+        case ..<2: bucket = "0_2s"
+        case ..<5: bucket = "2_5s"
+        case ..<15: bucket = "5_15s"
+        default: bucket = "15s_plus"
+        }
+        Funnel.track("feature_used", ["feature": "buy_\(outcome)_\(bucket)"])
+    }
+
     private func executePurchase(product: Product) async -> Bool {
+        let started = Date()
         do {
             let result = try await product.purchase()
-            
+            let waited = Date().timeIntervalSince(started)
+
             switch result {
             case .success(let verification):
                 let transaction = try Self.checkVerified(verification)
+                Self.trackPurchaseWait("ok", seconds: waited)
                 clearDeveloperFreeMode()
                 await updatePurchasedStatus()
                 await transaction.finish()
@@ -306,11 +324,13 @@ final class SubscriptionManager: ObservableObject {
                 return true
                 
             case .userCancelled:
+                Self.trackPurchaseWait("cancel", seconds: waited)
                 wasCancelled = true
                 isPurchasing = false
                 return false
-                
+
             case .pending:
+                Self.trackPurchaseWait("pending", seconds: waited)
                 // Покупка ждёт одобрения (например, «Попросить купить» в семье): подписка откроется сама через Transaction.updates.
                 // Без этого сообщения экран покупки показывал «не удалось связаться с App Store»
                 purchaseErrorMessage = BibleManager.shared.appLanguage.pick(
@@ -322,10 +342,12 @@ final class SubscriptionManager: ObservableObject {
                 return false
                 
             @unknown default:
+                Self.trackPurchaseWait("other", seconds: waited)
                 isPurchasing = false
                 return false
             }
         } catch {
+            Self.trackPurchaseWait("error", seconds: Date().timeIntervalSince(started))
             purchaseErrorMessage = error.localizedDescription
             isPurchasing = false
             return false
