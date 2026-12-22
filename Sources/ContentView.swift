@@ -10,6 +10,10 @@ struct ContentView: View {
     @State private var isShowingOnboarding = OnboardingState.shouldShow
     /// Экран подписки с бесплатной неделей, один раз после знакомства
     @State private var isShowingTrialOffer = false
+    /// Спросить Face ID при следующем входе в приложение: при запуске и после ухода в фон.
+    /// Само окно Face ID тоже делает приложение неактивным, и после «Отмены» оно возвращалось активным
+    /// и сразу спрашивало снова, так что выйти из окна было нельзя. Повтор теперь только по кнопке на замке
+    @State private var asksUnlockOnActive = true
 
     private var accentColor: Color {
         manager.accentTheme.color
@@ -206,11 +210,15 @@ struct ContentView: View {
         .onChange(of: scenePhase) { newPhase in
             if newPhase == .background {
                 manager.lockApp()
+                asksUnlockOnActive = true
             } else if newPhase == .active {
                 SubscriptionManager.shared.refreshEntitlements()
                 manager.reloadFavoritesFromSharedStore()
-                if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
-                    manager.authenticateWithBiometrics()
+                if asksUnlockOnActive {
+                    asksUnlockOnActive = false
+                    if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
+                        manager.authenticateWithBiometrics()
+                    }
                 }
                 updateManager.checkForUpdates(language: manager.appLanguage)
                 CandleIslandManager.shared.sync(with: CandleManager.shared.activeCandles, language: manager.appLanguage)
