@@ -168,10 +168,66 @@ test('без GEMINI_MODELS берётся актуальный список, а 
 test('параметры генерации: запас на размышление у Gemini 3 и отключённое размышление у 2.5 Flash', () => {
   const g3 = generationConfigFor('gemini-3.5-flash-lite', { json: false, maxTokens: 1000 });
   assert.equal(g3.maxOutputTokens, 2024);
-  assert.equal(g3.thinkingConfig, undefined);
+  assert.equal(g3.thinkingConfig, undefined, 'лёгкие модели не думают, уровень им не задаём');
 
   const g25 = generationConfigFor('gemini-2.5-flash-lite', { json: true, maxTokens: 1000 });
   assert.equal(g25.maxOutputTokens, 1000);
   assert.deepEqual(g25.thinkingConfig, { thinkingBudget: 0 });
   assert.equal(g25.responseMimeType, 'application/json');
+});
+
+test('параметры генерации: полные модели Gemini 3 и новее думают коротко, у всех новых запас на размышление', () => {
+  for (const model of ['gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-12-flash']) {
+    const g = generationConfigFor(model, { json: false, maxTokens: 1000 });
+    assert.equal(g.maxOutputTokens, 2024, model);
+    assert.deepEqual(g.thinkingConfig, { thinkingLevel: 'minimal' }, model);
+  }
+  for (const model of ['gemini-4-neon-lite', 'gemini-flash-lite-latest', 'gemini-pro-latest', 'omni-1.2-flash']) {
+    const g = generationConfigFor(model, { json: false, maxTokens: 1000 });
+    assert.equal(g.maxOutputTokens, 2024, model);
+    assert.equal(g.thinkingConfig, undefined, `${model}: уровень только тем, у кого он точно есть`);
+  }
+});
+
+const notSupported = (level) => new Response(JSON.stringify({ error: { code: 400, message: `Thinking level ${level} is not supported for this model. Please retry with other thinking level.` } }), { status: 400 });
+const okAnswer = () => Response.json({ candidates: [{ content: { parts: [{ text: 'ответ' }] } }] });
+
+test('модель не знает уровня размышления (400): та же модель с уровнем повыше, это не запасная', async () => {
+  const sent = [];
+  const fetchFn = async (url, init) => {
+    const thinking = JSON.parse(init.body).generationConfig.thinkingConfig;
+    sent.push({ model: modelOf(url), thinking });
+    return thinking?.thinkingLevel === 'minimal' ? notSupported('MINIMAL') : okAnswer();
+  };
+  const result = await generate({ GEMINI_API_KEY: 'k', GEMINI_MODELS: 'gemini-4-hydrogen,gemini-2.5-flash-lite' }, args, fetchFn);
+  assert.equal(result.model, 'gemini-4-hydrogen');
+  assert.deepEqual(sent, [
+    { model: 'gemini-4-hydrogen', thinking: { thinkingLevel: 'minimal' } },
+    { model: 'gemini-4-hydrogen', thinking: { thinkingLevel: 'low' } }
+  ]);
+  assert.deepEqual(result.trail, [{ model: 'gemini-4-hydrogen', kind: 'http_400_thinking' }]);
+});
+
+test('модель не знает ни одного уровня: последний раз без настройки размышления', async () => {
+  const sent = [];
+  const fetchFn = async (url, init) => {
+    const thinking = JSON.parse(init.body).generationConfig.thinkingConfig;
+    sent.push(thinking?.thinkingLevel ?? 'нет');
+    return thinking ? notSupported(String(thinking.thinkingLevel).toUpperCase()) : okAnswer();
+  };
+  const result = await generate({ GEMINI_API_KEY: 'k', GEMINI_MODELS: 'gemini-3.6-flash' }, args, fetchFn);
+  assert.equal(result.text, 'ответ');
+  assert.deepEqual(sent, ['minimal', 'low', 'нет']);
+});
+
+test('400 не про размышление не повторяется: сразу следующая модель', async () => {
+  const asked = [];
+  const fetchFn = async (url) => {
+    asked.push(modelOf(url));
+    return asked.length === 1 ? new Response('{"error":{"message":"Invalid argument"}}', { status: 400 }) : okAnswer();
+  };
+  const result = await generate({ GEMINI_API_KEY: 'k', GEMINI_MODELS: 'gemini-3.6-flash,gemini-2.5-flash-lite' }, args, fetchFn);
+  assert.deepEqual(asked, ['gemini-3.6-flash', 'gemini-2.5-flash-lite']);
+  assert.equal(result.model, 'gemini-2.5-flash-lite');
+  assert.deepEqual(result.trail, [{ model: 'gemini-3.6-flash', kind: 'http_400' }]);
 });

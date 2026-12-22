@@ -14,9 +14,21 @@ export const TOTAL_BUDGET_MS = 45_000;
 // Меньше этого запаса на следующую модель не оставляем: она всё равно не успеет ответить
 const MIN_ATTEMPT_MS = 4_000;
 
-// Запас токенов на «размышление» моделей Gemini 3: оно входит в maxOutputTokens, и без запаса короткий лимит
-// съедается целиком, а ответ приходит пустым
+// Запас токенов на «размышление»: оно входит в maxOutputTokens, и без запаса короткий лимит
+// съедается целиком, а ответ приходит пустым (проба 22.12: у gemini-4-hydrogen пустых 3 ответа из 6)
 const THINKING_HEADROOM = 1024;
+
+// Насколько глубоко думать полным моделям Gemini 3 и новее, по порядку. Без настройки они думают по 1000–2300
+// токенов и не укладываются в REQUEST_TIMEOUT_MS (проба 22.12: gemini-3.6-flash 40 с и таймауты). С «low» стих
+// всё ещё думал 1256 токенов и шёл 45 с, поэтому сначала «minimal». Его есть не у всех (gemini-4-hydrogen
+// отвечает 400), тогда «low»
+const THINKING_LEVELS = ['minimal', 'low'];
+
+/** Поколение модели по имени: gemini-3.6-flash → 3; у псевдонимов вроде gemini-flash-latest и чужих имён 0 */
+function generationOf(model) {
+  const match = /^gemini-(\d+)(?:[.-]|$)/.exec(model);
+  return match ? Number(match[1]) : 0;
+}
 
 export class GenerateError extends Error {
   constructor(status, trail = []) {
@@ -33,10 +45,30 @@ export function generationConfigFor(model, { json, maxTokens }) {
   if (model.startsWith('gemini-2.5-flash')) {
     // У 2.5 Flash «размышление» съедает лимит токенов и ответ выходит пустым: для короткой справки оно не нужно
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  } else if (model.startsWith('gemini-3')) {
-    generationConfig.maxOutputTokens = maxTokens + THINKING_HEADROOM;
+    return generationConfig;
+  }
+  // Остальным запас на размышление: у Gemini 3, 4 и у новых моделей, о которых сервер ещё не знает. Лимит
+  // только потолок, лишнего модель не напишет
+  generationConfig.maxOutputTokens = maxTokens + THINKING_HEADROOM;
+  // Лёгкие (lite) не думают и так; полным поколения 3 и новее размышление сокращаем, иначе ответ не успевает
+  if (generationOf(model) >= 3 && !model.includes('lite')) {
+    generationConfig.thinkingConfig = { thinkingLevel: THINKING_LEVELS[0] };
   }
   return generationConfig;
+}
+
+/** Следующий уровень размышления, если модель не приняла этот; после последнего — без настройки размышления */
+function nextThinking(generationConfig) {
+  const { thinkingConfig, ...rest } = generationConfig;
+  const next = THINKING_LEVELS[THINKING_LEVELS.indexOf(thinkingConfig?.thinkingLevel) + 1];
+  return thinkingConfig?.thinkingLevel && next ? { ...rest, thinkingConfig: { thinkingLevel: next } } : rest;
+}
+
+/** 400 из-за настройки размышления (Google так и пишет: «Thinking level … is not supported»), а не из-за запроса */
+async function rejectsThinking(res, generationConfig) {
+  if (res.status !== 400 || !generationConfig.thinkingConfig) return false;
+  const text = await res.clone().text().catch(() => '');
+  return /thinking/i.test(text);
 }
 
 /** Одно слово для счётчиков: строчные латиница, цифры и знаки «_ . -» */
@@ -77,17 +109,28 @@ export async function generate(env, { prompt, system, json, maxTokens }, fetchFn
     if (trail.length > 0 && left < MIN_ATTEMPT_MS) break;
     const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, Math.max(MIN_ATTEMPT_MS, left));
 
-    const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: generationConfigFor(model, { json, maxTokens }) };
-    if (system) body.systemInstruction = { parts: [{ text: system }] };
-
-    let res;
-    try {
-      res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const ask = (generationConfig) => {
+      const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig };
+      if (system) body.systemInstruction = { parts: [{ text: system }] };
+      return fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs)
       });
+    };
+    let generationConfig = generationConfigFor(model, { json, maxTokens });
+
+    let res;
+    try {
+      res = await ask(generationConfig);
+      // Модель не знает такого уровня размышления (у каждой свой набор). Отказ приходит за доли секунды, поэтому
+      // спрашиваем ту же модель с уровнем повыше, а если и его нет, без настройки, а не теряем модель
+      while (await rejectsThinking(res, generationConfig)) {
+        trail.push({ model, kind: 'http_400_thinking' });
+        generationConfig = nextThinking(generationConfig);
+        res = await ask(generationConfig);
+      }
     } catch (error) {
       // Сеть или таймаут: пробуем следующую модель, а не бросаем весь запрос
       trail.push({ model, kind: isTimeout(error) ? 'timeout' : 'net' });
