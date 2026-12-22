@@ -239,19 +239,22 @@ struct TogglePrayerCompletedWidgetIntent: AppIntent {
     static var description: LocalizedStringResource = "Marks today's prayer as completed directly from the widget."
     
     init() {}
-    
+
     func perform() async throws -> some IntentResult {
-        let defaults = AppGroupConstants.sharedDefaults
-        
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayStr = formatter.string(from: Date())
-        
-        let currentStatus = defaults.bool(forKey: "prayer_completed_\(todayStr)")
+        // Отметка хранится датой под тем же ключом, что читают галочка виджета (isPrayerDone) и приложение
+        // (checkPrayerCompletionStatus). Раньше кнопка писала другой ключ, и галочка так и не появлялась
+        let key = "daily_prayer_completed_date"
+        let doneToday = (AppGroupConstants.sharedDefaults.object(forKey: key) as? Date)
+            .map { Calendar.current.isDateInToday($0) } ?? false
         AppGroupConstants.syncToAll { defs in
-            defs.set(!currentStatus, forKey: "prayer_completed_\(todayStr)")
+            if doneToday {
+                defs.removeObject(forKey: key)
+            } else {
+                defs.set(Date(), forKey: key)
+            }
         }
-        
+        // Галочка есть и на экране блокировки (строчный и круглый виджеты): обновляем все
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
