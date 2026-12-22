@@ -38,6 +38,11 @@ on:
         required: false
         type: string
         default: '2'
+      trial_variants:
+        description: 'Размышление: server (как на сервере), level_minimal/low/medium/high, budget_N; через запятую'
+        required: false
+        type: string
+        default: 'server'
 
 permissions:
   contents: write
@@ -116,7 +121,8 @@ jobs:
           GEMINI_API_KEY_CONSOLATION: ${{ secrets.GEMINI_API_KEY_CONSOLATION }}
           MODELS: ${{ inputs.trial_models }}
           ROUNDS: ${{ inputs.trial_rounds }}
-        run: node scripts/ai_model_trial.mjs --models "$MODELS" --rounds "$ROUNDS" --out ai-model-trial.json
+          VARIANTS: ${{ inputs.trial_variants }}
+        run: node scripts/ai_model_trial.mjs --models "$MODELS" --rounds "$ROUNDS" --variants "$VARIANTS" --out ai-model-trial.json
 
       - uses: actions/upload-artifact@v4
         if: always()
