@@ -23,6 +23,21 @@ on:
         required: false
         type: boolean
         default: false
+      trial:
+        description: 'Вместо обновления: проба моделей на армянских запросах приложения (время и ответы), ничего не меняет'
+        required: false
+        type: boolean
+        default: false
+      trial_models:
+        description: 'Модели для пробы через запятую'
+        required: false
+        type: string
+        default: 'gemini-4-carbon,gemini-4-hydrogen,gemini-4-neon,gemini-3.5-flash-lite,gemini-3.6-flash,gemini-2.5-flash-lite'
+      trial_rounds:
+        description: 'Сколько раз спросить каждую модель (1–3)'
+        required: false
+        type: string
+        default: '2'
 
 permissions:
   contents: write
@@ -30,6 +45,7 @@ permissions:
 jobs:
   auto-update-models:
     name: Сканирование и обновление моделей ИИ
+    if: ${{ inputs.trial != true }}
     runs-on: ubuntu-latest
 
     steps:
@@ -76,3 +92,34 @@ jobs:
           else
             echo "✅ Все модели ИИ актуальны. Изменений не требуется."
           fi
+
+  # Проба моделей: scripts/ai_model_trial.mjs спрашивает каждую модель настоящими армянскими запросами приложения
+  # (scripts/ai_model_trial_prompts.json) с ключами задач Worker. Ничего не выкатывает и не коммитит
+  model-trial:
+    name: Проба моделей на армянских запросах
+    if: ${{ inputs.trial == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Спросить модели
+        env:
+          GEMINI_API_KEY_CHAT: ${{ secrets.GEMINI_API_KEY_CHAT }}
+          GEMINI_API_KEY_VERSE: ${{ secrets.GEMINI_API_KEY_VERSE }}
+          GEMINI_API_KEY_CONSOLATION: ${{ secrets.GEMINI_API_KEY_CONSOLATION }}
+          MODELS: ${{ inputs.trial_models }}
+          ROUNDS: ${{ inputs.trial_rounds }}
+        run: node scripts/ai_model_trial.mjs --models "$MODELS" --rounds "$ROUNDS" --out ai-model-trial.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-model-trial
+          path: ai-model-trial.json
