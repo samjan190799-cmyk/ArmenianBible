@@ -32,7 +32,7 @@ extension BibleManager {
     // MARK: - Биометрическая безопасность (Face ID / Touch ID)
     func setBiometricLockEnabled(_ enabled: Bool, completion: @escaping (Bool) -> Void) {
         let context = LAContext()
-        context.localizedCancelTitle = "Отмена"
+        context.localizedCancelTitle = "cancel_button".localized(for: appLanguage)
         var error: NSError?
         
         let policy: LAPolicy = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) ?
@@ -64,7 +64,7 @@ extension BibleManager {
     
     func authenticateWithBiometrics(completion: ((Bool) -> Void)? = nil) {
         let context = LAContext()
-        context.localizedCancelTitle = "Отмена"
+        context.localizedCancelTitle = "cancel_button".localized(for: appLanguage)
         var error: NSError?
         
         let policy: LAPolicy = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) ?
