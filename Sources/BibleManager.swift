@@ -887,6 +887,15 @@ class BibleManager: ObservableObject {
         favoriteVerses.contains(where: { $0.bookId == verseText.bookId && $0.chapter == verseText.chapter && $0.verseNumber == verseText.verseNumber })
     }
     
+    /// Избранное могла изменить кнопка ♥ на большом виджете, пока приложение было в памяти. Перечитываем общий список,
+    /// иначе экран показывал старый, а следующее сохранение из приложения стирало стих, добавленный с виджета
+    func reloadFavoritesFromSharedStore() {
+        guard let data = AppGroupConstants.sharedDefaults.data(forKey: favoritesKey),
+              let items = try? JSONDecoder().decode([FavoriteItem].self, from: data),
+              items != favoriteVerses else { return }
+        favoriteVerses = items
+    }
+
     private func saveFavorites() {
         if let encoded = try? JSONEncoder().encode(favoriteVerses) {
             AppGroupConstants.syncToAll { defaults in

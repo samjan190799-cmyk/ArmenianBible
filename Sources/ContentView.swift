@@ -208,6 +208,7 @@ struct ContentView: View {
                 manager.lockApp()
             } else if newPhase == .active {
                 SubscriptionManager.shared.refreshEntitlements()
+                manager.reloadFavoritesFromSharedStore()
                 if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
                     manager.authenticateWithBiometrics()
                 }
