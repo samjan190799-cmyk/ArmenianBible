@@ -3,45 +3,19 @@ import SwiftUI
 // MARK: - Строка списка глав подлинного текста
 struct NarekOriginalRow: View {
     let chapter: NarekOriginalChapter
-    let primaryTextColor: Color
     let onOpen: () -> Void
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(Paper.fillMuted)
-                        .frame(width: 42, height: 42)
+            LuysRow(title: chapter.ban, caption: chapter.preview) {
+                LuysNiche(pigment: .moss, width: 38) {
                     Text("\(chapter.id)")
-                        .font(PaperFont.font(size: 14, weight: .semibold).monospacedDigit())
-                        .foregroundColor(Paper.inkSecondary)
+                        .font(PaperFont.font(size: 14.5, weight: .semibold))
                 }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(chapter.ban)
-                        .font(PaperFont.font(size: 15, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    Text(chapter.preview)
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .paperField(cornerRadius: 18)
+            .lineLimit(2)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PaperRowButtonStyle())
     }
 }
 
@@ -88,6 +62,12 @@ struct NarekChapterReaderView: View {
             ScrollView {
                 if let chapter {
                     VStack(alignment: .leading, spacing: 22) {
+                        // Та же арка, что открывает главу Библии
+                        ReaderNumberArch(chapter: currentId, chapterLabel: "", style: .oldTestament)
+                            .frame(maxWidth: 288)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+
                         titleBlock(chapter)
 
                         ForEach(Array(chapter.stanzas.enumerated()), id: \.offset) { _, stanza in
@@ -96,7 +76,7 @@ struct NarekChapterReaderView: View {
                                     Text(stanza.label)
                                         .font(PaperFont.font(size: 13, weight: .semibold))
                                         .tracking(1.2)
-                                        .foregroundColor(manager.accentTheme.color)
+                                        .foregroundColor(Paper.gold)
                                 }
                                 ForEach(Array(stanza.lines.enumerated()), id: \.offset) { _, line in
                                     Text(line)
@@ -133,31 +113,9 @@ struct NarekChapterReaderView: View {
 
     // MARK: - Верх: закрыть и номер главы
     private var header: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Paper.sheet))
-                    .overlay(Circle().strokeBorder(Paper.hairline, lineWidth: 1))
-            }
-
-            Spacer()
-
-            VStack(spacing: 2) {
-                Text(chapter?.ban ?? "")
-                    .font(PaperFont.font(size: 17, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                Text("\(currentId) / \(total)")
-                    .font(PaperFont.font(size: 12).monospacedDigit())
-                    .foregroundColor(Paper.inkSecondary)
-            }
-
-            Spacer()
-
+        LuysSheetBar(title: chapter?.ban ?? "", subtitle: "\(currentId) / \(total)", language: manager.appLanguage) {
+            dismiss()
+        } trailing: {
             // Современный армянский: ссылки на переводы на Wikisource (текст в приложение не копируется)
             Menu {
                 Section(manager.appLanguage.pick(
@@ -177,12 +135,7 @@ struct NarekChapterReaderView: View {
                     }
                 }
             } label: {
-                Image(systemName: "character.book.closed")
-                    .font(.system(size: 15, weight: .regular))
-                    .foregroundColor(Paper.inkSecondary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Paper.sheet))
-                    .overlay(Circle().strokeBorder(Paper.hairline, lineWidth: 1))
+                LuysRoundIcon(symbol: "character.book.closed")
             }
             .accessibilityLabel(Text(manager.appLanguage.pick(
                 hy: "Աշխարհաբար թարգմանություն",
@@ -190,9 +143,6 @@ struct NarekChapterReaderView: View {
                 en: "Modern Armenian translation"
             )))
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
     }
 
     // MARK: - Заголовок главы: редакторская строка мельче, основная заметнее

@@ -1,45 +1,20 @@
 import SwiftUI
 
 // MARK: - Экран Книги Скорбных Песнопений Григора Нарекаци (Գրիգոր Նարեկացի)
-// Содержит 2 вкладки: 📄 Текст и 🎧 Озвучка с полноценным плеером и памятью позиции
+// Две вкладки: подлинный текст 95 глав и аудиозапись с плеером, который помнит место
 struct NarekatsiView: View {
     @ObservedObject var manager = BibleManager.shared
     @StateObject private var audioPlayer = NarekAudioPlayer.shared
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
-    
-    @State private var subTab: Int = 0 // 0: 📄 Текст, 1: 🎧 Озвучка
-    @State private var shareText: String? = nil
-    @State private var toastMessage: String? = nil
+
+    @State private var subTab: Int = 0 // 0: текст, 1: запись
     @State private var searchText: String = ""
     @State private var isShowingPaywall: Bool = false
     @State private var readerChapter: NarekOriginalChapter? = nil
-    
-    @Environment(\.colorScheme) private var colorScheme
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
-    
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
-    }
-    
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    
-    private var cardBorderColor: Color {
-        Paper.hairline
-    }
-    
-    private var primaryTextColor: Color {
-        Paper.ink
-    }
-    
+    @State private var showsNotice = false
+
+    private var language: AppLanguage { manager.appLanguage }
+
     /// Главы оригинала: по номеру, подписи («Բան Ա») или любому слову текста
     private var filteredChapters: [NarekOriginalChapter] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -49,260 +24,44 @@ struct NarekatsiView: View {
         return all.filter { $0.ban.lowercased().contains(trimmed) || $0.text.lowercased().contains(trimmed) }
     }
 
-    private var originalNotice: some View {
-        Text(manager.appLanguage.pick(
-            hy: "Սա «Մատյան ողբերգության» բնագիրն է գրաբարով (hy.wikisource.org): Աշխարհաբար թարգմանությունը բացվում է գլխի ընթերցման մեջ՝ վերևի աջ պատկերակով: Ռուսերեն և անգլերեն թարգմանությունները հեղինակային իրավունքով պաշտպանված են և ընդգրկված չեն: Ամբողջ գիրքը լսեք ձայնագրության ներդիրում:",
-            ru: "Это оригинал «Книги скорбных песнопений» на древнеармянском (грабар), источник — hy.wikisource.org. Русских и английских переводов здесь нет: они защищены авторским правом. Современный армянский перевод открывается по ссылке в чтении главы (значок вверху справа). Всю книгу можно послушать во вкладке с аудиозаписью.",
-            en: "This is the original text of the Book of Lamentations in Classical Armenian (Grabar), from hy.wikisource.org. A modern Armenian translation opens from a link in the chapter view (the icon at the top right). Russian and English translations are not included: they are under copyright. Listen to the whole book in the audio tab."
-        ))
-        .font(PaperFont.font(size: 13))
-        .foregroundColor(Paper.inkSecondary)
-        .lineSpacing(3)
-        .padding(.horizontal, 20)
-    }
-
     private var currentOrLastPrayer: NarekPrayer {
         let id = audioPlayer.currentlyPlayingId ?? audioPlayer.savedPrayerId
         return NarekatsiDatabase.shared.prayers.first(where: { $0.id == id }) ?? NarekatsiDatabase.shared.prayers[0]
     }
-    
+
     var body: some View {
-        VStack(spacing: 0) {
-            
-            // MARK: - Переключатель двух вкладок (Текст / Озвучка)
-            HStack(spacing: 8) {
-                // Вкладка 1: Текст
-                Button {
-                    triggerHaptic(.light)
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        subTab = 0
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "doc.text.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("narek_tab_text".localized(for: manager.appLanguage))
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                    }
-                    .foregroundColor(subTab == 0 ? Paper.ink : Paper.inkSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(
-                        subTab == 0 ? (Paper.sheet) : Color.clear
-                    )
-                    .cornerRadius(10)
-                    .shadow(color: subTab == 0 ? Paper.shadow : Color.clear, radius: 3, y: 1)
-                }
-                
-                // Вкладка 2: Озвучка
-                Button {
-                    triggerHaptic(.light)
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        subTab = 1
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "headphones")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("narek_tab_audio".localized(for: manager.appLanguage))
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                        
-                        if audioPlayer.isPlaying {
-                            Circle()
-                                .fill(Paper.moss)
-                                .frame(width: 6, height: 6)
-                        }
-                    }
-                    .foregroundColor(subTab == 1 ? Paper.ink : Paper.inkSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(
-                        subTab == 1 ? (Paper.sheet) : Color.clear
-                    )
-                    .cornerRadius(10)
-                    .shadow(color: subTab == 1 ? Paper.shadow : Color.clear, radius: 3, y: 1)
+        ScrollView {
+            VStack(spacing: 18) {
+                LuysScreenHeader(
+                    art: .narek,
+                    title: "narekatsi_title".localized(for: language),
+                    subtitle: "narekatsi_subtitle".localized(for: language),
+                    language: language,
+                    nicheWidth: 92
+                )
+                .padding(.top, 8)
+
+                LuysTabs<Int>(
+                    items: [
+                        .init(value: 0, title: "narek_tab_text".localized(for: language)),
+                        .init(value: 1, title: "narek_tab_audio".localized(for: language))
+                    ],
+                    selection: $subTab
+                )
+
+                if subTab == 0 {
+                    textTab
+                } else {
+                    audioTab
                 }
             }
-            .padding(4)
-            .background(Paper.fillMuted)
-            .cornerRadius(12)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            
-            // MARK: - Содержимое выбранной вкладки
-            if subTab == 0 {
-                // ВКЛАДКА 1: ПОДЛИННЫЙ ТЕКСТ (95 глав на древнеармянском)
-                ScrollView {
-                    VStack(spacing: 16) {
-
-                        // Поиск по 95 главам
-                        HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundColor(Paper.inkSecondary)
-                            TextField(manager.appLanguage.pick(hy: "Որոնել գլուխներում", ru: "Поиск по главам", en: "Search chapters"), text: $searchText)
-                                .font(PaperFont.font(size: 14))
-                                .foregroundColor(primaryTextColor)
-                                .keyboardDismissToolbar()
-                            if !searchText.isEmpty {
-                                Button {
-                                    searchText = ""
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(Paper.inkSecondary)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .paperField(cornerRadius: 14)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 4)
-
-                        originalNotice
-
-                        // Подлинный текст: 95 глав
-                        LazyVStack(spacing: 10) {
-                            ForEach(filteredChapters) { chapter in
-                                NarekOriginalRow(chapter: chapter, primaryTextColor: primaryTextColor) {
-                                    triggerHaptic(.light)
-                                    readerChapter = chapter
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 30)
-                    }
-                }
-                .scrollDismissesKeyboard(.interactively)
-            } else {
-                // ВКЛАДКА 2: ПОЛНОЦЕННЫЙ АУДИОПЛЕЕР С ПАМЯТЬЮ
-                ScrollView {
-                    VStack(spacing: 18) {
-                        
-                        // КАРТОЧКА ГЛАВНОГО ПЛЕЕРА
-                        NarekHeroPlayerCard(
-                            prayer: currentOrLastPrayer,
-                            audioPlayer: audioPlayer,
-                            showsBackgroundOffer: !subscriptionManager.isPremium,
-                            language: manager.appLanguage,
-                            accentColor: accentColor,
-                            secondaryAccentColor: secondaryAccentColor,
-                            cardBgColor: cardBackgroundColor,
-                            cardBorderColor: cardBorderColor,
-                            primaryTextColor: primaryTextColor,
-                            onShowPaywall: {
-                                isShowingPaywall = true
-                            }
-                        )
-                        .padding(.horizontal, 16)
-                        .padding(.top, 6)
-                        
-                        // ЗАГОЛОВОК ПЛЕЙЛИСТА
-                        HStack {
-                            Text("narek_playlist_title".localized(for: manager.appLanguage))
-                                .font(PaperFont.font(size: 16, weight: .semibold))
-                                .foregroundColor(primaryTextColor)
-                            Spacer()
-                            Text("narek_prayers_count".localized(for: manager.appLanguage))
-                                .font(PaperFont.font(size: 12, weight: .semibold))
-                                .foregroundColor(Paper.inkSecondary)
-                        }
-                        .padding(.horizontal, 20)
-                        
-                        // СПИСОК ГЛАВ В ПЛЕЙЛИСТЕ
-                        LazyVStack(spacing: 10) {
-                            ForEach(NarekatsiDatabase.shared.prayers) { prayer in
-                                let isCurrent = (audioPlayer.currentlyPlayingId == prayer.id) ||
-                                                (audioPlayer.currentlyPlayingId == nil && audioPlayer.savedPrayerId == prayer.id)
-                                let isThisPlaying = audioPlayer.isPlaying && audioPlayer.currentlyPlayingId == prayer.id
-
-                                Button {
-                                    triggerHaptic(.light)
-                                    audioPlayer.playPrayer(prayer, language: audioPlayer.voiceLanguage)
-                                } label: {
-                                    HStack(spacing: 14) {
-                                        // Индикатор воспроизведения
-                                        ZStack {
-                                            Circle()
-                                                .fill(isCurrent ? accentColor.opacity(0.2) : (Paper.fillMuted))
-                                                .frame(width: 42, height: 42)
-                                            
-                                            if isThisPlaying {
-                                                AudioWaveformIndicator(isPlaying: true, color: accentColor)
-                                            } else {
-                                                Text("\(prayer.id)")
-                                                    .font(PaperFont.font(size: 14, weight: .semibold).monospacedDigit())
-                                                    .foregroundColor(isCurrent ? accentColor : (Paper.inkSecondary))
-                                            }
-                                        }
-                                        
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            HStack(spacing: 6) {
-                                                Text(prayer.chapterLabel(for: audioPlayer.voiceLanguage))
-                                                    .font(PaperFont.font(size: 13, weight: .semibold))
-                                                    .foregroundColor(isCurrent ? accentColor : primaryTextColor)
-
-                                                Text("• \(prayer.timestampLabel(for: audioPlayer.voiceLanguage))")
-                                                    .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                                                    .foregroundColor(isCurrent ? accentColor.opacity(0.9) : Paper.inkSecondary)
-                                            }
-                                        }
-
-                                        Spacer()
-
-                                        Image(systemName: isThisPlaying ? "pause.circle.fill" : (isCurrent ? "play.circle.fill" : "play.circle"))
-                                            .symbolReplace()
-                                            .animation(PaperMotion.animation(PaperMotion.press), value: isThisPlaying)
-                                            .font(.system(size: 24))
-                                            .foregroundColor(isCurrent ? accentColor : Paper.inkSecondary.opacity(0.5))
-                                    }
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .fill(isCurrent ? accentColor.opacity(0.08) : cardBackgroundColor)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .strokeBorder(isCurrent ? accentColor.opacity(0.55) : cardBorderColor, lineWidth: 1)
-                                    )
-                                }
-                                .buttonStyle(ScaleButtonStyle())
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 40)
-                    }
-                }
-            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
+        .scrollDismissesKeyboard(.interactively)
         .background(PaperBackground())
-        .overlay(
-            VStack {
-                if let msg = toastMessage {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(Paper.moss)
-                        Text(msg)
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 20)
-                            .fill(cardBackgroundColor)
-                            .shadow(color: Paper.shadow, radius: 10, y: 5)
-                    )
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .padding(.top, 10)
-                }
-                Spacer()
-            }
-            .animation(.spring(), value: toastMessage)
-        )
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "narek_audio")
         }
@@ -328,451 +87,441 @@ struct NarekatsiView: View {
                 isShowingPaywall = true
             }
         }
-        .sheet(isPresented: Binding(
-            get: { shareText != nil },
-            set: { if !$0 { shareText = nil } }
-        )) {
-            if let txt = shareText {
-                ActivityView(activityItems: [txt])
-            }
-        }
     }
-    
-    // MARK: - Хелперы
 
-    private func pinPrayerToWidget(_ prayer: NarekPrayer) {
-        triggerHaptic(.soft)
-        manager.pinVerseToWidget(
-            textHy: prayer.textHy,
-            textRu: prayer.textRu,
-            textEn: prayer.textEn,
-            refHy: "Նարեկացու ոգով",
-            refRu: "В духе Нарекаци",
-            refEn: "In the spirit of Narekatsi"
-        )
-        showToast("Աղոթքը տեղադրվեց Վիջեթում 📌")
-    }
-    
-    private func copyPrayer(_ prayer: NarekPrayer) {
-        triggerHaptic(.light)
-        UIPasteboard.general.string = "\(prayer.inspiredTitle(for: manager.appLanguage))\n\n\(prayer.text(for: manager.appLanguage))"
-        showToast("Պատճենված է 📋")
-    }
-    
-    private func sharePrayer(_ prayer: NarekPrayer) {
-        triggerHaptic(.light)
-        let source = manager.appLanguage.pick(hy: "(Գրիգոր Նարեկացու ոգով)", ru: "(В духе Григора Нарекаци)", en: "(In the spirit of Gregory of Narek)")
-        shareText = "«\(prayer.inspiredTitle(for: manager.appLanguage))»\n\n\(prayer.text(for: manager.appLanguage))\n\n\(source)"
-    }
-    
-    private func showToast(_ msg: String) {
-        toastMessage = msg
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
-            if toastMessage == msg {
-                toastMessage = nil
+    // MARK: - Текст: 95 глав на древнеармянском
+
+    @ViewBuilder
+    private var textTab: some View {
+        let chapters = filteredChapters
+        LuysSearchField(text: $searchText, language: language) {
+            TextField(
+                "", text: $searchText,
+                prompt: Text.fieldPrompt(language.pick(hy: "Որոնել գլուխներում", ru: "Поиск по главам", en: "Search chapters"))
+            )
+            .submitLabel(.search)
+            .keyboardDismissToolbar()
+        }
+
+        originalNotice
+
+        if chapters.isEmpty {
+            LuysEmptyState(
+                symbol: "magnifyingglass",
+                pigment: .moss,
+                title: "search_no_results".localized(for: language),
+                language: language
+            )
+            .padding(.top, 20)
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(chapters) { chapter in
+                    NarekOriginalRow(chapter: chapter) {
+                        Haptics.impact(.light)
+                        readerChapter = chapter
+                    }
+                    if chapter.id != chapters.last?.id {
+                        LuysDivider(inset: 67)
+                    }
+                }
             }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .paperSheet(cornerRadius: 20)
         }
     }
-    
-    private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        Haptics.impact(style)
+
+    /// Откуда текст и почему нет перевода: длинное пояснение открывается по нажатию
+    private var originalNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Haptics.selection()
+                withAnimation(PaperMotion.animation(PaperMotion.swap)) {
+                    showsNotice.toggle()
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 14))
+                    Text(language.pick(hy: "Այս տեքստի մասին", ru: "Об этом тексте", en: "About this text"))
+                        .font(PaperFont.font(size: 14, weight: .medium))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(showsNotice ? 180 : 0))
+                }
+                .foregroundColor(Paper.gold)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showsNotice {
+                Text(language.pick(
+                    hy: "Սա «Մատյան ողբերգության» բնագիրն է գրաբարով (hy.wikisource.org): Աշխարհաբար թարգմանությունը բացվում է գլխի ընթերցման մեջ՝ վերևի աջ պատկերակով: Ռուսերեն և անգլերեն թարգմանությունները հեղինակային իրավունքով պաշտպանված են և ընդգրկված չեն: Ամբողջ գիրքը լսեք ձայնագրության ներդիրում:",
+                    ru: "Это оригинал «Книги скорбных песнопений» на древнеармянском (грабар), источник — hy.wikisource.org. Русских и английских переводов здесь нет: они защищены авторским правом. Современный армянский перевод открывается по ссылке в чтении главы (значок вверху справа). Всю книгу можно послушать во вкладке с аудиозаписью.",
+                    en: "This is the original text of the Book of Lamentations in Classical Armenian (Grabar), from hy.wikisource.org. A modern Armenian translation opens from a link in the chapter view (the icon at the top right). Russian and English translations are not included: they are under copyright. Listen to the whole book in the audio tab."
+                ))
+                .font(PaperFont.font(size: 14))
+                .foregroundColor(Paper.inkSecondary)
+                .lineSpacing(AIChatText.spacing(14, line: 1.42, language: language))
+                .fixedSize(horizontal: false, vertical: true)
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 6)
+    }
+
+    // MARK: - Запись: плеер и список глав
+
+    @ViewBuilder
+    private var audioTab: some View {
+        let prayers = NarekatsiDatabase.shared.prayers
+        NarekPlayerCard(
+            prayer: currentOrLastPrayer,
+            audioPlayer: audioPlayer,
+            showsBackgroundOffer: !subscriptionManager.isPremium,
+            language: language,
+            onShowPaywall: { isShowingPaywall = true }
+        )
+
+        VStack(spacing: 10) {
+            LuysSectionTitle(
+                text: language.pick(hy: "Բոլոր 95 գլուխները", ru: "Все 95 глав", en: "All 95 chapters"),
+                language: language
+            )
+            .padding(.horizontal, 6)
+
+            LazyVStack(spacing: 0) {
+                ForEach(prayers) { prayer in
+                    playlistRow(prayer)
+                    if prayer.id != prayers.last?.id {
+                        LuysDivider(inset: 67)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .paperSheet(cornerRadius: 20)
+        }
+    }
+
+    private func playlistRow(_ prayer: NarekPrayer) -> some View {
+        let isCurrent = prayer.id == (audioPlayer.currentlyPlayingId ?? audioPlayer.savedPrayerId)
+        let isPlaying = audioPlayer.isPlaying && audioPlayer.currentlyPlayingId == prayer.id
+        return Button {
+            Haptics.impact(.light)
+            audioPlayer.playPrayer(prayer, language: audioPlayer.voiceLanguage)
+        } label: {
+            LuysRow(
+                title: prayer.chapterLabel(for: audioPlayer.voiceLanguage),
+                caption: prayer.timestampLabel(for: audioPlayer.voiceLanguage)
+            ) {
+                LuysNiche(pigment: .moss, width: 38) {
+                    if isPlaying {
+                        AudioWaveformIndicator(isPlaying: true, color: HomeNichePainter.gilt)
+                    } else {
+                        Text("\(prayer.id)")
+                            .font(PaperFont.font(size: 14.5, weight: .semibold))
+                    }
+                }
+            } trailing: {
+                Image(systemName: isPlaying ? "pause.circle.fill" : (isCurrent ? "play.circle.fill" : "play.circle"))
+                    .symbolReplace()
+                    .animation(PaperMotion.animation(PaperMotion.press), value: isPlaying)
+                    .font(.system(size: 25))
+                    .foregroundColor(isCurrent ? Paper.gold : Paper.inkTertiary)
+            }
+            .background(isCurrent ? Paper.goldFill.opacity(0.12) : Color.clear)
+        }
+        .buttonStyle(PaperRowButtonStyle())
     }
 }
 
-// MARK: - Главная Карточка Аудиоплеера Нарекаци (Hero Player Card)
+// MARK: - Плеер
 
-struct NarekHeroPlayerCard: View {
+private struct NarekPlayerCard: View {
     let prayer: NarekPrayer
     @ObservedObject var audioPlayer: NarekAudioPlayer
     /// Без Premium под плеером напоминаем, что в фоне и с выключенным экраном звук играет по подписке
     let showsBackgroundOffer: Bool
     let language: AppLanguage
-    let accentColor: Color
-    let secondaryAccentColor: Color
-    let cardBgColor: Color
-    let cardBorderColor: Color
-    let primaryTextColor: Color
     let onShowPaywall: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
-    
+
+    var body: some View {
+        VStack(spacing: 18) {
+            titleRow
+            timeline
+            controls
+            options
+            if audioPlayer.savedTimeSeconds > 0 && !audioPlayer.isPlaying {
+                savedPlace
+            }
+            if showsBackgroundOffer {
+                backgroundOffer
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 20)
+        .padding(.bottom, 18)
+        .paperSheet(cornerRadius: 22)
+    }
+
     private func formatTime(_ seconds: Double) -> String {
         guard !seconds.isNaN && seconds >= 0 else { return "00:00" }
         let mins = Int(seconds) / 60
         let secs = Int(seconds) % 60
         return String(format: "%02d:%02d", mins, secs)
     }
-    
-    var body: some View {
-        VStack(spacing: 16) {
-            
-            // Шапка плеера: Номер главы + Выбор голоса
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(prayer.chapterLabel(for: audioPlayer.voiceLanguage))
-                            .font(PaperFont.font(size: 18, weight: .semibold))
-                            .foregroundColor(accentColor)
-                        
-                        if audioPlayer.isPlaying {
-                            AudioWaveformIndicator(isPlaying: true, color: accentColor)
-                        }
 
-                        if audioPlayer.isStreaming {
-                            Text("narek_loading_audio".localized(for: audioPlayer.voiceLanguage))
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.inkSecondary)
-                        }
-                    }
-                }
-                
-                Spacer()
-                
-                // Переключатель голоса: Сос Саргсян / Олег Моленко
-                Menu {
-                    Button {
-                        audioPlayer.voiceLanguage = .armenian
-                        audioPlayer.play(prayer: prayer, language: .armenian)
-                    } label: {
-                        Label("🇦🇲 Սոս Սարգսյան (Հայերեն)", systemImage: audioPlayer.voiceLanguage == .armenian ? "checkmark" : "")
-                    }
+    // MARK: Глава и голос
 
-                    Button {
-                        audioPlayer.voiceLanguage = .russian
-                        audioPlayer.play(prayer: prayer, language: .russian)
-                    } label: {
-                        Label("🇷🇺 Олег Моленко (Русский)", systemImage: audioPlayer.voiceLanguage == .russian ? "checkmark" : "")
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(audioPlayer.voiceLanguage == .armenian ? "🇦🇲 Սոս Ս." : "🇷🇺 О. Моленко")
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(accentColor.opacity(0.12))
-                    .foregroundColor(accentColor)
-                    .cornerRadius(8)
-                }
-            }
-            
-            // Бегунок времени (Seek bar)
-            VStack(spacing: 4) {
-                Slider(
-                    value: Binding(
-                        get: { audioPlayer.currentTime },
-                        set: { audioPlayer.seek(to: $0) }
-                    ),
-                    in: 0...max(audioPlayer.duration, 1.0)
-                )
-                .tint(accentColor)
-
-                HStack {
-                    Text(formatTime(audioPlayer.currentTime))
-                        .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundColor(Paper.inkSecondary)
-                    Spacer()
-                    Text(audioPlayer.duration > 0 ? formatTime(audioPlayer.duration) : "--:--")
-                        .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundColor(Paper.inkSecondary)
-                }
-            }
-            
-            // Кнопки управления воспроизведением
-            HStack(spacing: 24) {
-                // Предыдущая глава
-                Button {
-                    audioPlayer.playPreviousPrayer()
-                } label: {
-                    Image(systemName: "backward.end.fill")
-                        .font(.system(size: 18))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                // Перемотка назад на 15 сек
-                Button {
-                    audioPlayer.skipBackward(seconds: 15)
-                } label: {
-                    Image(systemName: "gobackward.15")
-                        .font(.system(size: 20))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                // Главная кнопка Play / Pause
-                Button {
-                    audioPlayer.togglePlay(prayer: prayer)
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(accentColor)
-                            .frame(width: 58, height: 58)
-                            .shadow(color: Paper.shadow, radius: 8, y: 4)
-
-                        Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
-                            .symbolReplace()
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(Paper.onAccent)
-                            .offset(x: audioPlayer.isPlaying ? 0 : 2)
-                            .animation(PaperMotion.animation(PaperMotion.press), value: audioPlayer.isPlaying)
-                    }
-                }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
-                
-                // Перемотка вперед на 15 сек
-                Button {
-                    audioPlayer.skipForward(seconds: 15)
-                } label: {
-                    Image(systemName: "goforward.15")
-                        .font(.system(size: 20))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                // Следующая глава
-                Button {
-                    audioPlayer.playNextPrayer()
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .font(.system(size: 18))
-                        .foregroundColor(primaryTextColor)
-                }
-            }
-            .padding(.vertical, 4)
-            
-            // Дополнительные контроллеры: Скорость, Таймер сна, Автопереход
+    private var titleRow: some View {
+        VStack(spacing: 10) {
             HStack(spacing: 10) {
-                // Скорость воспроизведения
-                Menu {
-                    ForEach([0.8, 1.0, 1.25], id: \.self) { rate in
-                        Button {
-                            Haptics.impact(.light)
-                            audioPlayer.setPlaybackRate(rate)
-                        } label: {
-                            HStack {
-                                Text("\(String(format: "%.2gx", rate))")
-                                if audioPlayer.playbackRate == rate {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "speedometer")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(String(format: "%.2gx", audioPlayer.playbackRate))
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                    }
-                    .foregroundColor(audioPlayer.playbackRate != 1.0 ? accentColor : Paper.inkSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(
-                        (audioPlayer.playbackRate != 1.0 ? accentColor.opacity(0.12) : (Paper.fillMuted))
-                    )
-                    .cornerRadius(8)
-                }
-                
-                // Таймер сна
-                Menu {
-                    ForEach(NarekSleepTimerOption.allCases) { opt in
-                        Button {
-                            Haptics.impact(.light)
-                            audioPlayer.setSleepTimer(opt)
-                        } label: {
-                            HStack {
-                                Text(opt.title(for: audioPlayer.voiceLanguage))
-                                if audioPlayer.sleepTimerOption == opt {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: audioPlayer.sleepTimerOption != .off ? "moon.zzz.fill" : "moon.zzz")
-                            .font(.system(size: 11, weight: .semibold))
-                        if audioPlayer.sleepTimerRemainingSeconds > 0 {
-                            let mins = audioPlayer.sleepTimerRemainingSeconds / 60
-                            let secs = audioPlayer.sleepTimerRemainingSeconds % 60
-                            Text(String(format: "%02d:%02d", mins, secs))
-                                .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                        } else if audioPlayer.sleepTimerOption == .endOfChapter {
-                            Text(NarekSleepTimerOption.endOfChapter.title(for: audioPlayer.voiceLanguage))
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                        } else {
-                            Text("narek_sleep_timer_title".localized(for: audioPlayer.voiceLanguage))
-                                .font(PaperFont.font(size: 11, weight: .medium))
-                        }
-                    }
-                    .foregroundColor(audioPlayer.sleepTimerOption != .off ? Paper.gold : Paper.inkSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(
-                        (audioPlayer.sleepTimerOption != .off ? Paper.gold.opacity(0.12) : (Paper.fillMuted))
-                    )
-                    .cornerRadius(8)
-                }
-                
-                // Тумблер автоперехода к следующей главе
-                Button {
-                    Haptics.impact(.light)
-                    audioPlayer.setAutoPlayNextChapter(!audioPlayer.autoPlayNextChapter)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: audioPlayer.autoPlayNextChapter ? "repeat" : "stop.circle")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(audioPlayer.autoPlayNextChapter ? "Auto ➔" : "Stop ■")
-                            .font(PaperFont.font(size: 10, weight: .semibold))
-                    }
-                    .foregroundColor(audioPlayer.autoPlayNextChapter ? accentColor : Paper.inkSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(
-                        (audioPlayer.autoPlayNextChapter ? accentColor.opacity(0.1) : (Paper.fillMuted))
-                    )
-                    .cornerRadius(8)
+                Text(prayer.chapterLabel(for: audioPlayer.voiceLanguage))
+                    .font(PaperFont.font(size: 22, weight: .semibold))
+                    .foregroundColor(Paper.ink)
+                if audioPlayer.isStreaming {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Paper.gold)
+                        .accessibilityLabel(Text("narek_loading_audio".localized(for: audioPlayer.voiceLanguage)))
+                } else if audioPlayer.isPlaying {
+                    AudioWaveformIndicator(isPlaying: true, color: Paper.gold)
+                        .accessibilityHidden(true)
                 }
             }
-            .padding(.top, 2)
-            
-            // Индикатор запоминания позиции
-            if audioPlayer.savedTimeSeconds > 0 && !audioPlayer.isPlaying {
-                HStack(spacing: 6) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 11))
-                        .foregroundColor(accentColor)
-                    Text(String(format: "narek_saved_position_format".localized(for: audioPlayer.voiceLanguage), formatTime(audioPlayer.savedTimeSeconds), audioPlayer.savedPrayerId))
-                        .font(PaperFont.font(size: 11, weight: .medium))
-                        .foregroundColor(Paper.inkSecondary)
-                }
-                .padding(.top, 2)
-            }
+            voiceMenu
+        }
+    }
 
-            // Фон и выключенный экран по подписке: говорим заранее, а не только когда звук остановился
-            if showsBackgroundOffer {
-                Button {
-                    Haptics.impact(.light)
-                    onShowPaywall()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(language.pick(
-                            hy: "Ֆոնում և անջատված էկրանով լսելը՝ Luys Premium-ով",
-                            ru: "В фоне и с выключенным экраном: с Luys Premium",
-                            en: "Background and screen-off listening: Luys Premium"
-                        ))
-                        .font(PaperFont.font(size: 12, weight: .medium))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.gold)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Paper.gold.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Paper.gold.opacity(0.35), lineWidth: 1)
-                    )
-                }
-                .buttonStyle(ScaleButtonStyle())
+    /// Чтец: Сос Саргсян по-армянски или Олег Моленко по-русски
+    private var voiceMenu: some View {
+        Menu {
+            voiceItem("Սոս Սարգսյան (Հայերեն)", voice: .armenian)
+            voiceItem("Олег Моленко (Русский)", voice: .russian)
+        } label: {
+            NarekPlayerChip(
+                symbol: "person.wave.2",
+                title: audioPlayer.voiceLanguage == .armenian ? "Սոս Սարգսյան" : "Олег Моленко",
+                opensMenu: true
+            )
+        }
+    }
+
+    private func voiceItem(_ title: String, voice: AppLanguage) -> some View {
+        Button {
+            audioPlayer.voiceLanguage = voice
+            audioPlayer.play(prayer: prayer, language: voice)
+        } label: {
+            if audioPlayer.voiceLanguage == voice {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
             }
         }
-        .padding(18)
-        .paperSheet(cornerRadius: 20)
+    }
+
+    // MARK: Время
+
+    private var timeline: some View {
+        VStack(spacing: 3) {
+            Slider(
+                value: Binding(
+                    get: { audioPlayer.currentTime },
+                    set: { audioPlayer.seek(to: $0) }
+                ),
+                in: 0...max(audioPlayer.duration, 1.0)
+            )
+            .tint(Paper.goldFill)
+
+            HStack {
+                Text(formatTime(audioPlayer.currentTime))
+                Spacer()
+                Text(audioPlayer.duration > 0 ? formatTime(audioPlayer.duration) : "--:--")
+            }
+            .font(PaperFont.font(size: 12.5).monospacedDigit())
+            .foregroundColor(Paper.inkSecondary)
+        }
+    }
+
+    // MARK: Кнопки
+
+    private var controls: some View {
+        HStack(spacing: 0) {
+            controlButton("backward.end.fill", size: 18, label: language.pick(hy: "Նախորդ գլուխը", ru: "Предыдущая глава", en: "Previous chapter")) {
+                audioPlayer.playPreviousPrayer()
+            }
+            controlButton("gobackward.15", size: 22, label: language.pick(hy: "15 վայրկյան հետ", ru: "Назад на 15 секунд", en: "Back 15 seconds")) {
+                audioPlayer.skipBackward(seconds: 15)
+            }
+            Button {
+                audioPlayer.togglePlay(prayer: prayer)
+            } label: {
+                Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
+                    .symbolReplace()
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundColor(Paper.onButton)
+                    .offset(x: audioPlayer.isPlaying ? 0 : 2)
+                    .animation(PaperMotion.animation(PaperMotion.press), value: audioPlayer.isPlaying)
+                    .frame(width: 66, height: 66)
+                    .background(Circle().fill(Paper.buttonFill))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
+            .accessibilityLabel(Text(audioPlayer.isPlaying
+                ? language.pick(hy: "Դադար", ru: "Пауза", en: "Pause")
+                : language.pick(hy: "Լսել", ru: "Слушать", en: "Play")))
+            .padding(.horizontal, 8)
+            controlButton("goforward.15", size: 22, label: language.pick(hy: "15 վայրկյան առաջ", ru: "Вперёд на 15 секунд", en: "Forward 15 seconds")) {
+                audioPlayer.skipForward(seconds: 15)
+            }
+            controlButton("forward.end.fill", size: 18, label: language.pick(hy: "Հաջորդ գլուխը", ru: "Следующая глава", en: "Next chapter")) {
+                audioPlayer.playNextPrayer()
+            }
+        }
+    }
+
+    private func controlButton(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .foregroundColor(Paper.ink)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+        .accessibilityLabel(Text(label))
+    }
+
+    // MARK: Скорость, таймер сна, следующая глава сама
+
+    private var options: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach([0.8, 1.0, 1.25], id: \.self) { rate in
+                    Button {
+                        Haptics.impact(.light)
+                        audioPlayer.setPlaybackRate(rate)
+                    } label: {
+                        if audioPlayer.playbackRate == rate {
+                            Label(rateText(rate), systemImage: "checkmark")
+                        } else {
+                            Text(rateText(rate))
+                        }
+                    }
+                }
+            } label: {
+                NarekPlayerChip(symbol: "speedometer", title: rateText(audioPlayer.playbackRate), isActive: audioPlayer.playbackRate != 1.0)
+            }
+            .accessibilityLabel(Text("narek_playback_rate_title".localized(for: language)))
+
+            Menu {
+                ForEach(NarekSleepTimerOption.allCases) { option in
+                    Button {
+                        Haptics.impact(.light)
+                        audioPlayer.setSleepTimer(option)
+                    } label: {
+                        if audioPlayer.sleepTimerOption == option {
+                            Label(option.title(for: audioPlayer.voiceLanguage), systemImage: "checkmark")
+                        } else {
+                            Text(option.title(for: audioPlayer.voiceLanguage))
+                        }
+                    }
+                }
+            } label: {
+                NarekPlayerChip(symbol: "moon.zzz", title: sleepText, isActive: audioPlayer.sleepTimerOption != .off)
+            }
+
+            Button {
+                Haptics.impact(.light)
+                audioPlayer.setAutoPlayNextChapter(!audioPlayer.autoPlayNextChapter)
+            } label: {
+                NarekPlayerChip(symbol: "infinity", title: nil, isActive: audioPlayer.autoPlayNextChapter)
+            }
+            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+            .accessibilityLabel(Text("narek_autoplay_next_title".localized(for: language)))
+            .accessibilityAddTraits(audioPlayer.autoPlayNextChapter ? .isSelected : [])
+        }
+    }
+
+    private func rateText(_ rate: Double) -> String {
+        String(format: "%gx", rate)
+    }
+
+    private var sleepText: String {
+        let seconds = audioPlayer.sleepTimerRemainingSeconds
+        if seconds > 0 {
+            return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+        }
+        if audioPlayer.sleepTimerOption == .endOfChapter {
+            return NarekSleepTimerOption.endOfChapter.title(for: audioPlayer.voiceLanguage)
+        }
+        return "narek_sleep_timer_title".localized(for: audioPlayer.voiceLanguage)
+    }
+
+    // MARK: Подписи внизу
+
+    private var savedPlace: some View {
+        Text(String(
+            format: "narek_saved_position_format".localized(for: audioPlayer.voiceLanguage),
+            formatTime(audioPlayer.savedTimeSeconds), audioPlayer.savedPrayerId
+        ))
+        .font(PaperFont.font(size: 12.5))
+        .foregroundColor(Paper.inkSecondary)
+        .multilineTextAlignment(.center)
+    }
+
+    /// Фон и выключенный экран по подписке: говорим заранее, а не только когда звук остановился
+    private var backgroundOffer: some View {
+        VStack(spacing: 14) {
+            LuysDivider()
+            Button {
+                Haptics.impact(.light)
+                onShowPaywall()
+            } label: {
+                AIChatLink(
+                    title: language.pick(
+                        hy: "Ֆոնում և անջատված էկրանով լսելը՝ Luys Premium-ով",
+                        ru: "В фоне и с выключенным экраном: с Luys Premium",
+                        en: "Background and screen-off listening: Luys Premium"
+                    ),
+                    size: 13.5,
+                    color: Paper.gold
+                )
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 
-// MARK: - Карточка текстовой молитвы Нарекаци (NarekCardView)
+/// Вид чипа для меню и переключателя плеера
+private struct NarekPlayerChip: View {
+    let symbol: String
+    let title: String?
+    var isActive = false
+    var opensMenu = false
 
-struct NarekCardView: View {
-    let prayer: NarekPrayer
-    let language: AppLanguage
-    let isPlaying: Bool
-    let isLocked: Bool
-    let accentColor: Color
-    let secondaryAccentColor: Color
-    let cardBackgroundColor: Color
-    let cardBorderColor: Color
-    let primaryTextColor: Color
-    
-    let onToggleAudio: () -> Void
-    let onPinToWidget: () -> Void
-    let onCopy: () -> Void
-    let onShare: () -> Void
-    
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            
-            // Верхняя строка карточки: пометка, что это молитва «в духе Нарекаци», а не текст книги
-            HStack {
-                Text(language.pick(hy: "Նարեկացու ոգով", ru: "В духе Нарекаци", en: "In the spirit of Narekatsi"))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(accentColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(accentColor.opacity(0.12))
-                    .cornerRadius(8)
-
-                Spacer()
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 12.5, weight: .medium))
+            if let title {
+                Text(title)
+                    .font(PaperFont.font(size: 13, weight: .medium).monospacedDigit())
+                    .lineLimit(1)
             }
-
-            // Название молитвы
-            Text(prayer.inspiredTitle(for: language))
-                .font(PaperFont.font(size: 16, weight: .semibold))
-                .foregroundColor(primaryTextColor)
-                .fixedSize(horizontal: false, vertical: true)
-            
-            // Текст молитвы
-            Text(prayer.text(for: language))
-                .font(PaperFont.font(size: 15))
-                .foregroundColor(primaryTextColor.opacity(0.9))
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-            
-            // Нижняя панель действий (Виджет, Копировать, Поделиться)
-            HStack {
-                Text(language.pick(hy: "Ոգով, ոչ թե բառացի տեքստ", ru: "В духе, не дословный текст", en: "In the spirit, not verbatim"))
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(accentColor.opacity(0.8))
-                
-                Spacer()
-                
-                HStack(spacing: 12) {
-                    Button {
-                        onPinToWidget()
-                    } label: {
-                        Image(systemName: "square.stack.3d.up.fill")
-                            .font(.system(size: 15))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    
-                    Button {
-                        onCopy()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 15))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    
-                    Button {
-                        onShare()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 15))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                }
+            if opensMenu {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
             }
-            .padding(.top, 6)
         }
-        .padding(18)
-        .paperField(cornerRadius: 18)
+        .foregroundColor(isActive ? Paper.ink : Paper.inkSecondary)
+        .padding(.horizontal, 13)
+        .frame(height: 36)
+        .background(Capsule().fill(isActive ? Paper.gold.opacity(0.2) : Paper.fillSubtle))
+        .overlay(Capsule().strokeBorder(isActive ? Paper.gold.opacity(0.9) : SanctuaryPalette.border, lineWidth: isActive ? 1.3 : 1))
+        .contentShape(Capsule())
     }
 }

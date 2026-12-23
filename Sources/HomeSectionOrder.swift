@@ -142,8 +142,6 @@ enum HomeSectionOrder {
 // MARK: - Строка в «Настройках»: вернуть порядок по умолчанию
 struct HomeSectionOrderResetRow: View {
     let language: AppLanguage
-    let primaryTextColor: Color
-    let accent: Color
 
     @AppStorage(HomeSectionOrder.storageKey) private var savedOrderRaw: String = ""
 
@@ -153,34 +151,17 @@ struct HomeSectionOrderResetRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(accent.opacity(0.15))
-                    .frame(width: 34, height: 34)
-
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(accent)
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(language.pick(hy: "Բաժինների դասավորությունը", ru: "Порядок разделов", en: "Order of sections"))
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .foregroundColor(primaryTextColor)
-
-                Text(language.pick(
-                    hy: "Գլխավոր էկրանին քարտի վերևի աջ անկյունի երեք կետերը բռնեք և տեղափոխեք",
-                    ru: "На главном экране возьмитесь за три точки в углу карточки и перетащите её на нужное место",
-                    en: "On the home screen, hold the three dots in a card's corner and drag it where you want it"
-                ))
-                    .font(PaperFont.font(size: 11.5))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineLimit(3)
-            }
-
-            Spacer()
-
+        LuysRow(
+            title: language.pick(hy: "Բաժինների դասավորությունը", ru: "Порядок разделов", en: "Order of sections"),
+            caption: language.pick(
+                hy: "Գլխավոր էկրանին քարտի վերևի աջ անկյունի երեք կետերը բռնեք և տեղափոխեք",
+                ru: "На главном экране возьмитесь за три точки в углу карточки и перетащите её на нужное место",
+                en: "On the home screen, hold the three dots in a card's corner and drag it where you want it"
+            ),
+            titleSize: 16
+        ) {
+            LuysIconNiche(symbol: "arrow.up.arrow.down", pigment: .amber)
+        } trailing: {
             Button {
                 Haptics.impact(.light)
                 withAnimation(PaperMotion.animation(PaperMotion.swap)) {
@@ -188,11 +169,11 @@ struct HomeSectionOrderResetRow: View {
                 }
             } label: {
                 Text(language.pick(hy: "Վերականգնել", ru: "Сбросить", en: "Reset"))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(isCustomized ? accent : Paper.inkSecondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill((isCustomized ? accent : Paper.inkSecondary).opacity(0.12)))
+                    .font(PaperFont.font(size: 14, weight: .semibold))
+                    .foregroundColor(isCustomized ? Paper.gold : Paper.inkTertiary)
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!isCustomized)

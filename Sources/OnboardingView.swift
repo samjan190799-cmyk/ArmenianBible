@@ -42,7 +42,6 @@ struct OnboardingView: View {
     private let lastPage = 2
 
     private var language: AppLanguage { manager.appLanguage }
-    private var accent: Color { manager.accentTheme.color }
 
     var body: some View {
         ZStack {
@@ -55,10 +54,11 @@ struct OnboardingView: View {
                         finish(skipped: true)
                     } label: {
                         Text(language.pick(hy: "Բաց թողնել", ru: "Пропустить", en: "Skip"))
-                            .font(PaperFont.font(size: 14, weight: .medium))
+                            .font(PaperFont.font(size: 16, weight: .medium))
                             .foregroundColor(Paper.inkSecondary)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.horizontal, 20)
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
                     }
                     .opacity(page < lastPage ? 1 : 0)
                     .disabled(page >= lastPage)
@@ -74,199 +74,178 @@ struct OnboardingView: View {
                 HStack(spacing: 8) {
                     ForEach(0...lastPage, id: \.self) { index in
                         Capsule()
-                            .fill(index == page ? Paper.gold : Paper.inkTertiary.opacity(0.4))
-                            .frame(width: index == page ? 22 : 8, height: 8)
+                            .fill(index == page ? Paper.goldFill : Paper.inkTertiary.opacity(0.4))
+                            .frame(width: index == page ? 22 : 7, height: 7)
                     }
                 }
-                .padding(.bottom, 14)
-                .animation(.easeInOut(duration: 0.2), value: page)
+                .padding(.bottom, 18)
+                .animation(PaperMotion.animation(PaperMotion.swap), value: page)
+                .accessibilityHidden(true)
 
-                Button {
+                Button(primaryTitle) {
                     advance()
-                } label: {
-                    Text(primaryTitle)
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(Paper.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Paper.accentFill)
-                        .cornerRadius(18)
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(LuysButtonStyle())
                 .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+                .padding(.bottom, 20)
             }
             .frame(maxWidth: 560)
         }
         .onAppear { Funnel.track("feature_used", ["feature": "onboarding_shown"]) }
     }
 
+    /// Страница стоит посередине, а на маленьком экране листается
+    private func pageLayout<Niche: View, Content: View>(
+        title: String,
+        text: String,
+        @ViewBuilder niche: @escaping () -> Niche,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        GeometryReader { geo in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 26) {
+                    VStack(spacing: 18) {
+                        niche()
+                        VStack(spacing: 10) {
+                            Text(title)
+                                .font(PaperFont.font(size: 28, weight: .semibold))
+                                .foregroundColor(Paper.ink)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(text)
+                                .font(PaperFont.font(size: 16))
+                                .foregroundColor(Paper.inkSecondary)
+                                .lineSpacing(AIChatText.spacing(16, line: 1.42, language: language))
+                        }
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 6)
+                    }
+                    content()
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+        }
+    }
+
     // MARK: Страница 1: язык
     private var languagePage: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "character.book.closed.fill")
-                .font(.system(size: 44))
-                .foregroundColor(Paper.gold)
-            Text(language.pick(hy: "Ընտրեք լեզուն", ru: "Выберите язык", en: "Choose your language"))
-                .font(PaperFont.font(size: 26, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .multilineTextAlignment(.center)
-            Text(language.pick(
+        pageLayout(
+            title: language.pick(hy: "Ընտրեք լեզուն", ru: "Выберите язык", en: "Choose your language"),
+            text: language.pick(
                 hy: "Աստվածաշունչը, Նարեկացին և օգնականը կխոսեն ձեր լեզվով: Լեզուն կարելի է փոխել Կարգավորումներում:",
                 ru: "Библия, Нарекаци и помощник будут на вашем языке. Язык можно сменить в «Настройках».",
                 en: "The Bible, Narekatsi and the guide will speak your language. You can change it later in Settings."
-            ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 28)
-
-            VStack(spacing: 12) {
+            )
+        ) {
+            LuysIconNiche(symbol: "cross", pigment: .lapis, width: 112)
+        } content: {
+            LuysGroup(language: language) {
                 ForEach(AppLanguage.allCases) { option in
-                    Button {
-                        Haptics.selection()
+                    LuysChoiceRow(title: option.displayName, isSelected: option == language) {
                         manager.setAppLanguage(option)
-                    } label: {
-                        HStack {
-                            Text(option.displayName)
-                                .font(PaperFont.font(size: 18, weight: .semibold))
-                                .foregroundColor(Paper.ink)
-                            Spacer()
-                            Image(systemName: option == language ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(option == language ? Paper.gold : Paper.inkTertiary)
-                                .font(.system(size: 20))
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(option == language ? Paper.gold.opacity(0.10) : Paper.sheet)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(option == language ? Paper.gold : Paper.hairline, lineWidth: option == language ? 1.5 : 1)
-                        )
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    if option != AppLanguage.allCases.last {
+                        LuysDivider(inset: 16)
+                    }
                 }
             }
-            .padding(.horizontal, 24)
-            Spacer()
         }
     }
 
     // MARK: Страница 2: виджет
     private var widgetPage: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "rectangle.3.group.fill")
-                .font(.system(size: 44))
-                .foregroundColor(Paper.gold)
-            Text(language.pick(hy: "Խոսքը՝ ձեր էկրանին", ru: "Слово на вашем экране", en: "Scripture on your screen"))
-                .font(PaperFont.font(size: 26, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .multilineTextAlignment(.center)
-            Text(language.pick(
+        pageLayout(
+            title: language.pick(hy: "Խոսքը՝ ձեր էկրանին", ru: "Слово на вашем экране", en: "Scripture on your screen"),
+            text: language.pick(
                 hy: "Վիջեթը ամեն օր նոր համար է ցույց տալիս գլխավոր էկրանին և կողպէկրանին:",
                 ru: "Виджет каждый день показывает новый стих на главном экране и на экране блокировки.",
                 en: "A widget shows a new verse every day on your Home Screen and Lock Screen."
-            ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 28)
+            )
+        ) {
+            LuysIconNiche(symbol: "rectangle.3.group", pigment: .moss, width: 112)
+        } content: {
+            VStack(spacing: 16) {
+                LuysGroup(language: language) {
+                    stepRow(1, language.pick(
+                        hy: "Երկար սեղմեք գլխավոր էկրանի դատարկ տեղին",
+                        ru: "Нажмите и удерживайте пустое место на экране «Домой»",
+                        en: "Touch and hold an empty spot on the Home Screen"))
+                    LuysDivider(inset: 65)
+                    stepRow(2, language.pick(
+                        hy: "Սեղմեք «+» վերևի անկյունում",
+                        ru: "Нажмите «+» в верхнем углу",
+                        en: "Tap “+” in the top corner"))
+                    LuysDivider(inset: 65)
+                    stepRow(3, language.pick(
+                        hy: "Գտեք Luys-ը և ընտրեք չափը",
+                        ru: "Найдите Luys и выберите размер",
+                        en: "Find Luys and pick a size"))
+                }
 
-            VStack(alignment: .leading, spacing: 14) {
-                stepRow(1, language.pick(
-                    hy: "Երկար սեղմեք գլխավոր էկրանի դատարկ տեղին",
-                    ru: "Нажмите и удерживайте пустое место на экране «Домой»",
-                    en: "Touch and hold an empty spot on the Home Screen"))
-                stepRow(2, language.pick(
-                    hy: "Սեղմեք «+» վերևի անկյունում",
-                    ru: "Нажмите «+» в верхнем углу",
-                    en: "Tap “+” in the top corner"))
-                stepRow(3, language.pick(
-                    hy: "Գտեք Luys-ը և ընտրեք չափը",
-                    ru: "Найдите Luys и выберите размер",
-                    en: "Find Luys and pick a size"))
+                Text(language.pick(
+                    hy: "Կողպէկրանի համար՝ երկար սեղմեք կողպէկրանին → Հարմարեցնել",
+                    ru: "Для экрана блокировки: удерживайте его → «Настроить»",
+                    en: "For the Lock Screen: touch and hold it → Customize"))
+                    .font(PaperFont.font(size: 13.5))
+                    .foregroundColor(Paper.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 24)
-
-            Text(language.pick(
-                hy: "Կողպէկրանի համար՝ երկար սեղմեք կողպէկրանին → Հարմարեցնել",
-                ru: "Для экрана блокировки: удерживайте его → «Настроить»",
-                en: "For the Lock Screen: touch and hold it → Customize"))
-                .font(PaperFont.font(size: 12))
-                .foregroundColor(Paper.inkTertiary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer()
         }
     }
 
     private func stepRow(_ number: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(number)")
-                .font(PaperFont.font(size: 13, weight: .semibold))
-                .foregroundColor(Paper.gold)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Paper.gold.opacity(0.15)))
+        HStack(spacing: 13) {
+            LuysNiche(pigment: .moss, width: 36) {
+                Text("\(number)")
+                    .font(PaperFont.font(size: 15, weight: .semibold))
+            }
             Text(text)
-                .font(PaperFont.font(size: 14))
+                .font(PaperFont.font(size: 16))
                 .foregroundColor(Paper.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 60)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Страница 3: утренний стих
     private var versePage: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "sunrise.fill")
-                .font(.system(size: 44))
-                .foregroundColor(Paper.gold)
-            Text(language.pick(hy: "Առավոտյան համար", ru: "Утренний стих", en: "A morning verse"))
-                .font(PaperFont.font(size: 26, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .multilineTextAlignment(.center)
-            Text(language.pick(
+        pageLayout(
+            title: language.pick(hy: "Առավոտյան համար", ru: "Утренний стих", en: "A morning verse"),
+            text: language.pick(
                 hy: "Ամեն առավոտ ժամը 8:00-ին մեկ համար՝ օրը սկսելու համար: Ժամը կարելի է փոխել Կարգավորումներում:",
                 ru: "Один стих каждое утро в 8:00, чтобы начать день. Время можно поменять в «Настройках».",
                 en: "One verse every morning at 8:00 to start the day. You can change the time in Settings."
-            ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 28)
-
+            )
+        ) {
+            LuysIconNiche(symbol: "sunrise", pigment: .amber, width: 112)
+        } content: {
             if notificationsRequested {
-                Label(
-                    language.pick(hy: "Պատրաստ է", ru: "Готово", en: "All set"),
-                    systemImage: "checkmark.circle.fill"
-                )
-                .font(PaperFont.font(size: 15, weight: .semibold))
-                .foregroundColor(Paper.moss)
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(language.pick(hy: "Պատրաստ է", ru: "Готово", en: "All set"))
+                        .font(PaperFont.font(size: 16.5, weight: .semibold))
+                }
+                .foregroundColor(Paper.gold)
+                .frame(minHeight: 52)
             } else {
                 Button {
                     enableMorningVerse()
                 } label: {
-                    Label(
-                        language.pick(hy: "Միացնել առավոտյան համարը", ru: "Включить утренний стих", en: "Turn on the morning verse"),
-                        systemImage: "bell.badge"
+                    LuysButtonLabel(
+                        title: language.pick(hy: "Միացնել առավոտյան համարը", ru: "Включить утренний стих", en: "Turn on the morning verse"),
+                        symbol: "bell"
                     )
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .paperField(cornerRadius: 14, stroke: Paper.gold)
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(LuysButtonStyle(kind: .secondary))
             }
-            Spacer()
         }
     }
 
@@ -281,7 +260,7 @@ struct OnboardingView: View {
     private func advance() {
         Haptics.impact(.light)
         if page < lastPage {
-            withAnimation(.easeInOut(duration: 0.25)) { page += 1 }
+            withAnimation(PaperMotion.animation(PaperMotion.swap)) { page += 1 }
         } else {
             finish(skipped: false)
         }

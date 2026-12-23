@@ -32,6 +32,16 @@ enum PrayerHour: String, CaseIterable, Identifiable {
         symbol.replacingOccurrences(of: ".fill", with: "")
     }
 
+    /// Краска ниши: рассвет, полдень, закат, ночь
+    var pigment: LuysPigment {
+        switch self {
+        case .morning: return .amber
+        case .noon: return .moss
+        case .evening: return .garnet
+        case .night: return .lapis
+        }
+    }
+
     /// Время напоминания по умолчанию, минут от полуночи
     var defaultMinutes: Int {
         switch self {
@@ -473,14 +483,16 @@ struct PrayerHoursView: View {
                 header
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 24) {
                         hourSelector
                         prayerCard
-                        remindersCard
+                        reminders
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
                     .padding(.bottom, 28)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -508,92 +520,97 @@ struct PrayerHoursView: View {
 
     // MARK: Верх экрана
     private var header: some View {
-        HStack {
-            Button {
-                Haptics.impact(.light)
+        LuysSheetBar(
+            title: language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"),
+            language: language,
+            onClose: {
                 if let onClose {
                     onClose()
                 } else {
                     dismiss()
                 }
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
             }
-            .buttonStyle(ScaleButtonStyle())
-
-            Spacer()
-
-            Text(language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
+        )
     }
 
     // MARK: Выбор часа
+    /// Четыре арки. Чей час настал, та цветная; остальные пустые, под ними время открытия
     private var hourSelector: some View {
-        // Строка со временем открытия есть, пока хоть одна молитва ещё впереди: у открытых она пустая, чтобы плитки были одной высоты
-        let showsTimes = PrayerHour.allCases.contains { !store.isOpen($0, at: now) && !store.doneToday.contains($0) }
-        return HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 6) {
             ForEach(PrayerHour.allCases) { hour in
-                let isSelected = hour == selected
-                let isDone = store.doneToday.contains(hour)
-                let isLocked = !store.isOpen(hour, at: now)
                 Button {
-                    Haptics.impact(.light)
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                        selected = hour
-                    }
+                    guard hour != selected else { return }
+                    Haptics.selection()
+                    withAnimation(PaperMotion.animation(PaperMotion.swap)) { selected = hour }
                 } label: {
-                    VStack(spacing: 5) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: hour.symbol)
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundColor(isSelected ? Paper.onAccent : Paper.gold)
-                            if isDone {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(Paper.moss)
-                                    .background(Circle().fill(Paper.page))
-                                    .offset(x: 9, y: -6)
-                            }
-                        }
-                        Text(hour.shortTitle(for: language))
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                            .foregroundColor(isSelected ? Paper.onAccent : Paper.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                        if showsTimes {
-                            Text(isLocked && !isDone ? PrayerHour.opensFromText(store.openingMinutes(for: hour), language: language) : " ")
-                                .font(PaperFont.font(size: 10, weight: .medium))
-                                .foregroundColor(isSelected ? Paper.onAccent : Paper.inkSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(isSelected ? Paper.accentFill : Paper.gold.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(isSelected ? Color.clear : Paper.gold.opacity(0.35), lineWidth: 1)
-                    )
+                    hourArch(hour)
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+                .accessibilityLabel(Text(hour.title(for: language)))
+                .accessibilityValue(Text(hourNote(hour) ?? ""))
+                .accessibilityAddTraits(hour == selected ? .isSelected : [])
             }
         }
+    }
+
+    private func hourArch(_ hour: PrayerHour) -> some View {
+        let isSelected = hour == selected
+        let isDone = store.doneToday.contains(hour)
+        return VStack(spacing: 7) {
+            Group {
+                if store.isOpen(hour, at: now) || isDone {
+                    LuysIconNiche(symbol: hour.symbol, pigment: hour.pigment, width: 58)
+                } else {
+                    HomeNicheShape(inset: 0.5)
+                        .fill(SanctuaryPalette.surface)
+                        .overlay(HomeNicheShape(inset: 0.5).stroke(SanctuaryPalette.border, lineWidth: 1))
+                        .overlay {
+                            Image(systemName: hour.outlineSymbol)
+                                .font(.system(size: 22))
+                                .foregroundColor(Paper.inkTertiary)
+                                .offset(y: 3)
+                        }
+                        .frame(width: 58, height: 68)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(Paper.onGold)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(Paper.goldFill))
+                        .overlay(Circle().strokeBorder(Paper.page, lineWidth: 2))
+                        .offset(y: 8)
+                }
+            }
+
+            VStack(spacing: 2) {
+                Text(hour.shortTitle(for: language))
+                    .font(PaperFont.font(size: 14, weight: isSelected ? .semibold : .medium))
+                    .foregroundColor(isSelected ? Paper.ink : Paper.inkSecondary)
+                if let note = hourNote(hour) {
+                    Text(note)
+                        .font(PaperFont.font(size: 12.5))
+                        .foregroundColor(Paper.inkSecondary)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.top, 2)
+
+            Capsule()
+                .fill(isSelected ? Paper.goldFill : Color.clear)
+                .frame(width: 26, height: 2.5)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    /// Под закрытым часом время, когда он откроется
+    private func hourNote(_ hour: PrayerHour) -> String? {
+        guard !store.isOpen(hour, at: now), !store.doneToday.contains(hour) else { return nil }
+        return PrayerHour.opensFromText(store.openingMinutes(for: hour), language: language)
     }
 
     // MARK: Молитва выбранного часа: до назначенного времени закрыта
@@ -611,29 +628,20 @@ struct PrayerHoursView: View {
         let opensAtText = PrayerHour.timeText(store.openingMinutes(for: selected), language: language)
         let wait = store.minutesUntilOpen(selected, at: now) ?? 1
         return VStack(spacing: 16) {
-            ZStack(alignment: .bottomTrailing) {
-                Image(systemName: selected.symbol)
-                    .font(.system(size: 34))
-                    .foregroundColor(Paper.gold.opacity(0.5))
-                Image(systemName: "clock.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(Paper.gold)
-                    .offset(x: 12, y: 6)
-            }
-
-            VStack(spacing: 6) {
+            VStack(spacing: 7) {
                 Text(selected.title(for: language))
-                    .font(PaperFont.font(size: 20, weight: .semibold))
+                    .font(PaperFont.font(size: 23, weight: .semibold))
                     .foregroundColor(Paper.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Text(language.pick(
                     hy: "Աղոթքը կբացվի ժամը \(opensAtText)-ին",
                     ru: "Откроется в \(opensAtText)",
                     en: "Opens at \(opensAtText)"
                 ))
-                .font(PaperFont.font(size: 15, weight: .semibold))
+                .font(PaperFont.font(size: 17, weight: .semibold))
                 .foregroundColor(Paper.gold)
                 Text(waitText(wait))
-                    .font(PaperFont.font(size: 13))
+                    .font(PaperFont.font(size: 14).monospacedDigit())
                     .foregroundColor(Paper.inkSecondary)
             }
 
@@ -642,14 +650,16 @@ struct PrayerHoursView: View {
                 ru: "Текст молитвы виден только в свой час. Возвращайтесь, когда придёт время.",
                 en: "The prayer is revealed only at its hour. Come back when the time comes."
             ))
-            .font(PaperFont.font(size: 13))
+            .font(PaperFont.font(size: 14.5))
             .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .lineSpacing(3)
+            .lineSpacing(AIChatText.spacing(14.5, line: 1.42, language: language))
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 28)
         .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 22)
+        .paperSheet(cornerRadius: 20)
     }
 
     /// Сколько осталось, по-человечески: «2 ч 35 мин», «12 мин»
@@ -667,42 +677,30 @@ struct PrayerHoursView: View {
     private var openCard: some View {
         let done = store.doneToday.contains(selected)
         let prayer = selected.prayer(forDay: VersePuzzleLogic.dayNumber())
-        return VStack(spacing: 16) {
-            Image(systemName: selected.symbol)
-                .font(.system(size: 34))
-                .foregroundColor(Paper.gold)
-
+        return VStack(spacing: 20) {
             VStack(spacing: 6) {
                 Text(selected.title(for: language))
-                    .font(PaperFont.font(size: 20, weight: .semibold))
+                    .font(PaperFont.font(size: 23, weight: .semibold))
                     .foregroundColor(Paper.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Text(selected.invitation(for: language))
-                    .font(PaperFont.font(size: 13))
+                    .font(PaperFont.font(size: 14))
                     .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let prayer {
-                VStack(spacing: 8) {
-                    Text(prayer.hourText(for: language))
-                        .font(PaperFont.font(size: 18))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(6)
-                    Text(prayer.reference(for: language))
-                        .font(PaperFont.font(size: 13, weight: .semibold))
+                sacredText(prayer.hourText(for: language), reference: prayer.reference(for: language), size: 19)
+
+                HStack(spacing: 12) {
+                    line
+                    Text(language.capitals(language.pick(hy: "Ընթերցում Սուրբ Գրքից", ru: "Чтение из Писания", en: "Scripture reading")))
+                        .font(PaperFont.font(size: 11.5, weight: .semibold))
+                        .tracking(1.1)
                         .foregroundColor(Paper.gold)
+                        .fixedSize()
+                    line
                 }
-
-                Rectangle()
-                    .fill(Paper.gold.opacity(0.3))
-                    .frame(height: 1)
-                    .padding(.horizontal, 24)
-
-                Text(language.pick(hy: "ԸՆԹԵՐՑՈՒՄ ՍՈՒՐԲ ԳՐՔԻՑ", ru: "ЧТЕНИЕ ИЗ ПИСАНИЯ", en: "SCRIPTURE READING"))
-                    .font(PaperFont.font(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                    .tracking(1.0)
             }
 
             if passages.isEmpty {
@@ -711,91 +709,103 @@ struct PrayerHoursView: View {
                     ru: "Текст сейчас недоступен",
                     en: "The text is not available right now"
                 ))
-                .font(PaperFont.font(size: 13))
+                .font(PaperFont.font(size: 14.5))
                 .foregroundColor(Paper.inkSecondary)
             } else {
-                VStack(spacing: 16) {
+                VStack(spacing: 20) {
                     ForEach(passages) { passage in
-                        VStack(spacing: 6) {
-                            Text(passage.text)
-                                .font(PaperFont.font(size: 17))
-                                .foregroundColor(Paper.ink)
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(5)
-                            Text(passage.reference)
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                        }
+                        sacredText(passage.text, reference: passage.reference, size: 18)
                     }
                 }
             }
 
-            Button {
-                amen()
-            } label: {
+            if done {
                 HStack(spacing: 8) {
-                    Image(systemName: done ? "checkmark.circle.fill" : "heart.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(done
-                         ? language.pick(hy: "Այսօր աղոթել եք", ru: "Сегодня помолились", en: "Prayed today")
-                         : language.pick(hy: "Ամեն", ru: "Аминь", en: "Amen"))
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 17))
+                    Text(language.pick(hy: "Այսօր աղոթել եք", ru: "Сегодня помолились", en: "Prayed today"))
                         .font(PaperFont.font(size: 16, weight: .semibold))
                 }
-                .foregroundColor(done ? Paper.moss : Paper.onGold)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(done ? Paper.moss.opacity(0.15) : Paper.goldFill)
-                .cornerRadius(16)
+                .foregroundColor(Paper.moss)
+                .frame(minHeight: 52)
+                .accessibilityElement(children: .combine)
+            } else {
+                Button(language.pick(hy: "Ամեն", ru: "Аминь", en: "Amen")) {
+                    amen()
+                }
+                .buttonStyle(LuysButtonStyle())
             }
-            .buttonStyle(ScaleButtonStyle())
-            .disabled(done)
         }
-        .padding(20)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 20)
         .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 22)
+        .paperSheet(cornerRadius: 20)
     }
 
-    // MARK: Напоминания
-    private var remindersCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(language.pick(hy: "ԱՂՈԹՔԻ ԺԱՄԵՐ", ru: "ВРЕМЯ МОЛИТВ", en: "PRAYER TIMES"))
-                .font(PaperFont.font(size: 11, weight: .semibold))
+    private var line: some View {
+        Rectangle()
+            .fill(Paper.goldFill.opacity(0.4))
+            .frame(height: 1)
+    }
+
+    private func sacredText(_ text: String, reference: String, size: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            Text(text)
+                .font(PaperFont.font(size: size))
+                .foregroundColor(Paper.ink)
+                .lineSpacing(AIChatText.spacing(size, line: 1.5, language: language))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(reference)
+                .font(PaperFont.font(size: 14, weight: .semibold))
+                .foregroundColor(Paper.gold)
+        }
+    }
+
+    // MARK: Время молитв и напоминания
+    private var reminders: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 4) {
+                LuysSectionTitle(text: language.pick(hy: "Աղոթքի ժամեր", ru: "Время молитв", en: "Prayer times"), language: language)
+                Text(language.pick(
+                    hy: "Այս ժամին աղոթքը բացվում է։ Հիշեցումը՝ ըստ ցանկության։",
+                    ru: "В это время молитва открывается. Напоминание по желанию.",
+                    en: "The prayer opens at this time. The reminder is optional."
+                ))
+                .font(PaperFont.font(size: 13.5))
                 .foregroundColor(Paper.inkSecondary)
-                .tracking(1.0)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 6)
 
-            Text(language.pick(
-                hy: "Այս ժամին աղոթքը բացվում է։ Հիշեցումը՝ ըստ ցանկության։",
-                ru: "В это время молитва открывается. Напоминание по желанию.",
-                en: "The prayer opens at this time. The reminder is optional."
-            ))
-            .font(PaperFont.font(size: 12))
-            .foregroundColor(Paper.inkSecondary)
-
-            ForEach(PrayerHour.allCases) { hour in
-                HStack(spacing: 10) {
-                    Image(systemName: hour.symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                        .frame(width: 24)
-
-                    Text(hour.shortTitle(for: language))
-                        .font(PaperFont.font(size: 15, weight: .medium))
-                        .foregroundColor(Paper.ink)
-
-                    Spacer()
-
-                    DatePicker("", selection: timeBinding(for: hour), displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-
-                    Image(systemName: store.isEnabled(hour) ? "bell.fill" : "bell.slash")
-                        .font(.system(size: 13))
-                        .foregroundColor(store.isEnabled(hour) ? Paper.gold : Paper.inkSecondary.opacity(0.6))
-
-                    Toggle("", isOn: toggleBinding(for: hour))
-                        .labelsHidden()
-                        .tint(Paper.goldFill)
+            VStack(spacing: 0) {
+                ForEach(PrayerHour.allCases) { hour in
+                    HStack(spacing: 13) {
+                        LuysIconNiche(symbol: hour.symbol, pigment: hour.pigment, width: 36)
+                        Text(hour.shortTitle(for: language))
+                            .font(PaperFont.font(size: 16.5, weight: .medium))
+                            .foregroundColor(Paper.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 4)
+                        DatePicker("", selection: timeBinding(for: hour), displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .accessibilityLabel(Text(language.pick(hy: "Աղոթքի ժամը", ru: "Время молитвы", en: "Prayer time")))
+                        Toggle("", isOn: toggleBinding(for: hour))
+                            .labelsHidden()
+                            .tint(Paper.goldFill)
+                            .accessibilityLabel(Text(language.pick(hy: "Հիշեցում", ru: "Напоминание", en: "Reminder")))
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    if hour != PrayerHour.allCases.last {
+                        LuysDivider(inset: 65)
+                    }
                 }
             }
+            .paperSheet(cornerRadius: 20)
 
             if store.showsPermissionHint {
                 Text(language.pick(
@@ -803,13 +813,13 @@ struct PrayerHoursView: View {
                     ru: "Разрешите уведомления для Luys в настройках iPhone",
                     en: "Allow notifications for Luys in the iPhone Settings"
                 ))
-                .font(PaperFont.font(size: 12, weight: .medium))
+                .font(PaperFont.font(size: 14, weight: .medium))
                 .foregroundColor(Paper.cinnabar)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 6)
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .paperSheet(cornerRadius: 22)
     }
 
     // MARK: Привязки и действия

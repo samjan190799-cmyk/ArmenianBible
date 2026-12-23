@@ -33,27 +33,6 @@ struct AIChatLink: View {
     }
 }
 
-/// Кнопка-таблетка: золотая (главная) или с золотым ободком
-struct AIPillStyle: ButtonStyle {
-    var isFilled = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(PaperFont.font(size: 15, weight: .semibold))
-            .lineLimit(1)
-            .foregroundColor(isFilled ? Paper.onGold : Paper.gold)
-            .padding(.horizontal, 16)
-            .frame(height: 42)
-            .background(Capsule().fill(isFilled ? Paper.goldFill : Color.clear))
-            .overlay(Capsule().strokeBorder(Paper.gold.opacity(isFilled ? 0 : 0.5), lineWidth: 1.1))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
-            .animation(PaperMotion.animation(PaperMotion.press), value: configuration.isPressed)
-            .padding(.vertical, 1)
-            .contentShape(Rectangle())
-    }
-}
-
 // MARK: - Вопрос
 
 struct AIQuestionRow: View {
@@ -128,7 +107,6 @@ struct AIAnswerRow: View {
                     note: note,
                     messageID: message.id,
                     language: language,
-                    accentColor: accentColor,
                     onOpen: onOpenMemory,
                     onPremium: onOpenPaywall,
                     onUndo: onUndoMemory
@@ -322,16 +300,12 @@ struct AIFailureRow: View {
         return FlowLayout(spacing: 9, lineSpacing: 7) {
             if needsSubscription {
                 Button("Luys Premium", action: onOpenPaywall)
-                    .buttonStyle(AIPillStyle())
+                    .buttonStyle(LuysButtonStyle(isWide: false))
             }
             Button(action: onRetry) {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(language.pick(hy: "Կրկնել", ru: "Повторить", en: "Try again"))
-                }
+                LuysButtonLabel(title: language.pick(hy: "Կրկնել", ru: "Повторить", en: "Try again"), symbol: "arrow.clockwise")
             }
-            .buttonStyle(AIPillStyle(isFilled: !needsSubscription))
+            .buttonStyle(LuysButtonStyle(kind: needsSubscription ? .secondary : .primary, isWide: false))
         }
     }
 }

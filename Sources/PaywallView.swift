@@ -22,14 +22,6 @@ struct PaywallView: View {
         bibleManager.appLanguage
     }
     
-    private var accentColor: Color {
-        bibleManager.accentTheme.color
-    }
-    
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
-    }
-    
     /// Откуда открыт экран: попадает в воронку, чтобы видеть, какие замки приводят к подписке
     private let source: String
     @State private var appearedAt = Date()
@@ -140,19 +132,9 @@ struct PaywallView: View {
             }
             
             // MARK: - Всегда фиксированная кнопка закрытия (Apple HIG / 2.1.0 App Completeness)
-            Button {
-                triggerHaptic(.light)
+            LuysRoundButton(symbol: "xmark", label: language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")) {
                 dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Paper.inkSecondary, Paper.fillMuted)
-                    .background(Circle().fill(Paper.page.opacity(0.9)))
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Paper.hairline, lineWidth: 1))
             }
-            .frame(width: 44, height: 44)
             .padding(.top, 14)
             .padding(.leading, 16)
             .zIndex(999)
@@ -187,18 +169,8 @@ struct PaywallView: View {
     // MARK: - Заголовок и Золотой Венец
     private var header: some View {
         VStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(Paper.gold.opacity(0.10))
-                    .frame(width: 56, height: 56)
-                    .overlay(
-                        Circle().stroke(Paper.gold.opacity(0.4), lineWidth: 1.5)
-                    )
-
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 26))
-                    .foregroundColor(Paper.gold)
-            }
+            HomeNiche(art: .premium, width: 62)
+                .padding(.bottom, 4)
 
             Text(headerTitle)
                 .font(PaperFont.font(size: 24, weight: .semibold))
@@ -242,7 +214,7 @@ struct PaywallView: View {
     }
 
     private func highlightCard(_ feature: Feature) -> some View {
-        featureRow(icon: feature.icon, iconColor: feature.color, title: feature.title, subtitle: feature.subtitle)
+        featureRow(feature)
             .padding(16)
             .paperSheet(cornerRadius: 18)
             .overlay(
@@ -320,25 +292,10 @@ struct PaywallView: View {
                 triggerHaptic(.medium)
                 executePurchase()
             } label: {
-                HStack(spacing: 10) {
-                    if isPurchasing {
-                        ProgressView().tint(Paper.onAccent)
-                    } else {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(ctaButtonTitle)
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                    }
-                }
-                .foregroundColor(Paper.onAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(Paper.accentFill)
-                .cornerRadius(18)
-                .shadow(color: Paper.shadow, radius: 12, y: 4)
+                LuysButtonLabel(title: ctaButtonTitle, isBusy: isPurchasing)
             }
+            .buttonStyle(LuysButtonStyle())
             .disabled(isPurchasing)
-            .buttonStyle(ScaleButtonStyle())
 
             Text(trialDisclaimer)
                 .font(PaperFont.font(size: 11))
@@ -424,25 +381,17 @@ struct PaywallView: View {
             .foregroundColor(Paper.inkSecondary)
     }
 
-    private func featureRow(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
+    private func featureRow(_ feature: Feature) -> some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 38, height: 38)
-                
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(iconColor)
-            }
-            
+            LuysIconNiche(symbol: feature.icon.replacingOccurrences(of: ".fill", with: ""), pigment: feature.pigment, width: 40)
+
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(PaperFont.font(size: 14, weight: .semibold))
+                Text(feature.title)
+                    .font(PaperFont.font(size: 16, weight: .semibold))
                     .foregroundColor(Paper.ink)
 
-                Text(subtitle)
-                    .font(PaperFont.font(size: 12))
+                Text(feature.subtitle)
+                    .font(PaperFont.font(size: 13.5))
                     .foregroundColor(Paper.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -665,6 +614,18 @@ struct PaywallView: View {
         let color: Color
         let title: String
         let subtitle: String
+
+        /// Краска ниши, когда преимущество стоит отдельной карточкой над тарифами
+        var pigment: LuysPigment {
+            switch id {
+            case "candles": return .garnet
+            case "map": return .moss
+            case "ai", "mission": return .plum
+            case "manuscript", "path": return .amber
+            case "widgets": return .clay
+            default: return .lapis
+            }
+        }
     }
 
     /// Список повторяет то, что на самом деле закрыто подпиской: добавляя платную функцию, добавляйте её и сюда

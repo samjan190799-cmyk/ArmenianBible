@@ -115,7 +115,6 @@
 "ai_models_switched" = "%@՝ այժմ օգտագործվում է %@";
 "ai_models_key_rejected" = "%@՝ բանալին չի ընդունվել: Ստուգեք այն վերևում";
 "ai_models_none_worked" = "%@՝ ոչ մի մոդել չի պատասխանում ձեր բանալիով";
-"standby_preview_title" = "Վիջեթների ինտերակտիվ նախադիտում";
 
 /* Tabs */
 "tab_home" = "Գլխավոր";
@@ -153,9 +152,7 @@
 "tab_bible" = "Աստվածաշունչ";
 "testament_old" = "Հին Կտակարան";
 "testament_new" = "Նոր Կտակարան";
-"chapters_count_label" = "գլուխ";
 "search_placeholder" = "Որոնել բառով կամ հղումով (Հովհ 3:16)";
-"search_cancel" = "Չեղարկել";
 "search_title" = "Որոնում";
 "search_loading" = "Որոնում...";
 "search_no_results" = "Ոչինչ չի գտնվել";
@@ -190,7 +187,6 @@
 /* Favorites Tab */
 "tab_favorites" = "Ընտրյալներ";
 "favorites_title" = "Ընտրյալ տողեր";
-"favorites_count_format" = "պահպանված տող";
 "favorites_empty_title" = "Ընտրյալ տողեր դեռ չկան";
 "favorites_empty_subtitle" = "Հպեք սրտիկի վրա ցանկացած տողի մոտ՝ այն այստեղ պահպանելու համար:";
 "favorites_search_placeholder" = "Որոնում ընտրյալներում...";
@@ -203,12 +199,10 @@
 "quiz_title" = "Աստվածաշնչյան Վիկտորինա";
 "quiz_card_subtitle" = "Ստուգեք Սուրբ Գրքի ձեր գիտելիքները հետաքրքիր հարցաշարում:";
 "quiz_button_start" = "Սկսել վիկտորինան";
-"quiz_start_title" = "Աստվածաշնչյան Վիկտորինա";
 "quiz_start_subtitle" = "Ընտրեք հարցերի կատեգորիան և ստուգեք ձեր գիտելիքները:";
 "quiz_best_score" = "Ձեր լավագույն արդյունքը";
 "quiz_select_category" = "Հարցերի կատեգորիա.";
 "quiz_questions_count" = "Հարցերի քանակը փուլում.";
-"quiz_count_suffix" = "հարց";
 "quiz_mode_title" = "Վիկտորինայի ռեժիմ՝";
 "quiz_mode_ai" = "ԱԻ գեներացիա";
 "quiz_mode_classic" = "Դասական (Օֆլայն)";
@@ -237,9 +231,9 @@
 "quiz_diff_medium" = "Միջին";
 "quiz_diff_hard" = "Բարդ";
 "quiz_next_question" = "Հաջորդ հարցը";
-"quiz_result_expert" = "Գերազանց արդյունք! 🏆";
-"quiz_result_good" = "Լավ արդյունք! 👍";
-"quiz_result_try_again" = "Շարունակեք ուսումնասիրել Աստվածաշունչը: 📖";
+"quiz_result_expert" = "Գերազանց արդյունք!";
+"quiz_result_good" = "Լավ արդյունք!";
+"quiz_result_try_again" = "Շարունակեք ուսումնասիրել Աստվածաշունչը";
 "quiz_result_subtitle" = "Շարունակեք ուսումնասիրել Սուրբ Գիրքը ամեն օր:";
 "quiz_button_play_again" = "Խաղալ նորից";
 "quiz_read_in_bible" = "Կարդալ Աստվածաշնչում";
@@ -248,7 +242,6 @@
 
 /* Achievements & Badges */
 "achievements_title" = "Պարգևներ և Կրծքանշաններ";
-"achievements_btn" = "պարգև";
 "your_rank" = "Ձեր մակարդակը.";
 "unlocked_count" = "բացված";
 "unlocked_status" = "Բացված է";
@@ -309,8 +302,6 @@
 "button_pause_audio" = "Դադար";
 "narek_tab_text" = "Տեքստ";
 "narek_tab_audio" = "Ձայնագրություն";
-"narek_playlist_title" = "📻 Բոլոր 95 Գլուխները (Փլեյլիստ)";
-"narek_prayers_count" = "95 գլուխ";
 "narek_loading_audio" = "• Բեռնվում է...";
 "narek_saved_position_format" = "Պահպանված դիրք՝ %@ (Գլուխ %d)";
 "narek_continue_format" = "Շարունակել՝ %@ (Գլուխ %d)";
@@ -346,7 +337,7 @@
 "toast_prayer_undone" = "Աղոթքի կարգավիճակը չեղարկվեց";
 
 /* Church Calendar & Feasts */
-"church_calendar_title" = "Եկեղեցական Տոնացույց";
+"church_calendar_title" = "Եկեղեցական տոնացույց";
 "church_calendar_subtitle" = "Հայ Առաքելական Եկեղեցու տոներ և պահքեր";
 "export_calendar_btn" = "Ներբեռնել օրացույցում";
 "today_badge" = "ԱՅՍՕՐ";
@@ -357,12 +348,8 @@
 "church_fast_disclaimer" = "Պահքի օրերը կազմված են Հայ Եկեղեցու հրապարակված աղբյուրների հիման վրա և չեն համեմատվել պաշտոնական տոնացույցի հետ: Նշված են միայն այն օրերը, որոնց վերաբերյալ աղբյուրները համաձայն են, ուստի առանց նշման օրն էլ կարող է պահք լինել: Ծխերում պրակտիկան տարբերվում է: Համեմատեք ձեր ծխի տոնացույցի հետ:";
 "church_readings_disclaimer" = "Տոների ընթերցվածները բերված են տեղեկատվության համար: Ձեր ծխում դրանք կարող են տարբերվել:";
 "prayer_title" = "Տոնական աղոթք";
-"expand_details" = "Մանրամասն";
-"collapse_details" = "Փակել";
 "sort_approaching" = "Մոտակա";
 "sort_chronological" = "Ըստ օրացույցի";
-"feast_meaning_btn" = "Տոնի իմաստը";
-"feast_meaning_title" = "Տոնի իմաստն ու ավանդույթները";
 "feast_meaning_section_event" = "Ի՞նչ ենք տոնում";
 "feast_meaning_section_spiritual" = "Հոգևոր խորհուրդը";
 "feast_meaning_section_traditions" = "Եկեղեցական և ազգային ավանդույթներ";
@@ -375,7 +362,6 @@
 
 
 /* Lock Screen & Widget Settings */
-"lockscreen_widget_section_title" = "Գլխավոր էկրանի և Կողպեքի վիջեթներ";
 "lockscreen_widget_section_desc" = "Կարգավորեք լեզուն, թարգմանությունը և համարների ոճը գլխավոր էկրանի և կողպեքի համար:";
 "armenian_translation_title" = "Աստվածաշնչի հայերեն թարգմանությունը";
 "edition_ararat_title" = "Արարատ (Արևելահայերեն)";
@@ -397,10 +383,7 @@
 "day_label" = "Օր";
 "read_today_button" = "Կարդալ այսօր";
 "view_plan_button" = "Ամբողջ ծրագիրը";
-"all_categories" = "Բոլորը";
 "days_suffix" = "օր";
-"completed_label" = "ավարտված է";
-"progress_label" = "Առաջընթաց";
 "start_plan_button" = "Սկսել այս ծրագիրը";
 "abandon_plan_button" = "Դադարեցնել ծրագիրը";
 "reading_schedule_header" = "Օրական ընթերցանության գրաֆիկ";

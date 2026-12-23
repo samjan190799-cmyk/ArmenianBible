@@ -6,6 +6,11 @@ struct FlowLayout: Layout {
     /// Между рядами, если там промежуток другой
     var lineSpacing: CGFloat?
 
+    /// Чип длиннее строки (например, с длинным именем) ужимается до её ширины, а не уходит за край экрана
+    private func proposal(for subview: LayoutSubview, within width: CGFloat) -> ProposedViewSize {
+        subview.sizeThatFits(.unspecified).width > width ? ProposedViewSize(width: width, height: nil) : .unspecified
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let containerWidth = proposal.width ?? .infinity
         var currentX: CGFloat = 0
@@ -13,7 +18,7 @@ struct FlowLayout: Layout {
         var lineHeight: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(self.proposal(for: subview, within: containerWidth))
             if currentX + size.width > containerWidth && currentX > 0 {
                 currentX = 0
                 currentY += lineHeight + (lineSpacing ?? spacing)
@@ -32,13 +37,14 @@ struct FlowLayout: Layout {
         var lineHeight: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let subviewProposal = self.proposal(for: subview, within: bounds.width)
+            let size = subview.sizeThatFits(subviewProposal)
             if currentX + size.width > bounds.maxX && currentX > bounds.minX {
                 currentX = bounds.minX
                 currentY += lineHeight + (lineSpacing ?? spacing)
                 lineHeight = 0
             }
-            subview.place(at: CGPoint(x: currentX, y: currentY), proposal: .unspecified)
+            subview.place(at: CGPoint(x: currentX, y: currentY), proposal: subviewProposal)
             currentX += size.width + spacing
             lineHeight = max(lineHeight, size.height)
         }

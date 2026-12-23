@@ -172,11 +172,7 @@ struct PrayerManuscriptWriterView: View {
                 isFocused = false
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Self.parchmentInk)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                ManuscriptBarIcon(symbol: "xmark")
             }
             .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
 
@@ -187,9 +183,10 @@ struct PrayerManuscriptWriterView: View {
                     .font(PaperFont.font(size: 17, weight: .semibold))
                     .foregroundColor(Self.parchmentInk)
                 Text(reference)
-                    .font(PaperFont.font(size: 11))
-                    .foregroundColor(Self.parchmentInk.opacity(0.55))
+                    .font(PaperFont.font(size: 12.5))
+                    .foregroundColor(Self.parchmentInk.opacity(0.6))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             Spacer()
@@ -200,18 +197,14 @@ struct PrayerManuscriptWriterView: View {
                 Haptics.impact(.soft)
                 isFocused.toggle()
             } label: {
-                Image(systemName: isFocused ? "keyboard.chevron.compact.down" : "keyboard")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Self.parchmentInk)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                ManuscriptBarIcon(symbol: isFocused ? "keyboard.chevron.compact.down" : "keyboard")
             }
             .accessibilityLabel(Text(isFocused
                 ? language.pick(hy: "Թաքցնել ստեղնաշարը", ru: "Скрыть клавиатуру", en: "Hide keyboard")
                 : language.pick(hy: "Ցույց տալ ստեղնաշարը", ru: "Показать клавиатуру", en: "Show keyboard")))
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, 13)
+        .padding(.top, 5)
     }
 
     // MARK: Лист: окно на странице, которое следует за последней строкой

@@ -1,813 +1,484 @@
 import SwiftUI
 import WidgetKit
-import LocalAuthentication
-import Foundation
 
 extension SettingsView {
-    // MARK: - Объединенная секция: Виджеты, Экран блокировки и StandBy
-    @ViewBuilder
-    var widgetsUnifiedSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // 1. Шапка карточки: Заголовок + Бейдж + Кнопка справки
-            HStack(spacing: 8) {
-                Label {
-                    Text("lockscreen_widget_section_title".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                } icon: {
-                    Image(systemName: "apps.iphone")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(selectedTheme.color)
+    // MARK: - Настройки: виджеты
+    /// Сверху видно, как виджет выглядит; ниже то, из чего он собран: стихи, вид, язык
+    var widgetSections: [AnyView] {
+        var result: [AnyView] = [
+            AnyView(widgetPreviewSection),
+            AnyView(widgetCategorySection)
+        ]
+        if previewWidgetSize == .lockScreen {
+            result.append(AnyView(widgetFontSection))
+        }
+        result.append(AnyView(widgetStyleSection))
+        result.append(AnyView(widgetLanguageSection))
+        if !candleManager.activeCandles.isEmpty {
+            result.append(AnyView(candleWidgetSection))
+        }
+        result.append(AnyView(widgetActionsSection))
+        return result
+    }
+
+    private var widgetPreviewSection: some View {
+        VStack(spacing: 14) {
+            LuysChipStrip {
+                ForEach(PreviewWidgetSize.allCases) { size in
+                    LuysChip(
+                        title: size.localizedTitle(for: selectedLanguage),
+                        symbol: size == .lockScreen ? "lock" : nil,
+                        isSelected: previewWidgetSize == size
+                    ) {
+                        withAnimation(PaperMotion.animation(PaperMotion.swap)) {
+                            previewWidgetSize = size
+                        }
+                        pickVerseForCurrentSize(size)
+                    }
                 }
-                
-                // Бейдж STANDBY
-                HStack(spacing: 3) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 9))
-                    Text("STANDBY")
-                        .font(PaperFont.font(size: 9, weight: .semibold))
+            }
+            .padding(.horizontal, -20)
+
+            WidgetPreviewCard(
+                size: previewWidgetSize,
+                verse: previewVerse,
+                language: selectedWidgetLanguage.appLanguage ?? selectedLanguage,
+                style: selectedWidgetStyle,
+                theme: selectedTheme
+            )
+
+            Button {
+                Haptics.impact(.light)
+                pickVerseForCurrentSize(previewWidgetSize)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 13, weight: .medium))
+                    Text("button_random_verse".localized(for: selectedLanguage))
+                        .font(PaperFont.font(size: 14.5, weight: .medium))
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
-                .background(Paper.gold.opacity(0.18))
                 .foregroundColor(Paper.gold)
-                .cornerRadius(6)
-                
-                Spacer()
-                
-                Button {
-                    Haptics.impact(.light)
-                    isShowingWidgetInstruction = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "questionmark.circle.fill")
-                            .font(.system(size: 14))
-                        Text("widget_instruction_title".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                    }
-                    .foregroundColor(selectedTheme.color)
-                }
-                .buttonStyle(ScaleButtonStyle())
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
             }
-            
-            Text("widget_style_section_desc".localized(for: selectedLanguage))
-                .font(PaperFont.font(size: 13))
-                .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(3)
-            
-            // 2. Язык виджетов
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: "globe")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(selectedTheme.color)
-                    Text("widget_language_title".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 13.5, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                Picker("widget_language_title", selection: $selectedWidgetLanguage) {
-                    ForEach(WidgetLanguage.allCases) { lang in
-                        Text(lang.localizedName(for: selectedLanguage)).tag(lang)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .tint(Paper.ink)
-                .onChange(of: selectedWidgetLanguage) { newLang in
-                    Haptics.impact(.light)
-                    manager.setWidgetLanguage(newLang)
-                }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: Какие стихи
+
+    @ViewBuilder
+    private var widgetCategorySection: some View {
+        switch previewWidgetSize {
+        case .small:
+            lockCategories(title: selectedLanguage.pick(
+                hy: "Գլխավոր էկրանի համարների ոճը",
+                ru: "Стиль стихов для Рабочего стола",
+                en: "Home Screen Verse Category"
+            ))
+        case .lockScreen:
+            lockCategories(title: "lockscreen_category_title".localized(for: selectedLanguage))
+        case .medium:
+            homeCategories(title: "widget_medium_category_title".localized(for: selectedLanguage), selected: selectedMediumCategory) { category in
+                selectedMediumCategory = category
+                manager.setMediumWidgetCategory(category)
+                pickVerseForCurrentSize(.medium)
             }
-            
-            // 3. Стиль оформления StandBy / Home виджетов (9 вариантов)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(selectedTheme.color)
-                    Text("widget_style_section_title".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 13.5, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(WidgetVisualStyle.allCases) { style in
-                            // Оба вида бесплатные
-                            let isStyleLocked = false
-                            WidgetStyleCardButton(
-                                style: style,
-                                isSelected: selectedWidgetStyle == style,
-                                isLocked: isStyleLocked,
-                                selectedLanguage: selectedLanguage,
-                                themeColorHex: selectedTheme.colorHex,
-                                colorScheme: colorScheme
-                            ) {
-                                if isStyleLocked {
-                                    Haptics.impact(.soft)
-                                    isShowingPaywall = true
-                                    return
-                                }
-                                Haptics.impact(.soft)
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                    selectedWidgetStyle = style
-                                }
-                                manager.setWidgetVisualStyle(style)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-            
-            Divider().opacity(0.3)
-            
-            // 4. Интерактивный Live Preview с удобным перелистыванием размеров (в стиле блоков ИИ)
-            VStack(alignment: .leading, spacing: 14) {
-                // Заголовок секции предпросмотра
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(selectedTheme.color)
-                    Text("standby_preview_title".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                // Горизонтальные табы выбора размера виджета (как в блоках ИИ - можно листать)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(PreviewWidgetSize.allCases) { size in
-                            let isSelected = previewWidgetSize == size
-                            Button {
-                                Haptics.impact(.light)
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                    previewWidgetSize = size
-                                }
-                                pickVerseForCurrentSize(size)
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: size.iconName)
-                                        .font(.system(size: 12.5, weight: isSelected ? .bold : .medium))
-                                    Text(size.localizedTitle(for: selectedLanguage))
-                                        .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .medium))
-                                        .fixedSize(horizontal: true, vertical: false)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8.5)
-                                .background(
-                                    ZStack {
-                                        if isSelected {
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .fill(
-                                                    LinearGradient(
-                                                        colors: [selectedTheme.color, selectedTheme.color],
-                                                        startPoint: .topLeading,
-                                                        endPoint: .bottomTrailing
-                                                    )
-                                                )
-                                                .shadow(color: selectedTheme.color.opacity(0.35), radius: 6, y: 2)
-                                        } else {
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .fill(inputFieldBgColor)
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                        .stroke(inputFieldBorderColor, lineWidth: 1)
-                                                )
-                                        }
-                                    }
-                                )
-                                .foregroundColor(isSelected ? Paper.onAccent : primaryTextColor)
-                            }
-                            .buttonStyle(ScaleButtonStyle())
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 2)
-                }
-                
-                // Подсказка о выбранном типе виджета + кнопка случайного стиха
-                HStack {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(selectedTheme.color)
-                            .frame(width: 6, height: 6)
-                        Text(previewWidgetSize == .small ? (selectedLanguage == .armenian ? "Գլխավոր էկրան (Փոքր 2×2)" : selectedLanguage == .russian ? "Рабочий стол (Малый 2×2)" : "Home Screen (Small 2×2)") :
-                             previewWidgetSize == .medium ? (selectedLanguage == .armenian ? "Գլխավոր էկրան (Միջին 4×2)" : selectedLanguage == .russian ? "Рабочий стол (Средний 4×2)" : "Home Screen (Medium 4×2)") :
-                             previewWidgetSize == .large ? (selectedLanguage == .armenian ? "Գլխավոր էկրան (Մեծ 4×4)" : selectedLanguage == .russian ? "Рабочий стол (Большой 4×4)" : "Home Screen (Large 4×4)") :
-                             (selectedLanguage == .armenian ? "Կողպեքի էկրան (Մոնոխրոմ)" : selectedLanguage == .russian ? "Экран блокировки (Монохром)" : "Lock Screen (Monochrome)"))
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    
-                    Spacer()
-                    
-                    Button {
-                        Haptics.impact(.light)
-                        pickVerseForCurrentSize(previewWidgetSize)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "shuffle")
-                                .font(.system(size: 11, weight: .semibold))
-                            Text("button_random_verse".localized(for: selectedLanguage))
-                                .font(PaperFont.font(size: 11.5, weight: .semibold))
-                        }
-                        .foregroundColor(selectedTheme.color)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4.5)
-                        .background(selectedTheme.color.opacity(0.12))
-                        .cornerRadius(8)
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
-                
-                // Живое интерактивное превью в выбранном стиле оформления
-                Group {
-                    switch previewWidgetSize {
-                    case .lockScreen:
-                        LockScreenPreviewCardView(
-                            verse: previewVerse,
-                            language: selectedWidgetLanguage.appLanguage ?? selectedLanguage,
-                            style: selectedWidgetStyle,
-                            colorScheme: colorScheme,
-                            accentHex: selectedTheme.colorHex
-                        )
-                        
-                    case .small:
-                        // Малый 2x2 (StandBy / Small Widget)
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Image(systemName: "quote.opening")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(selectedWidgetStyle.quoteIconColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                
-                                Spacer()
-                                
-                                Text(previewVerse.reference(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                    .font(.system(size: 12, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                    .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                            }
-                            
-                            Text(previewVerse.text(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                .font(.system(size: 16, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                .lineLimit(4)
-                                .minimumScaleFactor(0.8)
-                                .lineSpacing(3)
-                                .foregroundColor(selectedWidgetStyle.primaryTextColor(for: colorScheme))
-                                .padding(.vertical, 2)
-                            
-                            HStack {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 12))
-                                    Text("widget_pray_done_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 11, weight: .semibold, design: selectedWidgetStyle.fontDesign))
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                .cornerRadius(8)
-                                
-                                Spacer()
-                                
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .padding(6)
-                                    .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                    .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                    .clipShape(Circle())
-                            }
-                        }
-                        .padding(14)
-                        .background(WidgetStyleBackground(style: selectedWidgetStyle, colorScheme: colorScheme))
-                        .cornerRadius(18)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18)
-                                .stroke(selectedWidgetStyle.borderStroke(for: colorScheme), lineWidth: 1.4)
-                        )
-                        
-                    case .medium:
-                        // Средний 4x2 (Medium Widget)
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Image(systemName: "quote.opening")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundColor(selectedWidgetStyle.quoteIconColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                
-                                Spacer()
-                                
-                                Text(previewVerse.reference(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                    .font(.system(size: 12.5, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                    .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                            }
-                            
-                            Text(previewVerse.text(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                .font(.system(size: 16.5, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                .lineLimit(5)
-                                .minimumScaleFactor(0.78)
-                                .lineSpacing(3.5)
-                                .foregroundColor(selectedWidgetStyle.primaryTextColor(for: colorScheme))
-                                .padding(.vertical, 1)
-                            
-                            Spacer(minLength: 4)
-                            
-                            HStack(spacing: 6) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.clockwise")
-                                        .font(.system(size: 10, weight: .semibold))
-                                    Text("widget_next_verse_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 11, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                .cornerRadius(9)
-                                
-                                HStack(spacing: 4) {
-                                    Image(systemName: "heart")
-                                        .font(.system(size: 10, weight: .semibold))
-                                    Text("widget_fav_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 11, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedWidgetStyle.primaryTextColor(for: colorScheme))
-                                .cornerRadius(9)
-                                
-                                HStack(spacing: 4) {
-                                    Image(systemName: "hands.sparkles.fill")
-                                        .font(.system(size: 10, weight: .semibold))
-                                    Text("widget_pray_todo_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 11, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedTheme.color)
-                                .cornerRadius(9)
-                            }
-                        }
-                        .padding(14)
-                        .background(WidgetStyleBackground(style: selectedWidgetStyle, colorScheme: colorScheme))
-                        .cornerRadius(18)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18)
-                                .stroke(selectedWidgetStyle.borderStroke(for: colorScheme), lineWidth: 1.4)
-                        )
-                        
-                    case .large:
-                        // Большой 4x4 (Large Widget)
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Image(systemName: "quote.opening")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundColor(selectedWidgetStyle.quoteIconColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                
-                                Spacer()
-                                
-                                Text(previewVerse.reference(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                    .font(.system(size: 14, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                    .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                            }
-                            
-                            Text(previewVerse.text(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                .font(.system(size: 17.5, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                .lineLimit(12)
-                                .minimumScaleFactor(0.75)
-                                .lineSpacing(4.5)
-                                .foregroundColor(selectedWidgetStyle.primaryTextColor(for: colorScheme))
-                                .padding(.vertical, 2)
-                            
-                            Spacer(minLength: 6)
-                            
-                            HStack(spacing: 8) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.clockwise")
-                                        .font(.system(size: 11, weight: .semibold))
-                                    Text("widget_next_verse_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 12, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedWidgetStyle.secondaryTextColor(for: colorScheme, accentHex: selectedTheme.colorHex))
-                                .cornerRadius(10)
-                                
-                                HStack(spacing: 4) {
-                                    Image(systemName: "heart")
-                                        .font(.system(size: 11, weight: .semibold))
-                                    Text("widget_fav_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 12, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedWidgetStyle.primaryTextColor(for: colorScheme))
-                                .cornerRadius(10)
-                                
-                                HStack(spacing: 4) {
-                                    Image(systemName: "hands.sparkles.fill")
-                                        .font(.system(size: 11, weight: .semibold))
-                                    Text("widget_pray_todo_btn".localized(for: selectedWidgetLanguage.appLanguage ?? selectedLanguage))
-                                        .font(.system(size: 12, weight: .bold, design: selectedWidgetStyle.fontDesign))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(selectedWidgetStyle.buttonBackground(for: colorScheme))
-                                .foregroundColor(selectedTheme.color)
-                                .cornerRadius(10)
-                            }
-                        }
-                        .padding(16)
-                        .background(WidgetStyleBackground(style: selectedWidgetStyle, colorScheme: colorScheme))
-                        .cornerRadius(20)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(selectedWidgetStyle.borderStroke(for: colorScheme), lineWidth: 1.4)
-                        )
-                    }
-                }
-                .shadow(color: Color.black.opacity(0.18), radius: 8, y: 4)
-                .animation(.spring(response: 0.4, dampingFraction: 0.8), value: previewWidgetSize)
-                
-                // Выбор категории цитат под выбранный размер виджета
-                VStack(alignment: .leading, spacing: 6) {
-                    switch previewWidgetSize {
-                    case .small:
-                        Text(selectedLanguage == .armenian ? "Գլխավոր էկրանի համարների ոճը" : selectedLanguage == .russian ? "Стиль стихов для Рабочего стола" : "Home Screen Verse Category")
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(LockScreenCategory.allCases) { cat in
-                                    let isLocked = cat.isPremiumRequired && !subscriptionManager.isPremium
-                                    LockCategoryChipView(
-                                        cat: cat,
-                                        isSelected: selectedLockCategory == cat,
-                                        isLocked: isLocked,
-                                        selectedLanguage: selectedLanguage,
-                                        themeColorHex: selectedTheme.colorHex,
-                                        inputFieldBgColor: inputFieldBgColor,
-                                        inputFieldBorderColor: inputFieldBorderColor,
-                                        primaryTextColor: primaryTextColor
-                                    ) {
-                                        if isLocked {
-                                            Haptics.impact(.soft)
-                                            isShowingPaywall = true
-                                        } else {
-                                            Haptics.impact(.light)
-                                            selectedLockCategory = cat
-                                            manager.setLockScreenCategory(cat)
-                                            pickVerseForCurrentSize(previewWidgetSize)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        
-                    case .lockScreen:
-                        Text("lockscreen_category_title".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(LockScreenCategory.allCases) { cat in
-                                    let isLocked = cat.isPremiumRequired && !subscriptionManager.isPremium
-                                    LockCategoryChipView(
-                                        cat: cat,
-                                        isSelected: selectedLockCategory == cat,
-                                        isLocked: isLocked,
-                                        selectedLanguage: selectedLanguage,
-                                        themeColorHex: selectedTheme.colorHex,
-                                        inputFieldBgColor: inputFieldBgColor,
-                                        inputFieldBorderColor: inputFieldBorderColor,
-                                        primaryTextColor: primaryTextColor
-                                    ) {
-                                        if isLocked {
-                                            Haptics.impact(.soft)
-                                            isShowingPaywall = true
-                                        } else {
-                                            Haptics.impact(.light)
-                                            selectedLockCategory = cat
-                                            manager.setLockScreenCategory(cat)
-                                            pickVerseForCurrentSize(previewWidgetSize)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        
-                        // Выбор шрифта для виджета Lock Screen
-                        Text(selectedLanguage == .armenian ? "Ֆոնտ" : selectedLanguage == .russian ? "Шрифт виджета" : "Widget Font")
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(LockScreenFontDesign.allCases) { design in
-                                    let isSelected = selectedLockFontDesign == design
-                                    Button {
-                                        Haptics.impact(.light)
-                                        selectedLockFontDesign = design
-                                        manager.setLockScreenFontDesign(design)
-                                        pickVerseForCurrentSize(.lockScreen)
-                                    } label: {
-                                        VStack(spacing: 3) {
-                                            Text(design.previewText)
-                                                .font(.system(size: 13, weight: .semibold, design: design.fontDesign))
-                                                .foregroundColor(isSelected ? selectedTheme.color : primaryTextColor)
-                                            Text(design.title(for: selectedLanguage))
-                                                .font(PaperFont.font(size: 9, weight: .medium))
-                                                .foregroundColor(isSelected ? selectedTheme.color : Paper.inkSecondary)
-                                        }
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 7)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 10)
-                                                .fill(isSelected
-                                                    ? selectedTheme.color.opacity(0.15)
-                                                    : inputFieldBgColor)
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 10)
-                                                        .stroke(isSelected ? selectedTheme.color : inputFieldBorderColor, lineWidth: isSelected ? 1.5 : 1)
-                                                )
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        
-                    case .medium:
-                        Text("widget_medium_category_title".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(HomeWidgetCategory.allCases) { cat in
-                                    let isLocked = cat.isPremiumRequired && !subscriptionManager.isPremium
-                                    HomeCategoryChipView(
-                                        cat: cat,
-                                        isSelected: selectedMediumCategory == cat,
-                                        isLocked: isLocked,
-                                        selectedLanguage: selectedLanguage,
-                                        themeColorHex: selectedTheme.colorHex,
-                                        inputFieldBgColor: inputFieldBgColor,
-                                        inputFieldBorderColor: inputFieldBorderColor,
-                                        primaryTextColor: primaryTextColor
-                                    ) {
-                                        if isLocked {
-                                            Haptics.impact(.soft)
-                                            isShowingPaywall = true
-                                        } else {
-                                            Haptics.impact(.light)
-                                            selectedMediumCategory = cat
-                                            manager.setMediumWidgetCategory(cat)
-                                            pickVerseForCurrentSize(.medium)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        
-                    case .large:
-                        Text("widget_large_category_title".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 12, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(HomeWidgetCategory.allCases) { cat in
-                                    let isLocked = cat.isPremiumRequired && !subscriptionManager.isPremium
-                                    HomeCategoryChipView(
-                                        cat: cat,
-                                        isSelected: selectedLargeCategory == cat,
-                                        isLocked: isLocked,
-                                        selectedLanguage: selectedLanguage,
-                                        themeColorHex: selectedTheme.colorHex,
-                                        inputFieldBgColor: inputFieldBgColor,
-                                        inputFieldBorderColor: inputFieldBorderColor,
-                                        primaryTextColor: primaryTextColor
-                                    ) {
-                                        if isLocked {
-                                            Haptics.impact(.soft)
-                                            isShowingPaywall = true
-                                        } else {
-                                            Haptics.impact(.light)
-                                            selectedLargeCategory = cat
-                                            manager.setLargeWidgetCategory(cat)
-                                            pickVerseForCurrentSize(.large)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
-                
-                // Свеча для виджета «Молитвенная свеча» (если есть зажженные свечи)
-                if !candleManager.activeCandles.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "flame.fill")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                            Text(selectedLanguage == .armenian ? "«Աղոթքի մոմ» վիջեթի ընտրություն" : (selectedLanguage == .russian ? "Свеча для виджета «Молитвенная свеча»" : "Candle for 'Prayer Candle' Widget"))
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .foregroundColor(primaryTextColor)
-                        }
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                let isAutoSelected = candleManager.selectedWidgetCandleId == nil || candleManager.selectedWidgetCandleId == "latest"
-                                Button {
-                                    candleManager.setSelectedWidgetCandle(id: nil)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: isAutoSelected ? "checkmark.circle.fill" : "sparkles")
-                                            .font(.system(size: 11, weight: .semibold))
-                                        Text(selectedLanguage == .armenian ? "Վերջին մոմը (Ավտո)" : (selectedLanguage == .russian ? "Последняя (Авто)" : "Latest (Auto)"))
-                                            .font(PaperFont.font(size: 12, weight: isAutoSelected ? .semibold : .medium))
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(isAutoSelected ? Paper.gold.opacity(0.25) : inputFieldBgColor)
-                                    .foregroundColor(isAutoSelected ? Paper.gold : Paper.inkSecondary)
-                                    .cornerRadius(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(isAutoSelected ? Paper.gold : inputFieldBorderColor, lineWidth: 1.2)
-                                    )
-                                }
-                                .buttonStyle(ScaleButtonStyle())
-                                
-                                ForEach(candleManager.activeCandles) { candle in
-                                    let isSelected = candleManager.selectedWidgetCandleId == candle.id.uuidString
-                                    let name = candle.personName.isEmpty ? candle.intention.title(for: selectedLanguage) : candle.personName
-                                    Button {
-                                        candleManager.setSelectedWidgetCandle(id: candle.id.uuidString)
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            Image(appSymbol: isSelected ? "checkmark.circle.fill" : candle.intention.icon, size: 11)
-                                                .font(.system(size: 11, weight: .semibold))
-                                            Text(name)
-                                                .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))
-                                                .lineLimit(1)
-                                            Text(candle.remainingTimeText(for: selectedLanguage))
-                                                .font(PaperFont.font(size: 10, weight: .semibold).monospacedDigit())
-                                                .opacity(0.7)
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(isSelected ? Paper.gold.opacity(0.25) : inputFieldBgColor)
-                                        .foregroundColor(isSelected ? Paper.gold : primaryTextColor)
-                                        .cornerRadius(10)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10)
-                                                .stroke(isSelected ? Paper.gold : inputFieldBorderColor, lineWidth: 1.2)
-                                        )
-                                    }
-                                    .buttonStyle(ScaleButtonStyle())
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
-                
-                // Кнопка «Применить и обновить все виджеты» с обратной связью
-                Button {
-                    Haptics.notify(.success)
-                    
-                    manager.setWidgetVisualStyle(selectedWidgetStyle)
-                    manager.syncLockScreenWidget()
-                    // Как и раньше, кнопка меняет цитату на экране блокировки
-                    QuoteTier.advance([.lockScreen])
-                    WidgetCenter.shared.reloadTimelines(ofKind: "BibleWidget")
-                    WidgetCenter.shared.reloadAllTimelines()
-                    
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                        isWidgetsUpdatedSuccess = true
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            isWidgetsUpdatedSuccess = false
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: isWidgetsUpdatedSuccess ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath")
-                            .font(.system(size: 14.5, weight: .semibold))
-                        Text(isWidgetsUpdatedSuccess ?
-                             (selectedLanguage == .armenian ? "✓ Բոլոր վիջեթները թարմացված են" :
-                              selectedLanguage == .russian ? "✓ Все виджеты успешно обновлены" :
-                              "✓ All Widgets Updated Successfully") :
-                             "update_widgets_now_button".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background(isWidgetsUpdatedSuccess ? Paper.moss : selectedTheme.color)
-                    .cornerRadius(13)
-                }
-                .buttonStyle(ScaleButtonStyle())
-                .padding(.top, 4)
+        case .large:
+            homeCategories(title: "widget_large_category_title".localized(for: selectedLanguage), selected: selectedLargeCategory) { category in
+                selectedLargeCategory = category
+                manager.setLargeWidgetCategory(category)
+                pickVerseForCurrentSize(.large)
             }
         }
-        .padding(16)
-        .paperField(cornerRadius: 18)
-        .padding(.horizontal, 4)
     }
-    
-    @ViewBuilder
-    var autoWallpaperSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Paper.lapis.opacity(0.3), Paper.lapis.opacity(0.15)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 44, height: 44)
-                    
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(Paper.lapis)
-                }
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("settings_auto_wallpaper_title".localized(for: selectedLanguage))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                        
-                        Text("NEW")
-                            .font(PaperFont.font(size: 9, weight: .semibold))
-                            .foregroundColor(Paper.onAccent)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Paper.lapis)
-                            .cornerRadius(5)
+
+    /// Малый виджет и экран блокировки берут короткие стихи из одного набора
+    private func lockCategories(title: String) -> some View {
+        LuysGroup(title: title, language: selectedLanguage, isSheet: false) {
+            FlowLayout(spacing: 8, lineSpacing: 0) {
+                ForEach(LockScreenCategory.allCases) { category in
+                    let isLocked = category.isPremiumRequired && !subscriptionManager.isPremium
+                    LuysChip(
+                        title: category.localizedTitle(for: selectedLanguage),
+                        symbol: isLocked ? "lock" : nil,
+                        isSelected: selectedLockCategory == category
+                    ) {
+                        guard !isLocked else {
+                            isShowingPaywall = true
+                            return
+                        }
+                        selectedLockCategory = category
+                        manager.setLockScreenCategory(category)
+                        pickVerseForCurrentSize(previewWidgetSize)
                     }
-                    
-                    Text("settings_auto_wallpaper_subtitle".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(2)
                 }
             }
-            
-            Button {
-                Haptics.impact(.soft)
-                isShowingWallpaperAutomation = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("auto_wallpaper_nav_button".localized(for: selectedLanguage))
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Paper.inkSecondary)
+        }
+    }
+
+    private func homeCategories(
+        title: String,
+        selected: HomeWidgetCategory,
+        onSelect: @escaping (HomeWidgetCategory) -> Void
+    ) -> some View {
+        LuysGroup(title: title, language: selectedLanguage, isSheet: false) {
+            FlowLayout(spacing: 8, lineSpacing: 0) {
+                ForEach(HomeWidgetCategory.allCases) { category in
+                    let isLocked = category.isPremiumRequired && !subscriptionManager.isPremium
+                    LuysChip(
+                        title: category.localizedTitle(for: selectedLanguage),
+                        symbol: isLocked ? "lock" : nil,
+                        isSelected: selected == category
+                    ) {
+                        guard !isLocked else {
+                            isShowingPaywall = true
+                            return
+                        }
+                        onSelect(category)
+                    }
                 }
-                .foregroundColor(primaryTextColor)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(Paper.ink.opacity(0.05))
-                .cornerRadius(12)
+            }
+        }
+    }
+
+    // MARK: Шрифт, вид, язык
+
+    private var widgetFontSection: some View {
+        LuysGroup(
+            title: selectedLanguage.pick(hy: "Ֆոնտ", ru: "Шрифт виджета", en: "Widget Font"),
+            language: selectedLanguage
+        ) {
+            ForEach(LockScreenFontDesign.allCases) { design in
+                Button {
+                    Haptics.selection()
+                    selectedLockFontDesign = design
+                    manager.setLockScreenFontDesign(design)
+                    pickVerseForCurrentSize(.lockScreen)
+                } label: {
+                    LuysRow(title: design.title(for: selectedLanguage), titleSize: 16) {
+                        EmptyView()
+                    } trailing: {
+                        HStack(spacing: 14) {
+                            Text(design.previewText)
+                                .font(.system(size: 15, weight: .semibold, design: design.fontDesign))
+                                .foregroundColor(Paper.inkSecondary)
+                                .accessibilityHidden(true)
+                            LuysCheck(isOn: selectedLockFontDesign == design)
+                        }
+                    }
+                }
+                .buttonStyle(PaperRowButtonStyle())
+                .accessibilityAddTraits(selectedLockFontDesign == design ? .isSelected : [])
+                if design != LockScreenFontDesign.allCases.last {
+                    LuysDivider(inset: 16)
+                }
+            }
+        }
+    }
+
+    /// Два вида, оба бесплатные
+    private var widgetStyleSection: some View {
+        LuysGroup(
+            title: "widget_style_section_title".localized(for: selectedLanguage),
+            language: selectedLanguage,
+            isSheet: false
+        ) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(WidgetVisualStyle.allCases) { style in
+                    WidgetStyleCardButton(
+                        style: style,
+                        isSelected: selectedWidgetStyle == style,
+                        selectedLanguage: selectedLanguage
+                    ) {
+                        withAnimation(PaperMotion.animation(PaperMotion.swap)) {
+                            selectedWidgetStyle = style
+                        }
+                        manager.setWidgetVisualStyle(style)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var widgetLanguageSection: some View {
+        LuysGroup(title: "widget_language_title".localized(for: selectedLanguage), language: selectedLanguage) {
+            ForEach(WidgetLanguage.allCases) { option in
+                LuysChoiceRow(title: option.localizedName(for: selectedLanguage), isSelected: selectedWidgetLanguage == option) {
+                    selectedWidgetLanguage = option
+                    manager.setWidgetLanguage(option)
+                }
+                if option != WidgetLanguage.allCases.last {
+                    LuysDivider(inset: 16)
+                }
+            }
+        }
+    }
+
+    // MARK: Кнопки
+
+    private var widgetActionsSection: some View {
+        VStack(spacing: 12) {
+            // «Обновить все виджеты сейчас»: ответ внизу экрана
+            Button {
+                Haptics.notify(.success)
+
+                manager.setWidgetVisualStyle(selectedWidgetStyle)
+                manager.syncLockScreenWidget()
+                // Как и раньше, кнопка меняет цитату на экране блокировки
+                QuoteTier.advance([.lockScreen])
+                WidgetCenter.shared.reloadTimelines(ofKind: "BibleWidget")
+                WidgetCenter.shared.reloadAllTimelines()
+
+                showToast(selectedLanguage.pick(
+                    hy: "Բոլոր վիջեթները թարմացված են",
+                    ru: "Все виджеты успешно обновлены",
+                    en: "All Widgets Updated Successfully"
+                ))
+            } label: {
+                LuysButtonLabel(title: "update_widgets_now_button".localized(for: selectedLanguage), symbol: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(LuysButtonStyle())
+
+            Button {
+                Haptics.impact(.light)
+                isShowingWidgetInstruction = true
+            } label: {
+                LuysButtonLabel(title: "widget_instruction_title".localized(for: selectedLanguage), symbol: "questionmark")
+            }
+            .buttonStyle(LuysButtonStyle(kind: .secondary))
+        }
+    }
+}
+
+// MARK: - Макеты виджетов
+/// Как виджет выглядит на экране: тот же фон, те же размеры букв и кнопки, что у настоящего
+private struct WidgetPreviewCard: View {
+    let size: PreviewWidgetSize
+    let verse: BibleVerse
+    let language: AppLanguage
+    let style: WidgetVisualStyle
+    let theme: AccentColorTheme
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Group {
+            switch size {
+            case .lockScreen:
+                LockScreenPreviewCardView(
+                    verse: verse,
+                    language: language,
+                    style: style,
+                    colorScheme: colorScheme
+                )
+                
+            case .small:
+                // Малый 2x2 (StandBy / Small Widget)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Image(systemName: "quote.opening")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(style.quoteIconColor(for: colorScheme, accentHex: theme.colorHex))
+
+                        Spacer()
+
+                        Text(verse.reference(for: language))
+                            .font(.system(size: 12, weight: .bold, design: style.fontDesign))
+                            .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                    }
+                    
+                    Text(verse.text(for: language))
+                        .font(.system(size: 16, weight: .bold, design: style.fontDesign))
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.8)
+                        .lineSpacing(3)
+                        .foregroundColor(style.primaryTextColor(for: colorScheme))
+                        .padding(.vertical, 2)
+                    
+                    HStack {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 12))
+                            Text("widget_pray_done_btn".localized(for: language))
+                                .font(.system(size: 11, weight: .semibold, design: style.fontDesign))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                        .cornerRadius(8)
+                        
+                        Spacer()
+                        
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .semibold))
+                            .padding(6)
+                            .background(style.buttonBackground(for: colorScheme))
+                            .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                            .clipShape(Circle())
+                    }
+                }
+                .padding(14)
+                .background(WidgetStyleBackground(style: style, colorScheme: colorScheme))
+                .cornerRadius(18)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Paper.ink.opacity(0.08), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(style.borderStroke(for: colorScheme), lineWidth: 1.4)
+                )
+                
+            case .medium:
+                // Средний 4x2 (Medium Widget)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Image(systemName: "quote.opening")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(style.quoteIconColor(for: colorScheme, accentHex: theme.colorHex))
+                        
+                        Spacer()
+                        
+                        Text(verse.reference(for: language))
+                            .font(.system(size: 12.5, weight: .bold, design: style.fontDesign))
+                            .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                    }
+
+                    Text(verse.text(for: language))
+                        .font(.system(size: 16.5, weight: .bold, design: style.fontDesign))
+                        .lineLimit(5)
+                        .minimumScaleFactor(0.78)
+                        .lineSpacing(3.5)
+                        .foregroundColor(style.primaryTextColor(for: colorScheme))
+                        .padding(.vertical, 1)
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("widget_next_verse_btn".localized(for: language))
+                                .font(.system(size: 11, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                        .cornerRadius(9)
+                        
+                        HStack(spacing: 4) {
+                            Image(systemName: "heart")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("widget_fav_btn".localized(for: language))
+                                .font(.system(size: 11, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(style.primaryTextColor(for: colorScheme))
+                        .cornerRadius(9)
+                        
+                        HStack(spacing: 4) {
+                            Image(systemName: "hands.sparkles.fill")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("widget_pray_todo_btn".localized(for: language))
+                                .font(.system(size: 11, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(theme.color)
+                        .cornerRadius(9)
+                    }
+                }
+                .padding(14)
+                .background(WidgetStyleBackground(style: style, colorScheme: colorScheme))
+                .cornerRadius(18)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(style.borderStroke(for: colorScheme), lineWidth: 1.4)
+                )
+                
+            case .large:
+                // Большой 4x4 (Large Widget)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Image(systemName: "quote.opening")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(style.quoteIconColor(for: colorScheme, accentHex: theme.colorHex))
+                        
+                        Spacer()
+
+                        Text(verse.reference(for: language))
+                            .font(.system(size: 14, weight: .bold, design: style.fontDesign))
+                            .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                    }
+                    
+                    Text(verse.text(for: language))
+                        .font(.system(size: 17.5, weight: .bold, design: style.fontDesign))
+                        .lineLimit(12)
+                        .minimumScaleFactor(0.75)
+                        .lineSpacing(4.5)
+                        .foregroundColor(style.primaryTextColor(for: colorScheme))
+                        .padding(.vertical, 2)
+                    
+                    Spacer(minLength: 6)
+                    
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("widget_next_verse_btn".localized(for: language))
+                                .font(.system(size: 12, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(style.secondaryTextColor(for: colorScheme, accentHex: theme.colorHex))
+                        .cornerRadius(10)
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "heart")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("widget_fav_btn".localized(for: language))
+                                .font(.system(size: 12, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(style.primaryTextColor(for: colorScheme))
+                        .cornerRadius(10)
+                        
+                        HStack(spacing: 4) {
+                            Image(systemName: "hands.sparkles.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("widget_pray_todo_btn".localized(for: language))
+                                .font(.system(size: 12, weight: .bold, design: style.fontDesign))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(style.buttonBackground(for: colorScheme))
+                        .foregroundColor(theme.color)
+                        .cornerRadius(10)
+                    }
+                }
+                .padding(16)
+                .background(WidgetStyleBackground(style: style, colorScheme: colorScheme))
+                .cornerRadius(20)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(style.borderStroke(for: colorScheme), lineWidth: 1.4)
                 )
             }
-            .buttonStyle(ScaleButtonStyle())
         }
-        .padding(16)
-        .paperField(cornerRadius: 18)
-        .padding(.horizontal, 4)
+        .shadow(color: Color.black.opacity(0.18), radius: 8, y: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(verse.text(for: language)), \(verse.reference(for: language))"))
     }
-    
 }

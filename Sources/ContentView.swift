@@ -231,54 +231,22 @@ struct ContentView: View {
 // MARK: - Экран блокировки Face ID / Touch ID (Biometric Lock Overlay)
 struct BiometricLockOverlayView: View {
     @ObservedObject var manager: BibleManager
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isPulsing = false
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
     
     var body: some View {
         ZStack {
             // Непрозрачная бумага: скрывает содержимое приложения до разблокировки
             PaperBackground()
             
-            VStack(spacing: 28) {
+            VStack(spacing: 22) {
                 Spacer()
                 
-                // Иконка Face ID с пульсирующим свечением
-                ZStack {
-                    Circle()
-                        .fill(accentColor.opacity(isPulsing ? 0.22 : 0.10))
-                        .frame(width: 110, height: 110)
-                        .scaleEffect(isPulsing ? 1.08 : 0.95)
-                    
-                    Circle()
-                        .stroke(accentColor.opacity(0.3), lineWidth: 2)
-                        .frame(width: 90, height: 90)
-                    
-                    Image(systemName: "faceid")
-                        .font(.system(size: 46, weight: .semibold))
-                        .foregroundColor(accentColor)
-                }
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 1.6).loops(autoreverses: true)) {
-                        isPulsing = true
-                    }
-                }
+                LuysIconNiche(symbol: "faceid", pigment: .lapis, width: 104)
                 
-                VStack(spacing: 10) {
-                    Text("app_locked_title".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 22, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                    
-                    Text("app_locked_subtitle".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 14))
-                        .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
+                LuysScreenTitle(
+                    title: "app_locked_title".localized(for: manager.appLanguage),
+                    subtitle: "app_locked_subtitle".localized(for: manager.appLanguage),
+                    language: manager.appLanguage
+                )
                 
                 Spacer()
                 
@@ -287,22 +255,13 @@ struct BiometricLockOverlayView: View {
                     manager.triggerHapticImpact(.medium)
                     manager.authenticateWithBiometrics()
                 } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "lock.open.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                        Text("unlock_app_btn".localized(for: manager.appLanguage))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Paper.accentFill)
-                    .cornerRadius(16)
-                    .shadow(color: Paper.shadow, radius: 10, y: 4)
+                    LuysButtonLabel(title: "unlock_app_btn".localized(for: manager.appLanguage), symbol: "lock.open")
                 }
-                .padding(.horizontal, 36)
+                .buttonStyle(LuysButtonStyle())
                 .padding(.bottom, 40)
             }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: 520)
         }
     }
 }

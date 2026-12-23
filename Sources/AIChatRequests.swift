@@ -63,14 +63,13 @@ enum AIChatTopic: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Краска ниши вверху и внизу
-    var pigment: (top: UInt32, bottom: UInt32) {
+    var pigment: LuysPigment {
         switch self {
-        case .fear: return (0x24488A, 0x15294F)
-        case .forgiveness: return (0x7E2226, 0x3C1014)
-        case .peace: return (0x2C5646, 0x173027)
-        case .hope: return (0xA3672A, 0x5A3414)
-        case .trials: return (0x5A3A5E, 0x301F35)
+        case .fear: return .lapis
+        case .forgiveness: return .garnet
+        case .peace: return .moss
+        case .hope: return .amber
+        case .trials: return .plum
         }
     }
 }

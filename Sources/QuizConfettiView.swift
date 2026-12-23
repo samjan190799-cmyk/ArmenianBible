@@ -26,7 +26,7 @@ struct QuizConfettiView: View {
     }
     
     private func particleColor(for index: Int) -> Color {
-        let colors: [Color] = [.yellow, .orange, .pink, .purple, .blue, .green, .mint]
+        let colors: [Color] = [Paper.goldFill, Paper.gold, Paper.cinnabar, Paper.moss, Paper.goldFill, Paper.lapis, Paper.ochre]
         return colors[index % colors.count]
     }
 }

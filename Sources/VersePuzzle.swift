@@ -727,89 +727,98 @@ struct VersePuzzleView: View {
     // MARK: Главная страница игры
     private var hub: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button {
-                    Haptics.impact(.light)
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundColor(Paper.ink.opacity(0.6))
-                }
-                .buttonStyle(ScaleButtonStyle())
-
-                Spacer()
-
-                Text(language.pick(hy: "Հավաքեք համարը", ru: "Собери стих", en: "Verse Puzzle"))
-                    .font(PaperFont.font(size: 18, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-
-                Spacer()
-
-                Color.clear.frame(width: 24, height: 24)
+            LuysSheetBar(title: "", language: language) {
+                dismiss()
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
-
-            Picker("", selection: $tab) {
-                Text(language.pick(hy: "Դասական", ru: "Классика", en: "Classic")).tag(PuzzleTab.classic)
-                Text(language.pick(hy: "ԱԲ", ru: "ИИ", en: "AI")).tag(PuzzleTab.ai)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+                VStack(spacing: 24) {
+                    LuysScreenHeader(
+                        art: .puzzle,
+                        title: language.pick(hy: "Հավաքեք համարը", ru: "Собери стих", en: "Verse Puzzle"),
+                        subtitle: progressLine,
+                        language: language,
+                        nicheWidth: 88
+                    )
+
+                    LuysTabs<PuzzleTab>(
+                        items: [
+                            LuysTabs<PuzzleTab>.Item(value: .classic, title: language.pick(hy: "Դասական", ru: "Классика", en: "Classic")),
+                            LuysTabs<PuzzleTab>.Item(value: .ai, title: language.pick(hy: "ԱԲ", ru: "ИИ", en: "AI"))
+                        ],
+                        selection: $tab
+                    )
+
                     if tab == .classic {
-                        summaryCard
-                        if !subscription.isPremium {
-                            releaseCard
-                        }
-                        continueButton
-                        dailyCard
-                        levelsSection
+                        classicPage
                     } else if subscription.isPremium {
-                        aiPremiumView
+                        aiPage
                     } else {
-                        aiTab
+                        aiOffer
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 20)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                LuysBottomBar {
+                    if tab == .classic {
+                        continueButton
+                    } else if subscription.isPremium {
+                        aiContinueButton
+                    } else {
+                        aiOfferButton
+                    }
+                }
             }
         }
     }
 
-    private var summaryCard: some View {
-        HStack(spacing: 0) {
-            summaryItem(
-                value: "★ \(store.totalStars)",
-                caption: language.pick(hy: "աստղ", ru: "звёзд", en: "stars")
-            )
-            Divider().frame(height: 34).opacity(0.5)
-            summaryItem(
-                value: "\(store.completedLevels) / \(visibleCount)",
-                caption: language.pick(hy: "մակարդակ անցած", ru: "уровней пройдено", en: "levels completed")
-            )
+    /// Пройденное и звёзды открытой вкладки; пока их нет, в чём игра
+    private var progressLine: String {
+        let isClassic = tab == .classic
+        let done = isClassic ? store.completedLevels : aiStore.completedLevels
+        let total = isClassic ? visibleCount : aiStore.loadedLevels
+        let stars = isClassic ? store.totalStars : aiStore.totalStars
+        guard done > 0 else {
+            return language.pick(hy: "Հավաքեք համարը ըստ կարգի", ru: "Соберите стих по порядку", en: "Put the verse in order")
         }
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 18)
+        return language.pick(
+            hy: "Անցած՝ \(done) / \(total) · ★ \(stars)",
+            ru: "Пройдено: \(done) из \(total) · ★ \(stars)",
+            en: "Completed: \(done) of \(total) · ★ \(stars)"
+        )
     }
 
-    private func summaryItem(value: String, caption: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(PaperFont.font(size: 22, weight: .semibold).monospacedDigit())
-                .foregroundColor(Paper.gold)
-            Text(caption)
-                .font(PaperFont.font(size: 12, weight: .medium))
+    // MARK: Вкладка «Классика»
+    private var classicPage: some View {
+        VStack(spacing: 24) {
+            LuysGroup(language: language) {
+                if !subscription.isPremium {
+                    releaseRow
+                    LuysDivider(inset: 67)
+                }
+                dailyRow
+            }
+
+            if pool.isEmpty {
+                Text(language.pick(
+                    hy: "Մակարդակները հասանելի չեն",
+                    ru: "Уровни сейчас недоступны",
+                    en: "Levels are not available right now"
+                ))
+                .font(PaperFont.font(size: 15))
                 .foregroundColor(Paper.inkSecondary)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 26) {
+                    ForEach(0..<packCount, id: \.self) { pack in
+                        packView(pack)
+                    }
+                }
+            }
         }
-        .frame(maxWidth: .infinity)
     }
 
     private var continueButton: some View {
@@ -827,76 +836,51 @@ struct VersePuzzleView: View {
             label = language.pick(hy: "Շարունակել · մակարդակ \(next)", ru: "Продолжить · уровень \(next)", en: "Continue · level \(next)")
         }
         return Button {
-            if allDone || waiting { return }
             openLevel(next)
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: allDone ? "checkmark.seal.fill" : (waiting ? "clock.fill" : "play.fill"))
-                    .font(.system(size: 14, weight: .semibold))
-                Text(label)
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-            }
-            .foregroundColor(Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Paper.accentFill)
-            .cornerRadius(16)
-            .opacity(pool.isEmpty ? 0.4 : (waiting ? 0.6 : 1))
+            LuysButtonLabel(title: label, symbol: allDone ? "checkmark" : (waiting ? "clock" : "play.fill"))
         }
-        .buttonStyle(ScaleButtonStyle())
-        .disabled(pool.isEmpty || waiting)
+        .buttonStyle(LuysButtonStyle())
+        .disabled(pool.isEmpty || allDone || waiting)
     }
 
-    private var dailyCard: some View {
+    private var dailyRow: some View {
         let day = VersePuzzleLogic.dayNumber()
         let streak = store.streak
-        let subtitle: String
+        let caption: String
         if store.isSolvedToday {
-            subtitle = streak >= 2
+            caption = streak >= 2
                 ? language.pick(hy: "Այսօր լուծված է · շարք՝ \(streak) օր", ru: "Решено сегодня · серия \(streak) дн.", en: "Solved today · \(streak) day streak")
                 : language.pick(hy: "Այսօր լուծված է", ru: "Решено сегодня", en: "Solved today")
         } else {
-            subtitle = language.pick(hy: "Նոր համար ամեն օր", ru: "Новый стих каждый день", en: "A new verse every day")
+            caption = language.pick(hy: "Նոր համար ամեն օր", ru: "Новый стих каждый день", en: "A new verse every day")
         }
         return Button {
             openDaily()
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(Paper.gold)
-                    .frame(width: 28)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(language.pick(hy: "Օրվա հանելուկ №\(day)", ru: "Головоломка дня №\(day)", en: "Puzzle of the day #\(day)"))
-                        .font(PaperFont.font(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Text(subtitle)
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.inkSecondary)
-                }
-
-                Spacer(minLength: 8)
-
-                if subscription.isPremium {
-                    Image(systemName: store.isSolvedToday ? "checkmark.circle.fill" : "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(store.isSolvedToday ? Paper.moss : Paper.inkTertiary)
-                } else {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 14, weight: .semibold))
+            LuysRow(
+                title: language.pick(hy: "Օրվա հանելուկ №\(day)", ru: "Головоломка дня №\(day)", en: "Puzzle of the day #\(day)"),
+                caption: caption,
+                titleSize: 16
+            ) {
+                LuysIconNiche(symbol: "calendar", pigment: .garnet)
+            } trailing: {
+                if !subscription.isPremium {
+                    Image(systemName: "lock")
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundColor(Paper.gold)
+                } else if store.isSolvedToday {
+                    LuysCheck(isOn: true)
+                } else {
+                    LuysChevron()
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 18)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
     }
 
     // MARK: Пятёрка бесплатной вкладки: сколько решено и когда придёт следующая
-    private var releaseCard: some View {
+    private var releaseRow: some View {
         let size = VersePuzzleLogic.releaseSize
         let solved = store.solvedInCurrentRelease()
         let number = max(1, (store.releasedLevels + size - 1) / size)
@@ -918,137 +902,99 @@ struct VersePuzzleView: View {
                 en: "\(solved) of \(size) solved. Solve them all to unlock the next set"
             )
         }
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(language.pick(hy: "Հնգյակ №\(number)", ru: "Пятёрка №\(number)", en: "Set #\(number)"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 5) {
-                    ForEach(0..<size, id: \.self) { index in
-                        Circle()
-                            .fill(index < solved ? Paper.gold : Paper.hairline)
-                            .frame(width: 10, height: 10)
-                    }
+        return LuysRow(
+            title: language.pick(hy: "Հնգյակ №\(number)", ru: "Пятёрка №\(number)", en: "Set #\(number)"),
+            caption: status,
+            titleSize: 16
+        ) {
+            LuysNiche(pigment: .moss) {
+                Text("\(size)")
+                    .font(PaperFont.font(size: 17, weight: .semibold))
+            }
+        } trailing: {
+            HStack(spacing: 4) {
+                ForEach(0..<size, id: \.self) { index in
+                    Circle()
+                        .fill(index < solved ? Paper.goldFill : Paper.fillMuted)
+                        .frame(width: 8, height: 8)
                 }
             }
-
-            Text(status)
-                .font(PaperFont.font(size: 12))
-                .foregroundColor(Paper.inkSecondary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            .accessibilityHidden(true)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Paper.gold.opacity(0.1)))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Paper.gold.opacity(0.3), lineWidth: 1.2))
     }
 
     // MARK: Вкладка «ИИ» без подписки: что это и кнопка Premium
-    private var aiTab: some View {
-        VStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                    Text(language.pick(hy: "ԱԲ մակարդակներ", ru: "ИИ-уровни", en: "AI levels"))
-                        .font(PaperFont.font(size: 18, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                }
-
-                aiPoint(language.pick(
-                    hy: "ԱԲ-ն ինքն է ընտրում համարները ողջ Աստվածաշնչից",
-                    ru: "ИИ сам подбирает стихи по всей Библии",
-                    en: "AI picks verses from the whole Bible"
-                ))
-                aiPoint(language.pick(
-                    hy: "Որքան առաջ, այնքան դժվար մակարդակներ",
-                    ru: "Чем дальше, тем сложнее уровни",
-                    en: "The further you go, the harder the levels"
-                ))
-                aiPoint(language.pick(
-                    hy: "Մտնում է Luys Premium բաժանորդագրության մեջ",
-                    ru: "Входит в подписку Luys Premium",
-                    en: "Included with Luys Premium"
-                ))
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .paperSheet(cornerRadius: 18)
-
-            Button {
-                Haptics.impact(.light)
-                paywallSource = "puzzle_ai"
-                isShowingPaywall = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.open.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(language.pick(hy: "Բացել Premium-ը", ru: "Открыть Premium", en: "Unlock Premium"))
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                }
-                .foregroundColor(Paper.onAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Paper.accentFill)
-                .cornerRadius(16)
-            }
-            .buttonStyle(ScaleButtonStyle())
+    private var aiOffer: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(language.pick(hy: "ԱԲ մակարդակներ", ru: "ИИ-уровни", en: "AI levels"))
+                .font(PaperFont.font(size: 19, weight: .semibold))
+                .foregroundColor(Paper.ink)
+                .accessibilityAddTraits(.isHeader)
+            aiPoint(language.pick(
+                hy: "ԱԲ-ն ինքն է ընտրում համարները ողջ Աստվածաշնչից",
+                ru: "ИИ сам подбирает стихи по всей Библии",
+                en: "AI picks verses from the whole Bible"
+            ))
+            aiPoint(language.pick(
+                hy: "Որքան առաջ, այնքան դժվար մակարդակներ",
+                ru: "Чем дальше, тем сложнее уровни",
+                en: "The further you go, the harder the levels"
+            ))
+            aiPoint(language.pick(
+                hy: "Մտնում է Luys Premium բաժանորդագրության մեջ",
+                ru: "Входит в подписку Luys Premium",
+                en: "Included with Luys Premium"
+            ))
         }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paperSheet(cornerRadius: 20)
+    }
+
+    private var aiOfferButton: some View {
+        Button(language.pick(hy: "Բացել Luys Premium", ru: "Открыть Luys Premium", en: "Open Luys Premium")) {
+            Haptics.impact(.light)
+            paywallSource = "puzzle_ai"
+            isShowingPaywall = true
+        }
+        .buttonStyle(LuysButtonStyle())
     }
 
     private func aiPoint(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(Paper.moss)
-                .padding(.top, 2)
+        HStack(alignment: .firstTextBaseline, spacing: 11) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Paper.gold)
+                .accessibilityHidden(true)
             Text(text)
-                .font(PaperFont.font(size: 14))
+                .font(PaperFont.font(size: 16))
                 .foregroundColor(Paper.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: Вкладка «ИИ» у подписчика: уровни по ступеням, загрузка пачек
-    private var aiPremiumView: some View {
-        VStack(spacing: 16) {
-            aiSummaryCard
-            aiContinueButton
+    private var aiPage: some View {
+        let tierCount = (aiStore.loadedLevels + AIPuzzleLogic.levelsPerTier - 1) / AIPuzzleLogic.levelsPerTier
+        return VStack(spacing: 24) {
             if aiUsedFallback {
                 Text(language.pick(
                     hy: "ԱԲ-ն այժմ հասանելի չէ. համարներն ընտրվել են առանց դրա",
                     ru: "ИИ сейчас недоступен: стихи подобраны без него",
                     en: "AI is unavailable right now: the verses were picked without it"
                 ))
-                .font(PaperFont.font(size: 12))
+                .font(PaperFont.font(size: 14))
                 .foregroundColor(Paper.inkSecondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            aiLevelsSection
-        }
-    }
 
-    private var aiSummaryCard: some View {
-        HStack(spacing: 0) {
-            summaryItem(
-                value: "★ \(aiStore.totalStars)",
-                caption: language.pick(hy: "աստղ", ru: "звёзд", en: "stars")
-            )
-            Divider().frame(height: 34).opacity(0.5)
-            summaryItem(
-                value: "\(aiStore.completedLevels) / \(aiStore.loadedLevels)",
-                caption: language.pick(hy: "մակարդակ անցած", ru: "уровней пройдено", en: "levels completed")
-            )
+            LazyVStack(alignment: .leading, spacing: 26) {
+                ForEach(0..<tierCount, id: \.self) { index in
+                    aiTierView(index)
+                }
+            }
         }
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 18)
     }
 
     private var aiContinueButton: some View {
@@ -1069,42 +1015,10 @@ struct VersePuzzleView: View {
                 refillAILevelsIfNeeded()
             }
         } label: {
-            HStack(spacing: 8) {
-                if aiLoading {
-                    ProgressView()
-                        .tint(Paper.onAccent)
-                } else {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                Text(label)
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-            }
-            .foregroundColor(Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Paper.accentFill)
-            .cornerRadius(16)
-            .opacity(aiLoading ? 0.6 : 1)
+            LuysButtonLabel(title: label, symbol: "play.fill", isBusy: aiLoading)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(LuysButtonStyle())
         .disabled(aiLoading)
-    }
-
-    private var aiLevelsSection: some View {
-        let tierCount = (aiStore.loadedLevels + AIPuzzleLogic.levelsPerTier - 1) / AIPuzzleLogic.levelsPerTier
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(language.pick(hy: "ՄԱԿԱՐԴԱԿՆԵՐ", ru: "УРОВНИ", en: "LEVELS"))
-                .font(PaperFont.font(size: 11, weight: .semibold))
-                .foregroundColor(Paper.inkSecondary)
-                .tracking(1.0)
-
-            LazyVStack(alignment: .leading, spacing: 16) {
-                ForEach(0..<tierCount, id: \.self) { index in
-                    aiTierView(index)
-                }
-            }
-        }
     }
 
     private func aiTierView(_ index: Int) -> some View {
@@ -1112,83 +1026,22 @@ struct VersePuzzleView: View {
         let start = index * size + 1
         let end = min(aiStore.loadedLevels, start + size - 1)
         let tier = AIPuzzleLogic.tier(forLevel: start)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(language.pick(
+        return levelGrid(
+            title: language.pick(
                 hy: "Աստիճան \(tier.number) · \(tier.minWords)–\(tier.maxWords) բառ",
                 ru: "Ступень \(tier.number) · \(tier.minWords)–\(tier.maxWords) слов",
                 en: "Step \(tier.number) · \(tier.minWords)–\(tier.maxWords) words"
-            ))
-            .font(PaperFont.font(size: 12, weight: .semibold))
-            .foregroundColor(Paper.inkSecondary)
-
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(start...end, id: \.self) { level in
-                    aiLevelCell(level)
-                }
-            }
-        }
-    }
-
-    private func aiLevelCell(_ level: Int) -> some View {
-        let stars = aiStore.stars(for: level)
-        let isNext = level == aiStore.nextLevel
-        return Button {
-            openAILevel(level)
-        } label: {
-            VStack(spacing: 4) {
-                Text("\(level)")
-                    .font(PaperFont.font(size: 17, weight: .semibold).monospacedDigit())
-                    .foregroundColor(Paper.ink)
-
-                HStack(spacing: 1) {
-                    ForEach(1...3, id: \.self) { index in
-                        Image(systemName: index <= stars ? "star.fill" : "star")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundColor(index <= stars ? Paper.gold : Paper.inkTertiary.opacity(0.6))
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(stars > 0 ? Paper.gold.opacity(0.16) : Paper.sheet)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isNext ? Paper.gold : Paper.hairline, lineWidth: isNext ? 1.5 : 1)
-            )
-        }
-        .buttonStyle(ScaleButtonStyle())
+            ),
+            levels: start...end,
+            pigment: Self.pigment(ofGroup: index),
+            stars: { aiStore.stars(for: $0) },
+            next: aiStore.nextLevel,
+            isLocked: { _ in false },
+            open: openAILevel
+        )
     }
 
     // MARK: Уровни пачками по десять
-    private var levelsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(language.pick(hy: "ՄԱԿԱՐԴԱԿՆԵՐ", ru: "УРОВНИ", en: "LEVELS"))
-                .font(PaperFont.font(size: 11, weight: .semibold))
-                .foregroundColor(Paper.inkSecondary)
-                .tracking(1.0)
-
-            if pool.isEmpty {
-                Text(language.pick(
-                    hy: "Մակարդակները հասանելի չեն",
-                    ru: "Уровни сейчас недоступны",
-                    en: "Levels are not available right now"
-                ))
-                .font(PaperFont.font(size: 13))
-                .foregroundColor(Paper.inkSecondary)
-            } else {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(0..<packCount, id: \.self) { pack in
-                        packView(pack)
-                    }
-                }
-            }
-        }
-    }
-
     private var packCount: Int {
         (visibleCount + packSize - 1) / packSize
     }
@@ -1196,63 +1049,92 @@ struct VersePuzzleView: View {
     private func packView(_ pack: Int) -> some View {
         let start = pack * packSize + 1
         let end = min(visibleCount, start + packSize - 1)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(language.pick(
+        return levelGrid(
+            title: language.pick(
                 hy: "Մակարդակներ \(start)–\(end)",
                 ru: "Уровни \(start)–\(end)",
                 en: "Levels \(start)–\(end)"
-            ))
-            .font(PaperFont.font(size: 12, weight: .semibold))
-            .foregroundColor(Paper.inkSecondary)
+            ),
+            levels: start...end,
+            pigment: Self.pigment(ofGroup: pack),
+            stars: { store.stars(for: $0) },
+            next: store.nextLevel,
+            isLocked: { !isOpen($0) },
+            open: openLevel
+        )
+    }
 
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(start...end, id: \.self) { level in
-                    levelCell(level)
+    /// У каждой десятки своя краска
+    private static func pigment(ofGroup index: Int) -> LuysPigment {
+        let all: [LuysPigment] = [.moss, .lapis, .garnet, .plum, .amber, .clay]
+        return all[index % all.count]
+    }
+
+    private func levelGrid(
+        title: String,
+        levels: ClosedRange<Int>,
+        pigment: LuysPigment,
+        stars: @escaping (Int) -> Int,
+        next: Int,
+        isLocked: @escaping (Int) -> Bool,
+        open: @escaping (Int) -> Void
+    ) -> some View {
+        let collected = levels.reduce(0) { $0 + stars($1) }
+        return VStack(alignment: .leading, spacing: 14) {
+            LuysSectionTitle(text: title, language: language, note: collected > 0 ? "★ \(collected)" : nil)
+                .padding(.horizontal, 6)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 14) {
+                ForEach(levels, id: \.self) { level in
+                    Button {
+                        open(level)
+                    } label: {
+                        PuzzleLevelArch(
+                            level: level,
+                            stars: stars(level),
+                            pigment: pigment,
+                            isNext: level == next,
+                            isLocked: isLocked(level)
+                        )
+                    }
+                    .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
                 }
             }
         }
     }
+}
 
-    private func levelCell(_ level: Int) -> some View {
-        let stars = store.stars(for: level)
-        let isLocked = !isOpen(level)
-        let isNext = level == store.nextLevel
-        return Button {
-            openLevel(level)
-        } label: {
-            VStack(spacing: 4) {
-                Text("\(level)")
-                    .font(PaperFont.font(size: 17, weight: .semibold).monospacedDigit())
-                    .foregroundColor(Paper.ink)
+/// Уровень: арка с номером и звёзды под ней
+private struct PuzzleLevelArch: View {
+    let level: Int
+    let stars: Int
+    let pigment: LuysPigment
+    let isNext: Bool
+    let isLocked: Bool
 
-                if isLocked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                } else {
-                    HStack(spacing: 1) {
-                        ForEach(1...3, id: \.self) { index in
-                            Image(systemName: index <= stars ? "star.fill" : "star")
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundColor(index <= stars ? Paper.gold : Paper.inkTertiary.opacity(0.6))
-                        }
-                    }
+    private var look: LuysNumberArch.Look {
+        if isLocked { return .locked }
+        if stars > 0 { return .done(pigment) }
+        return isNext ? .current : .empty
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            LuysNumberArch(text: "\(level)", look: look, width: 50)
+            HStack(spacing: 2) {
+                ForEach(1...3, id: \.self) { index in
+                    Image(systemName: index <= stars ? "star.fill" : "star")
+                        .font(.system(size: 9))
+                        .foregroundColor(index <= stars ? Paper.gold : Paper.inkTertiary.opacity(0.5))
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(stars > 0 ? Paper.gold.opacity(0.16) : Paper.sheet)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isNext && !isLocked ? Paper.gold : Paper.hairline, lineWidth: isNext && !isLocked ? 1.5 : 1)
-            )
-            .opacity(isLocked ? 0.6 : 1)
+            .opacity(isLocked ? 0 : 1)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(stars > 0 ? "\(level), ★ \(stars)" : "\(level)"))
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -1293,19 +1175,38 @@ struct VersePuzzlePlayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            LuysSheetBar(title: title, isBack: true, language: language, onClose: onExit)
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
+                VStack(spacing: 20) {
                     if let current = board {
                         content(for: current)
                     } else {
-                        emptyState
+                        LuysEmptyState(
+                            symbol: "puzzlepiece",
+                            pigment: .moss,
+                            title: language.pick(
+                                hy: "Այս հանելուկը հասանելի չէ։",
+                                ru: "Эта головоломка сейчас недоступна.",
+                                en: "This puzzle is not available right now."
+                            ),
+                            language: language
+                        )
+                        .padding(.top, 60)
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.top, 6)
+                .padding(.bottom, 20)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let current = board {
+                    LuysBottomBar {
+                        mainButton(for: current)
+                    }
+                }
             }
         }
         .onAppear {
@@ -1327,94 +1228,54 @@ struct VersePuzzlePlayView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Button {
-                Haptics.impact(.light)
-                onExit()
-            } label: {
-                Image(systemName: "chevron.left.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
-            }
-            .buttonStyle(ScaleButtonStyle())
-
-            Spacer()
-
-            Text(title)
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
-    }
-
-    private var emptyState: some View {
-        Text(language.pick(
-            hy: "Այս հանելուկը հասանելի չէ։",
-            ru: "Эта головоломка сейчас недоступна.",
-            en: "This puzzle is not available right now."
-        ))
-        .font(PaperFont.font(size: 15))
-        .foregroundColor(Paper.inkSecondary)
-        .multilineTextAlignment(.center)
-        .padding(.top, 40)
-    }
-
     // MARK: Содержимое
     @ViewBuilder
     private func content(for current: VersePuzzleBoard) -> some View {
-        statusLine(for: current)
-        answerArea(for: current)
-        if !current.attempts.isEmpty {
-            attemptsHistory(current.attempts)
-        }
         if current.isFinished {
-            finishCard(for: current)
+            finishHeader(for: current)
+            answerArea(for: current)
+            if !current.attempts.isEmpty {
+                attemptsHistory(current.attempts)
+            }
+            finishButtons(for: current)
         } else {
+            statusLine(for: current)
+            answerArea(for: current)
+            if !current.attempts.isEmpty {
+                attemptsHistory(current.attempts)
+            }
             trayArea(for: current)
-            checkButton(for: current)
         }
     }
 
     private func statusLine(for current: VersePuzzleBoard) -> some View {
-        HStack(spacing: 10) {
-            if !current.isFinished {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(language.pick(
                     hy: "Փորձ \(current.attempts.count + 1) / \(current.maxAttempts)",
                     ru: "Попытка \(current.attempts.count + 1) из \(current.maxAttempts)",
                     en: "Attempt \(current.attempts.count + 1) of \(current.maxAttempts)"
                 ))
-                .font(PaperFont.font(size: 13, weight: .semibold))
-                .foregroundColor(Paper.inkSecondary)
-            }
-
-            Spacer()
-
-            if !current.isFinished && current.hintLimit > 0 {
-                hintButton(for: current)
-            }
-
-            if case .daily = mode, store.streak > 0 {
-                HStack(spacing: 4) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Paper.gold)
+                .font(PaperFont.font(size: 15, weight: .medium))
+                .foregroundColor(Paper.ink)
+                if case .daily = mode, store.streak > 0 {
                     Text(language.pick(
                         hy: "Շարք՝ \(store.streak) օր",
                         ru: "Серия: \(store.streak) дн.",
                         en: "Streak: \(store.streak) days"
                     ))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.gold)
+                    .font(PaperFont.font(size: 13.5))
+                    .foregroundColor(Paper.inkSecondary)
                 }
             }
+
+            Spacer(minLength: 8)
+
+            if current.hintLimit > 0 {
+                hintButton(for: current)
+            }
         }
+        .padding(.horizontal, 6)
     }
 
     private func hintButton(for current: VersePuzzleBoard) -> some View {
@@ -1422,34 +1283,37 @@ struct VersePuzzlePlayView: View {
         return Button {
             useHint()
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 7) {
+                Image(systemName: "lightbulb")
+                    .font(.system(size: 14, weight: .medium))
                 Text(language.pick(
                     hy: "Հուշում · \(current.hintsLeft)",
                     ru: "Подсказка · \(current.hintsLeft)",
                     en: "Hint · \(current.hintsLeft)"
                 ))
-                .font(PaperFont.font(size: 13, weight: .semibold))
+                .font(PaperFont.font(size: 14, weight: .semibold))
             }
             .foregroundColor(enabled ? Paper.gold : Paper.inkTertiary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(Paper.gold.opacity(enabled ? 0.12 : 0.04)))
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .overlay(Capsule().strokeBorder(enabled ? Paper.gold.opacity(0.55) : Paper.hairline, lineWidth: 1))
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
         .disabled(!enabled)
     }
 
+    // MARK: Стих, который собирают
     private func answerArea(for current: VersePuzzleBoard) -> some View {
         FlowLayout(spacing: 8) {
             ForEach(current.slots.indices, id: \.self) { slot in
                 slotView(slot, in: current)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paperSheet(cornerRadius: 18)
+        .paperSheet(cornerRadius: 20)
     }
 
     @ViewBuilder
@@ -1459,7 +1323,7 @@ struct VersePuzzlePlayView: View {
             Button {
                 guard !isLocked, !current.isFinished else { return }
                 Haptics.impact(.light)
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                withAnimation(PaperMotion.animation(PaperMotion.press)) {
                     removeTile(at: slot)
                 }
             } label: {
@@ -1467,9 +1331,9 @@ struct VersePuzzlePlayView: View {
             }
             .buttonStyle(.plain)
         } else {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Paper.inkTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .frame(width: 40, height: 36)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Paper.inkTertiary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .frame(width: 44, height: 40)
         }
     }
 
@@ -1479,12 +1343,12 @@ struct VersePuzzlePlayView: View {
         let textColor: Color
         switch style {
         case .tray:
-            fill = Paper.gold.opacity(0.10)
-            border = Paper.gold.opacity(0.45)
+            fill = SanctuaryPalette.surfaceLit
+            border = SanctuaryPalette.border
             textColor = Paper.ink
         case .placed:
-            fill = Paper.gold.opacity(0.24)
-            border = Paper.gold
+            fill = Paper.gold.opacity(0.2)
+            border = Paper.gold.opacity(0.9)
             textColor = Paper.ink
         case .locked:
             fill = Paper.moss
@@ -1492,54 +1356,41 @@ struct VersePuzzlePlayView: View {
             textColor = Paper.onAccent
         }
         return Text(text)
-            .font(PaperFont.font(size: 15, weight: .medium))
+            .font(PaperFont.font(size: 16.5, weight: .medium))
             .foregroundColor(textColor)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fill))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(border, lineWidth: 1))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .frame(minHeight: 40)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: 1))
+            .contentShape(Rectangle())
     }
 
+    /// Прошлые попытки: какие места были верны
     private func attemptsHistory(_ attempts: [[Bool]]) -> some View {
         VStack(spacing: 6) {
             ForEach(attempts.indices, id: \.self) { row in
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     ForEach(attempts[row].indices, id: \.self) { column in
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(attempts[row][column] ? Paper.moss : Paper.inkTertiary.opacity(0.35))
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(attempts[row][column] ? Paper.moss : Paper.fillMuted)
                             .frame(width: 18, height: 18)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
     }
 
+    // MARK: Плитки на столе
     private func trayArea(for current: VersePuzzleBoard) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(language.pick(
-                hy: "Սեղմեք բառերը այն կարգով, որով դրանք գրված են համարում",
-                ru: "Нажимайте слова в том порядке, в каком они стоят в стихе",
-                en: "Tap the words in the order they appear in the verse"
-            ))
-            .font(PaperFont.font(size: 12, weight: .medium))
-            .foregroundColor(Paper.inkSecondary)
-
-            if mode.isLevel && current.hintLimit > 0 {
-                Text(language.pick(
-                    hy: "Յուրաքանչյուր հուշում հանում է մեկ աստղ",
-                    ru: "Каждая подсказка отнимает одну звезду",
-                    en: "Each hint costs one star"
-                ))
-                .font(PaperFont.font(size: 11, weight: .medium))
-                .foregroundColor(Paper.inkTertiary)
-            }
-
+        VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 8) {
                 ForEach(current.poolTiles, id: \.self) { tile in
                     Button {
                         Haptics.impact(.light)
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        withAnimation(PaperMotion.animation(PaperMotion.press)) {
                             placeTile(tile)
                         }
                     } label: {
@@ -1548,176 +1399,177 @@ struct VersePuzzlePlayView: View {
                     .buttonStyle(.plain)
                 }
             }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(language.pick(
+                    hy: "Սեղմեք բառերը այն կարգով, որով դրանք գրված են համարում",
+                    ru: "Нажимайте слова в том порядке, в каком они стоят в стихе",
+                    en: "Tap the words in the order they appear in the verse"
+                ))
+                if mode.isLevel && current.hintLimit > 0 {
+                    Text(language.pick(
+                        hy: "Յուրաքանչյուր հուշում հանում է մեկ աստղ",
+                        ru: "Каждая подсказка отнимает одну звезду",
+                        en: "Each hint costs one star"
+                    ))
+                }
+            }
+            .font(PaperFont.font(size: 13.5))
+            .foregroundColor(Paper.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func checkButton(for current: VersePuzzleBoard) -> some View {
-        Button {
-            submit()
-        } label: {
-            Text(language.pick(hy: "Ստուգել", ru: "Проверить", en: "Check"))
-                .font(PaperFont.font(size: 16, weight: .semibold))
-                .foregroundColor(Paper.onAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Paper.accentFill)
-                .cornerRadius(16)
-                .opacity(current.isFull ? 1 : 0.4)
+    // MARK: Главная кнопка внизу
+    /// Пока играют, «Проверить»; после партии то, что нужно дальше
+    @ViewBuilder
+    private func mainButton(for current: VersePuzzleBoard) -> some View {
+        if !current.isFinished {
+            Button(language.pick(hy: "Ստուգել", ru: "Проверить", en: "Check")) {
+                submit()
+            }
+            .buttonStyle(LuysButtonStyle())
+            .disabled(!current.isFull)
+        } else if let level = levelNumber {
+            if !current.isSolved {
+                Button(language.pick(hy: "Փորձել նորից", ru: "Попробовать снова", en: "Try again")) {
+                    restart()
+                }
+                .buttonStyle(LuysButtonStyle())
+            } else if hasNextLevel(after: level) {
+                Button(language.pick(hy: "Հաջորդ մակարդակ", ru: "Следующий уровень", en: "Next level")) {
+                    onNextLevel(level + 1)
+                }
+                .buttonStyle(LuysButtonStyle())
+            } else {
+                exitButton(kind: .primary)
+            }
+        } else {
+            ShareLink(item: shareText(for: current)) {
+                LuysButtonLabel(
+                    title: language.pick(hy: "Կիսվել արդյունքով", ru: "Поделиться результатом", en: "Share result"),
+                    symbol: "square.and.arrow.up"
+                )
+            }
+            .buttonStyle(LuysButtonStyle())
         }
-        .buttonStyle(ScaleButtonStyle())
-        .disabled(!current.isFull)
+    }
+
+    private func exitButton(kind: LuysButtonStyle.Kind) -> some View {
+        Button(language.pick(hy: "Մակարդակներին", ru: "К уровням", en: "All levels")) {
+            Haptics.impact(.light)
+            onExit()
+        }
+        .buttonStyle(LuysButtonStyle(kind: kind))
+    }
+
+    /// Номер уровня; у головоломки дня его нет
+    private var levelNumber: Int? {
+        switch mode {
+        case .daily: return nil
+        case .level(let number): return number
+        case .ai(let number): return number
+        }
     }
 
     // MARK: Итог
-    @ViewBuilder
-    private func finishCard(for current: VersePuzzleBoard) -> some View {
-        switch mode {
-        case .daily:
-            dailyFinishCard(for: current)
-        case .level(let number):
-            levelFinishCard(for: current, level: number)
-        case .ai(let number):
-            levelFinishCard(for: current, level: number)
-        }
-    }
-
-    private var verseBlock: some View {
-        Group {
-            if let verse {
-                VStack(spacing: 6) {
-                    Text("«\(verse.text(for: language))»")
-                        .font(PaperFont.font(size: 16))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                    Text(verse.reference(for: language))
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                }
-            }
-        }
-    }
-
-    private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(PaperFont.font(size: 16, weight: .semibold))
-                .foregroundColor(Paper.onAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(Paper.accentFill)
-                .cornerRadius(16)
-        }
-        .buttonStyle(ScaleButtonStyle())
-    }
-
-    private func secondaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(PaperFont.font(size: 15, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .paperField(cornerRadius: 16)
-        }
-        .buttonStyle(ScaleButtonStyle())
-    }
-
-    private func levelFinishCard(for current: VersePuzzleBoard, level: Int) -> some View {
-        let stars = current.stars
-        return VStack(spacing: 14) {
-            if current.isSolved {
-                HStack(spacing: 6) {
-                    ForEach(1...3, id: \.self) { index in
-                        Image(systemName: index <= stars ? "star.fill" : "star")
-                            .font(.system(size: 30))
-                            .foregroundColor(index <= stars ? Paper.gold : Paper.inkTertiary.opacity(0.5))
-                    }
-                }
-            } else {
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 34))
-                    .foregroundColor(Paper.gold)
-            }
-
-            Text(current.isSolved
-                 ? language.pick(
-                    hy: "Մակարդակն անցած է։ Փորձ՝ \(max(1, current.attempts.count))",
-                    ru: "Уровень пройден! Попыток: \(max(1, current.attempts.count))",
-                    en: "Level complete! Attempts: \(max(1, current.attempts.count))")
-                 : language.pick(
-                    hy: "Այս անգամ չստացվեց։ Ահա այդ համարը՝",
-                    ru: "Не вышло. Вот этот стих:",
-                    en: "Not this time. Here is the verse:"))
-                .font(PaperFont.font(size: 17, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .multilineTextAlignment(.center)
-
-            verseBlock
-
-            if current.isSolved {
-                if hasNextLevel(after: level) {
-                    primaryButton(language.pick(hy: "Հաջորդ մակարդակ", ru: "Следующий уровень", en: "Next level")) {
-                        onNextLevel(level + 1)
-                    }
-                }
-                secondaryButton(language.pick(hy: "Նորից խաղալ", ru: "Играть заново", en: "Play again")) {
-                    restart()
-                }
-            } else {
-                primaryButton(language.pick(hy: "Փորձել նորից", ru: "Попробовать снова", en: "Try again")) {
-                    restart()
-                }
-            }
-
-            secondaryButton(language.pick(hy: "Մակարդակներին", ru: "К уровням", en: "All levels")) {
-                onExit()
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 22)
-    }
-
-    private func dailyFinishCard(for current: VersePuzzleBoard) -> some View {
+    private func finishHeader(for current: VersePuzzleBoard) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: current.isSolved ? "checkmark.seal.fill" : "book.closed.fill")
-                .font(.system(size: 34))
-                .foregroundColor(current.isSolved ? Paper.moss : Paper.gold)
+            if mode.isLevel && current.isSolved {
+                starsRow(current.stars)
+            } else {
+                LuysIconNiche(
+                    symbol: current.isSolved ? "checkmark" : "book.closed",
+                    pigment: current.isSolved ? .moss : .lapis,
+                    width: 72
+                )
+            }
 
-            Text(dailyFinishTitle(for: current))
-                .font(PaperFont.font(size: 17, weight: .semibold))
+            Text(finishTitle(for: current))
+                .font(PaperFont.font(size: 20, weight: .semibold))
                 .foregroundColor(Paper.ink)
-                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
-            verseBlock
-
-            ShareLink(item: shareText(for: current)) {
-                HStack(spacing: 8) {
-                    Image(systemName: "square.and.arrow.up.fill")
-                        .foregroundColor(Paper.gold)
-                    Text(language.pick(hy: "Կիսվել արդյունքով", ru: "Поделиться результатом", en: "Share result"))
+            if let verse {
+                // Собранный стих уже стоит ниже целиком: здесь только откуда он
+                if current.isSolved {
+                    Text(verse.reference(for: language))
                         .font(PaperFont.font(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.ink)
+                        .foregroundColor(Paper.gold)
+                } else {
+                    VStack(spacing: 8) {
+                        Text("«\(verse.text(for: language))»")
+                            .font(PaperFont.font(size: 18))
+                            .foregroundColor(Paper.ink)
+                            .lineSpacing(AIChatText.spacing(18, line: 1.5, language: language))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verse.reference(for: language))
+                            .font(PaperFont.font(size: 15, weight: .semibold))
+                            .foregroundColor(Paper.gold)
+                    }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .paperField(cornerRadius: 16)
             }
-            .buttonStyle(ScaleButtonStyle())
-
-            secondaryButton(language.pick(hy: "Մակարդակներին", ru: "К уровням", en: "All levels")) {
-                onExit()
-            }
-
-            Text(language.pick(hy: "Նոր հանելուկը՝ վաղը", ru: "Новая головоломка завтра", en: "A new puzzle tomorrow"))
-                .font(PaperFont.font(size: 12, weight: .medium))
-                .foregroundColor(Paper.inkSecondary)
         }
-        .padding(20)
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 22)
+    }
+
+    /// Три звезды, средняя чуть выше и крупнее
+    private func starsRow(_ stars: Int) -> some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            ForEach(1...3, id: \.self) { index in
+                Image(systemName: index <= stars ? "star.fill" : "star")
+                    .font(.system(size: index == 2 ? 42 : 32, weight: .light))
+                    .foregroundColor(index <= stars ? Paper.goldFill : Paper.inkTertiary.opacity(0.6))
+                    .padding(.bottom, index == 2 ? 8 : 0)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("★ \(stars)"))
+    }
+
+    private func finishTitle(for current: VersePuzzleBoard) -> String {
+        guard mode.isLevel else { return dailyFinishTitle(for: current) }
+        if current.isSolved {
+            return language.pick(
+                hy: "Մակարդակն անցած է։ Փորձ՝ \(max(1, current.attempts.count))",
+                ru: "Уровень пройден! Попыток: \(max(1, current.attempts.count))",
+                en: "Level complete! Attempts: \(max(1, current.attempts.count))"
+            )
+        }
+        return language.pick(
+            hy: "Այս անգամ չստացվեց։ Ահա այդ համարը՝",
+            ru: "Не вышло. Вот этот стих:",
+            en: "Not this time. Here is the verse:"
+        )
+    }
+
+    /// Запасные кнопки под собранным стихом. Главная стоит внизу экрана
+    @ViewBuilder
+    private func finishButtons(for current: VersePuzzleBoard) -> some View {
+        if let level = levelNumber {
+            HStack(spacing: 12) {
+                if current.isSolved {
+                    Button(language.pick(hy: "Նորից խաղալ", ru: "Играть заново", en: "Play again")) {
+                        restart()
+                    }
+                    .buttonStyle(LuysButtonStyle(kind: .secondary))
+                }
+                // Если следующего уровня нет, «К уровням» уже стоит внизу главной кнопкой
+                if !current.isSolved || hasNextLevel(after: level) {
+                    exitButton(kind: .secondary)
+                }
+            }
+        } else {
+            VStack(spacing: 12) {
+                exitButton(kind: .secondary)
+                Text(language.pick(hy: "Նոր հանելուկը՝ վաղը", ru: "Новая головоломка завтра", en: "A new puzzle tomorrow"))
+                    .font(PaperFont.font(size: 14))
+                    .foregroundColor(Paper.inkSecondary)
+            }
+        }
     }
 
     private func dailyFinishTitle(for current: VersePuzzleBoard) -> String {

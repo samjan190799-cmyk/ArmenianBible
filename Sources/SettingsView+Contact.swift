@@ -57,39 +57,29 @@ enum AuthorContact: String, CaseIterable, Identifiable {
 }
 
 extension SettingsView {
+    /// Три кнопки в ряд сразу под подпиской: сюда пишут предложения и замечания
     var contactAuthorSection: some View {
         let language = selectedLanguage
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(language.pick(hy: "Կապ հեղինակի հետ", ru: "Связаться с автором", en: "Contact the author"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(primaryTextColor)
-                Text(language.pick(
-                    hy: "Գրեք առաջարկների, դիտողությունների կամ խնդիրների մասին. ես կարդում եմ ամեն նամակ։",
-                    ru: "Пишите с предложениями, замечаниями или если что-то не работает — я читаю каждое сообщение.",
-                    en: "Write with suggestions, complaints or if something doesn't work — I read every message."
-                ))
-                .font(PaperFont.font(size: 13))
-                .foregroundColor(Paper.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(spacing: 8) {
+        return LuysGroup(
+            title: language.pick(hy: "Կապ հեղինակի հետ", ru: "Связаться с автором", en: "Contact the author"),
+            text: language.pick(
+                hy: "Գրեք առաջարկների, դիտողությունների կամ խնդիրների մասին. ես կարդում եմ ամեն նամակ։",
+                ru: "Пишите с предложениями, замечаниями или если что-то не работает — я читаю каждое сообщение.",
+                en: "Write with suggestions, complaints or if something doesn't work — I read every message."
+            ),
+            language: language
+        ) {
+            HStack(spacing: 0) {
                 ForEach(AuthorContact.allCases) { contact in
-                    contactRow(contact)
+                    contactButton(contact)
                 }
             }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 14)
         }
-        .padding(18)
-        .background(aboutBlockBgColor)
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(aboutBlockBorderColor, lineWidth: 1)
-        )
     }
 
-    private func contactRow(_ contact: AuthorContact) -> some View {
+    private func contactButton(_ contact: AuthorContact) -> some View {
         Button {
             Haptics.impact(.light)
             Funnel.track("feature_used", ["feature": "contact_" + contact.rawValue])
@@ -97,41 +87,22 @@ extension SettingsView {
                 UIApplication.shared.open(url)
             }
         } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(contact.tint)
-                    Image(systemName: contact.symbol)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.onPigment)
-                }
-                .frame(width: 36, height: 36)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(contact.title)
-                        .font(PaperFont.font(size: 15, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    Text(contact.handle)
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-
-                Spacer(minLength: 8)
-
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
+            VStack(spacing: 8) {
+                Image(systemName: contact.symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(Paper.onPigment)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(contact.tint))
+                Text(contact.title)
+                    .font(PaperFont.font(size: 14, weight: .medium))
+                    .foregroundColor(Paper.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Paper.fillSubtle)
-            )
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
         .accessibilityLabel(Text("\(contact.title), \(contact.handle)"))
     }
 }

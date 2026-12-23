@@ -202,8 +202,7 @@ struct BibleWallpaperMakerView: View {
     @ObservedObject var manager = BibleManager.shared
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    
+
     @State private var selectedTheme: WallpaperTheme = .ararat
     /// Кадр выбранной темы (у каждой темы три фотографии)
     @State private var selectedPhoto: Int = 0
@@ -216,329 +215,41 @@ struct BibleWallpaperMakerView: View {
     @State private var isShowingPaywall = false
     @State private var isShowingAutomationSheet = false
     
+    private var language: AppLanguage { manager.appLanguage }
+
+    /// Тема открывается с подпиской, а её пока нет
+    private var isThemeLocked: Bool { selectedTheme.isPro && !subscriptionManager.isPremium }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 PaperBackground()
-                
+
                 VStack(spacing: 0) {
-                    // MARK: - Область Предпросмотра Обоев iPhone
-                    ZStack {
-                        // Карточка-телефон с соотношением сторон iPhone
-                        WallpaperCanvasView(
-                            verse: verse,
-                            theme: selectedTheme,
-                            fontDesign: selectedFont,
-                            decor: selectedDecor,
-                            language: selectedLanguage,
-                            showOverlay: showLockScreenOverlay,
-                            photoIndex: selectedPhoto
-                        )
-                        .frame(width: 220, height: 440)
-                        .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-                        // Смена кадра растворением, а не скачком
-                        .id("\(selectedTheme.rawValue)-\(selectedPhoto)")
-                        .transition(.opacity)
-                        .overlay(alignment: .bottomTrailing) {
-                            // Другой кадр этой же темы
-                            Button {
-                                triggerHaptic(.light)
-                                withAnimation(.easeInOut(duration: 0.45)) {
-                                    selectedPhoto = (selectedPhoto + 1) % selectedTheme.photoCount
-                                }
-                            } label: {
-                                Image(systemName: "photo.on.rectangle.angled")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .frame(width: 36, height: 36)
-                                    .background(Circle().fill(Color.black.opacity(0.45)))
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                            }
-                            .buttonStyle(ScaleButtonStyle())
-                            .offset(x: 14, y: -54)
-                            .accessibilityLabel(Text(ManuscriptText.pick(manager.appLanguage, hy: "Այլ լուսանկար", ru: "Другой кадр", en: "Another photo")))
-                        }
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 38, style: .continuous)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [Paper.fillMuted, Paper.fillMuted],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 2.5
-                                )
-                        )
-                        .shadow(color: selectedTheme.accentColor.opacity(0.25), radius: 24, x: 0, y: 12)
-                        .shadow(color: Paper.shadow, radius: 20, x: 0, y: 10)
-                        
-                        // Тост об успешном сохранении
-                        if showSaveSuccessToast {
-                            VStack {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .foregroundColor(Paper.moss)
-                                    Text("wallpaper_saved_success".localized(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 13, weight: .semibold))
-                                        .foregroundColor(Paper.ink)
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                                .background(Paper.sheet)
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Paper.hairline, lineWidth: 1))
-                                .shadow(radius: 10)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                                
-                                Spacer()
-                            }
-                            .padding(.top, 16)
-                        }
-                    }
-                    .frame(maxHeight: .infinity)
-                    .padding(.vertical, 12)
-                    
-                    // MARK: - Панель Настроек Обоев
-                    VStack(spacing: 16) {
-                        // 1. Селектор Темы / Фона
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("wallpaper_background_title".localized(for: manager.appLanguage))
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.inkSecondary)
-                                
-                                Spacer()
-                                
-                                // Тумблер предпросмотра часов LockScreen
-                                Button {
-                                    triggerHaptic(.light)
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showLockScreenOverlay.toggle()
-                                    }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: showLockScreenOverlay ? "clock.fill" : "clock")
-                                            .font(.system(size: 11))
-                                        Text("lockscreen_preview".localized(for: manager.appLanguage))
-                                            .font(PaperFont.font(size: 11, weight: .medium))
-                                    }
-                                    .foregroundColor(showLockScreenOverlay ? selectedTheme.accentColor : Paper.inkTertiary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Paper.fillSubtle)
-                                    .cornerRadius(10)
-                                }
-                            }
-                            .padding(.horizontal, 20)
-                            
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(WallpaperTheme.allCases) { theme in
-                                        let isPro = theme.isPro
-                                        Button {
-                                            triggerHaptic(.light)
-                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                                selectedTheme = theme
-                                            }
-                                        } label: {
-                                            VStack(spacing: 6) {
-                                                ZStack {
-                                                    // Кружок темы: её первая фотография (или прежний градиент, если кадра нет)
-                                                    if let chip = WallpaperPhotoStore.image(theme.photoName(at: 0), size: .chip) {
-                                                        Image(uiImage: chip)
-                                                            .resizable()
-                                                            .scaledToFill()
-                                                            .frame(width: 44, height: 44)
-                                                            .clipShape(Circle())
-                                                    } else {
-                                                        Circle()
-                                                            .fill(
-                                                                LinearGradient(
-                                                                    colors: theme.colors,
-                                                                    startPoint: .topLeading,
-                                                                    endPoint: .bottomTrailing
-                                                                )
-                                                            )
-                                                            .frame(width: 44, height: 44)
-                                                    }
-                                                    
-                                                    if selectedTheme == theme {
-                                                        Circle()
-                                                            .stroke(Paper.ink, lineWidth: 2)
-                                                            .frame(width: 50, height: 50)
-                                                    }
-                                                    
-                                                    if isPro && !subscriptionManager.isPremium {
-                                                        Image(systemName: "crown.fill")
-                                                            .font(.system(size: 10, weight: .semibold))
-                                                            .foregroundColor(Paper.gold)
-                                                            .padding(4)
-                                                            .background(Paper.gold.opacity(0.18))
-                                                            .clipShape(Circle())
-                                                            .offset(x: 16, y: -16)
-                                                    }
-                                                }
-                                                
-                                                Text(theme.title(for: manager.appLanguage))
-                                                    .font(PaperFont.font(size: 10, weight: selectedTheme == theme ? .semibold : .medium))
-                                                    .foregroundColor(selectedTheme == theme ? Paper.ink : Paper.inkSecondary)
-                                            }
-                                        }
-                                        .buttonStyle(ScaleButtonStyle())
-                                    }
-                                }
-                                .padding(.horizontal, 20)
-                            }
-                        }
-                        
-                        // 2. Селекторы: Шрифт, Декор и Язык
-                        HStack(spacing: 12) {
-                            // Шрифт
-                            Menu {
-                                ForEach(WallpaperFont.allCases) { font in
-                                    Button {
-                                        triggerHaptic(.light)
-                                        selectedFont = font
-                                    } label: {
-                                        Text(font.title(for: manager.appLanguage))
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "textformat")
-                                        .font(.system(size: 12))
-                                    Text(selectedFont.title(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 12, weight: .semibold))
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 9))
-                                }
-                                .foregroundColor(Paper.ink)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(Paper.fillSubtle)
-                                .cornerRadius(12)
-                            }
-                            
-                            // Декор
-                            Menu {
-                                ForEach(WallpaperDecor.allCases) { decor in
-                                    Button {
-                                        triggerHaptic(.light)
-                                        selectedDecor = decor
-                                    } label: {
-                                        Label {
-                                            Text(decor.title(for: manager.appLanguage))
-                                        } icon: {
-                                            Image(appSymbol: decor.icon, size: 17)
-                                        }
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(appSymbol: selectedDecor.icon, size: 12)
-                                        .font(.system(size: 12))
-                                    Text(selectedDecor.title(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 12, weight: .semibold))
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 9))
-                                }
-                                .foregroundColor(Paper.ink)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(Paper.fillSubtle)
-                                .cornerRadius(12)
-                            }
-                            
-                            // Язык стиха на обоях
-                            Menu {
-                                ForEach(AppLanguage.allCases) { lang in
-                                    Button {
-                                        triggerHaptic(.light)
-                                        selectedLanguage = lang
-                                    } label: {
-                                        Text(lang.displayName)
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "globe")
-                                        .font(.system(size: 12))
-                                    Text(selectedLanguage.displayName)
-                                        .font(PaperFont.font(size: 12, weight: .semibold))
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 9))
-                                }
-                                .foregroundColor(Paper.ink)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(Paper.fillSubtle)
-                                .cornerRadius(12)
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        
-                        // 3. Главная кнопка "Сохранить в Фотопленку"
-                        Button {
-                            triggerHaptic(.soft)
-                            saveWallpaperToPhotos()
-                        } label: {
-                            HStack(spacing: 10) {
-                                if isExporting {
-                                    ProgressView()
-                                        .tint(Paper.onAccent)
-                                } else {
-                                    Image(systemName: "arrow.down.to.line.circle.fill")
-                                        .font(.system(size: 18, weight: .semibold))
-                                    Text("save_wallpaper_button".localized(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 16, weight: .semibold))
-                                }
-                            }
-                            .foregroundColor(Paper.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 15)
-                            .background(Paper.ink)
-                            .cornerRadius(16)
-                        }
-                        .disabled(isExporting)
-                        .buttonStyle(ScaleButtonStyle())
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 16)
-                    }
-                    .padding(.top, 14)
-                    .background(
-                        ZStack {
-                            Paper.sheet
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                    )
+                    preview
+                    panel
                 }
             }
-            .navigationTitle("wallpaper_maker_title".localized(for: manager.appLanguage))
+            .navigationTitle("wallpaper_maker_title".localized(for: language))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                LuysCloseItem(language: language) {
+                    triggerHaptic(.light)
+                    dismiss()
+                }
+
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         triggerHaptic(.light)
                         isShowingAutomationSheet = true
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             Image(systemName: "clock.arrow.circlepath")
-                            Text("auto_wallpaper_nav_button".localized(for: manager.appLanguage))
-                                .font(PaperFont.font(size: 13, weight: .semibold))
+                                .font(.system(size: 14, weight: .medium))
+                            Text("auto_wallpaper_nav_button".localized(for: language))
+                                .font(PaperFont.font(size: 15, weight: .medium))
                         }
                         .foregroundColor(Paper.gold)
-                    }
-                }
-                
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(Paper.inkSecondary)
                     }
                 }
             }
@@ -553,7 +264,244 @@ struct BibleWallpaperMakerView: View {
             }
         }
     }
-    
+
+    // MARK: - Как это будет выглядеть на телефоне
+    /// Телефон занимает всё место над панелью: на маленьком экране он уменьшается целиком, вместе с текстом
+    private var preview: some View {
+        GeometryReader { geo in
+            let scale = max(0.5, min((geo.size.height - 28) / 440, (geo.size.width - 156) / 220, 1.2))
+            HStack(spacing: 4) {
+                Color.clear
+                    .frame(width: 72, height: 1)
+                phone
+                    .scaleEffect(scale)
+                    .frame(width: 220 * scale, height: 440 * scale)
+                VStack(spacing: 18) {
+                    previewButton(
+                        symbol: "photo.on.rectangle.angled",
+                        title: ManuscriptText.pick(language, hy: "Այլ լուսանկար", ru: "Другой кадр", en: "Another photo")
+                    ) {
+                        withAnimation(.easeInOut(duration: 0.45)) {
+                            selectedPhoto = (selectedPhoto + 1) % selectedTheme.photoCount
+                        }
+                    }
+                    previewButton(
+                        symbol: showLockScreenOverlay ? "clock.fill" : "clock",
+                        title: "lockscreen_preview".localized(for: language),
+                        isOn: showLockScreenOverlay
+                    ) {
+                        withAnimation(PaperMotion.animation(PaperMotion.swap)) {
+                            showLockScreenOverlay.toggle()
+                        }
+                    }
+                }
+                .frame(width: 72)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .luysToast(showSaveSuccessToast ? "wallpaper_saved_success".localized(for: language) : nil, bottom: 14)
+    }
+
+    private var phone: some View {
+        WallpaperCanvasView(
+            verse: verse,
+            theme: selectedTheme,
+            fontDesign: selectedFont,
+            decor: selectedDecor,
+            language: selectedLanguage,
+            showOverlay: showLockScreenOverlay,
+            photoIndex: selectedPhoto
+        )
+        .frame(width: 220, height: 440)
+        .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
+        // Смена кадра растворением, а не скачком
+        .id("\(selectedTheme.rawValue)-\(selectedPhoto)")
+        .transition(.opacity)
+        .overlay(
+            RoundedRectangle(cornerRadius: 38, style: .continuous)
+                .strokeBorder(SanctuaryPalette.border, lineWidth: 2)
+        )
+        .shadow(color: Paper.shadow, radius: 20, x: 0, y: 10)
+    }
+
+    private func previewButton(symbol: String, title: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
+        Button {
+            triggerHaptic(.light)
+            action()
+        } label: {
+            VStack(spacing: 5) {
+                LuysRoundIcon(symbol: symbol, color: isOn ? Paper.gold : Paper.inkSecondary)
+                Text(title)
+                    .font(PaperFont.font(size: 12.5))
+                    .foregroundColor(Paper.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: - Панель: фон, буквы, украшение, язык
+    private var panel: some View {
+        VStack(spacing: 16) {
+            LuysSectionTitle(text: "wallpaper_background_title".heading(for: language), language: language)
+                .padding(.horizontal, 20)
+                .padding(.bottom, -6)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(WallpaperTheme.allCases) { theme in
+                        themeButton(theme)
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+
+            HStack(spacing: 8) {
+                Menu {
+                    Picker("", selection: $selectedFont) {
+                        ForEach(WallpaperFont.allCases) { font in
+                            Text(font.title(for: language)).tag(font)
+                        }
+                    }
+                } label: {
+                    menuLabel(symbol: "textformat", title: selectedFont.title(for: language))
+                }
+
+                Menu {
+                    Picker("", selection: $selectedDecor) {
+                        ForEach(WallpaperDecor.allCases) { decor in
+                            Label {
+                                Text(decor.title(for: language))
+                            } icon: {
+                                Image(appSymbol: decor.icon, size: 17)
+                            }
+                            .tag(decor)
+                        }
+                    }
+                } label: {
+                    menuLabel(symbol: selectedDecor.icon, title: selectedDecor.title(for: language))
+                }
+
+                // Язык стиха на обоях
+                Menu {
+                    Picker("", selection: $selectedLanguage) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.displayName).tag(lang)
+                        }
+                    }
+                } label: {
+                    menuLabel(symbol: "globe", title: selectedLanguage.displayName)
+                }
+            }
+            .padding(.horizontal, 20)
+
+            Button {
+                triggerHaptic(.soft)
+                saveWallpaperToPhotos()
+            } label: {
+                LuysButtonLabel(
+                    title: "save_wallpaper_button".localized(for: language),
+                    symbol: isThemeLocked ? "lock" : "square.and.arrow.down",
+                    isBusy: isExporting
+                )
+            }
+            .buttonStyle(LuysButtonStyle())
+            .disabled(isExporting)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+        }
+        .padding(.top, 18)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            // Лист уходит под нижний край экрана, поэтому внизу скругления не видно
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(SanctuaryPalette.surface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .strokeBorder(SanctuaryPalette.border, lineWidth: 1)
+                )
+                .padding(.horizontal, -1)
+                .padding(.bottom, -80)
+        }
+    }
+
+    /// Тема показана своей фотографией в арке, как разделы на Главной
+    private func themeButton(_ theme: WallpaperTheme) -> some View {
+        let isSelected = selectedTheme == theme
+        let isLocked = theme.isPro && !subscriptionManager.isPremium
+        return Button {
+            Haptics.selection()
+            withAnimation(PaperMotion.animation(PaperMotion.swap)) {
+                selectedTheme = theme
+            }
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    if let chip = WallpaperPhotoStore.image(theme.photoName(at: 0), size: .chip) {
+                        Image(uiImage: chip)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        LinearGradient(colors: theme.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                }
+                .frame(width: 54, height: 64)
+                .clipShape(HomeNicheShape(inset: 1))
+                .overlay(
+                    HomeNicheShape(inset: 1)
+                        .stroke(isSelected ? Paper.goldFill : SanctuaryPalette.border, lineWidth: isSelected ? 2.5 : 1)
+                )
+                .overlay(alignment: .bottomTrailing) {
+                    if isLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundColor(Paper.onGold)
+                            .frame(width: 20, height: 20)
+                            .background(Circle().fill(Paper.goldFill))
+                            .offset(x: 4, y: 3)
+                    }
+                }
+
+                Text(theme.title(for: language))
+                    .font(PaperFont.font(size: 12.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundColor(isSelected ? Paper.ink : Paper.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: 66)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func menuLabel(symbol: String, title: String) -> some View {
+        HStack(spacing: 6) {
+            Image(appSymbol: symbol, size: 13)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(Paper.gold)
+            Text(title)
+                .font(PaperFont.font(size: 14, weight: .medium))
+                .foregroundColor(Paper.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(Paper.inkTertiary)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(Capsule().fill(Paper.fillSubtle))
+        .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+
     // MARK: - Рендеринг и Сохранение в Фотопленку
     @MainActor
     private func saveWallpaperToPhotos() {
@@ -613,9 +561,7 @@ struct BibleWallpaperMakerView: View {
                 if success {
                     Haptics.notify(.success)
                     
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                        self.showSaveSuccessToast = true
-                    }
+                    self.showSaveSuccessToast = true
                     
                     Funnel.track("feature_used", ["feature": "wallpaper"])
                     // Какую тему выбирают для обоев: wp_ararat, wp_tatev и т. д.
@@ -625,9 +571,7 @@ struct BibleWallpaperMakerView: View {
                     ReviewManager.shared.recordPositiveAction()
                     
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                        withAnimation(.easeOut(duration: 0.3)) {
-                            self.showSaveSuccessToast = false
-                        }
+                        self.showSaveSuccessToast = false
                     }
                 }
             }

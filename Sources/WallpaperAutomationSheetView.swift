@@ -26,6 +26,13 @@ enum WallpaperAutomationMode: Int, CaseIterable, Identifiable {
     }
 }
 
+extension WallpaperAutomationMode {
+    /// «По касанию», «По времени»: пояснение в скобках во вкладку не помещается
+    func shortTitle(for lang: AppLanguage) -> String {
+        title(for: lang).components(separatedBy: " (").first ?? title(for: lang)
+    }
+}
+
 // MARK: - Модальный экран настройки автоматической смены обоев
 struct WallpaperAutomationSheetView: View {
     @Environment(\.dismiss) private var dismiss
@@ -48,64 +55,60 @@ struct WallpaperAutomationSheetView: View {
         manager.appLanguage
     }
     
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
-    
     var body: some View {
         NavigationStack {
             ZStack {
                 PaperBackground()
-                
-                // Фоновые мягкие градиенты
-                Circle()
-                    .fill(Paper.gold.opacity(0.12))
-                    .frame(width: 320, height: 320)
-                    .blur(radius: 80)
-                    .offset(x: -100, y: -180)
-                
-                Circle()
-                    .fill(accentColor.opacity(0.12))
-                    .frame(width: 300, height: 300)
-                    .blur(radius: 80)
-                    .offset(x: 120, y: 150)
-                
+
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        // Верхняя плашка с иконкой
-                        headerIconView
-                        
-                        // Сегмент выбора режима: По касанию (Photo Shuffle) / По времени (Shortcuts)
-                        Picker("Automation Mode", selection: $selectedMode) {
-                            ForEach(WallpaperAutomationMode.allCases) { mode in
-                                Text(mode.title(for: language)).tag(mode)
-                            }
+                    VStack(spacing: 24) {
+                        VStack(spacing: 14) {
+                            LuysIconNiche(
+                                symbol: selectedMode == .photoShuffle ? "photo.on.rectangle" : "clock.arrow.circlepath",
+                                pigment: selectedMode == .photoShuffle ? .lapis : .plum,
+                                width: 92
+                            )
+                            LuysScreenTitle(
+                                title: selectedMode == .photoShuffle ? photoShuffleTitle : titleText,
+                                subtitle: selectedMode == .photoShuffle ? photoShuffleSubtitle : subtitleText,
+                                language: language
+                            )
                         }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal, 4)
-                        
+
+                        LuysTabs<WallpaperAutomationMode>(
+                            items: WallpaperAutomationMode.allCases.map { mode in
+                                LuysTabs<WallpaperAutomationMode>.Item(value: mode, title: mode.shortTitle(for: language))
+                            },
+                            selection: $selectedMode
+                        )
+                        .disabled(isGeneratingBatch)
+
                         if selectedMode == .photoShuffle {
-                            // РЕЖИМ 1: Системный Photo Shuffle (По касанию / Каждый час)
+                            // Системный Photo Shuffle: по касанию или каждый час
                             photoShuffleSection
                         } else {
-                            // РЕЖИМ 2: Автоматизация через Shortcuts (По расписанию)
+                            // Автоматизация через «Команды»: по расписанию
                             shortcutsSection
                         }
                     }
-                    .padding(20)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 20)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    LuysBottomBar {
+                        mainButton
+                    }
                 }
             }
+            .luysToast(showSampleSuccessToast ? sampleSavedText : nil, bottom: 96)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
+                LuysCloseItem(language: language) {
+                    triggerHaptic(.light)
+                    dismiss()
                 }
             }
             .sheet(isPresented: $isShowingPaywall) {
@@ -113,361 +116,148 @@ struct WallpaperAutomationSheetView: View {
             }
         }
     }
-    
-    // MARK: - Верхняя иконка и заголовки
-    private var headerIconView: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(Paper.goldFill)
-                    .frame(width: 72, height: 72)
-                    .shadow(color: Paper.shadow, radius: 16, y: 6)
-                
-                Image(systemName: selectedMode == .photoShuffle ? "sparkles.rectangle.stack.fill" : "photo.stack.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(Paper.onGold)
-            }
-            .padding(.top, 8)
-            
-            VStack(spacing: 6) {
-                Text(selectedMode == .photoShuffle ? photoShuffleTitle : titleText)
-                    .font(PaperFont.font(size: 22, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .multilineTextAlignment(.center)
-                
-                Text(selectedMode == .photoShuffle ? photoShuffleSubtitle : subtitleText)
-                    .font(PaperFont.font(size: 13.5))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10)
-            }
-        }
-    }
-    
-    // MARK: - Секция Photo Shuffle (По касанию / Каждый час)
-    private var photoShuffleSection: some View {
-        VStack(spacing: 16) {
-            // Выбор количества обоев
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(batchCountLabel)
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
-                    Text(batchCountBadge)
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                }
-                
-                HStack(spacing: 10) {
-                    ForEach([20, 30, 50], id: \.self) { count in
-                        Button {
-                            triggerHaptic(.light)
-                            selectedBatchCount = count
-                        } label: {
-                            Text("\(count) \(wallpapersSuffix)")
-                                .font(PaperFont.font(size: 13, weight: selectedBatchCount == count ? .semibold : .medium))
-                                .foregroundColor(selectedBatchCount == count ? Paper.onGold : Paper.ink)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(
-                                    selectedBatchCount == count ?
-                                        Paper.goldFill : Paper.fillMuted
-                                )
-                                .cornerRadius(10)
-                        }
-                        .disabled(isGeneratingBatch)
-                        .buttonStyle(ScaleButtonStyle())
-                    }
-                }
-                
-                Text(batchDescriptionText)
-                    .font(PaperFont.font(size: 12))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineSpacing(2)
-            }
-            .padding(16)
-            .background(Paper.fillSubtle)
-            .cornerRadius(18)
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Paper.hairline, lineWidth: 1))
-            
-            // Прогресс генерации
-            if isGeneratingBatch {
-                VStack(spacing: 10) {
-                    HStack {
-                        ProgressView()
-                            .tint(Paper.gold)
-                        Text("\(generatingProgressText): \(batchProgressCurrent) / \(batchProgressTotal)")
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        Spacer()
-                    }
-                    
-                    ProgressView(value: Double(batchProgressCurrent), total: Double(batchProgressTotal))
-                        .tint(Paper.gold)
-                }
-                .padding(16)
-                .background(Paper.scrim)
-                .cornerRadius(16)
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Paper.gold.opacity(0.3), lineWidth: 1))
-            }
-            
-            // Кнопка генерации альбома
+
+    // MARK: - Главная кнопка
+    @ViewBuilder
+    private var mainButton: some View {
+        if selectedMode == .photoShuffle {
             Button {
                 generateAlbumPack()
             } label: {
-                HStack(spacing: 8) {
-                    if isGeneratingBatch {
-                        ProgressView()
-                            .tint(Paper.onGold)
-                    } else {
-                        Image(systemName: "photo.badge.plus.fill")
-                            .font(.system(size: 17, weight: .semibold))
-                    }
-                    Text("\(generateBatchButtonText) (\(selectedBatchCount))")
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                }
-                .foregroundColor(Paper.onGold)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Paper.goldFill)
-                .cornerRadius(16)
-                .shadow(color: Paper.shadow, radius: 12, y: 4)
+                LuysButtonLabel(
+                    title: isGeneratingBatch
+                        ? "\(generatingProgressText): \(batchProgressCurrent) / \(batchProgressTotal)"
+                        : generateBatchButtonText,
+                    isBusy: isGeneratingBatch
+                )
+                .monospacedDigit()
             }
+            .buttonStyle(LuysButtonStyle())
             .disabled(isGeneratingBatch)
-            .buttonStyle(ScaleButtonStyle())
-            
-            // Сообщение об ошибке, если есть
-            if let err = batchErrorMessage {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundColor(Paper.cinnabar)
-                    Text(err)
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
-                }
-                .padding(12)
-                .background(Paper.cinnabar.opacity(0.15))
-                .cornerRadius(12)
-            }
-            
-            // Блок успеха и Инструкция по включению Photo Shuffle на экране блокировки
-            if showBatchSuccess {
-                VStack(spacing: 14) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(Paper.moss)
-                            .font(.system(size: 18, weight: .semibold))
-                        Text(batchSuccessMessage)
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        Spacer()
-                    }
-                    
-                    Divider().background(Paper.fillMuted)
-                    
-                    // Пошаговая инструкция для экрана блокировки iOS
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(howToEnableShuffleHeader)
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                            .foregroundColor(Paper.gold)
-                        
-                        shuffleStepRow(num: "1", text: shuffleStep1)
-                        shuffleStepRow(num: "2", text: shuffleStep2)
-                        shuffleStepRow(num: "3", text: shuffleStep3)
-                        shuffleStepRow(num: "4", text: shuffleStep4)
-                    }
-                    
-                    Button {
-                        triggerHaptic(.light)
-                        openPhotosApp()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "photo.on.rectangle.angled")
-                            Text(openPhotosAppText)
-                        }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Paper.fillMuted)
-                        .cornerRadius(10)
-                    }
-                }
-                .padding(16)
-                .background(Paper.moss.opacity(0.12))
-                .cornerRadius(18)
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Paper.moss.opacity(0.4), lineWidth: 1.2))
-            }
-        }
-    }
-    
-    // MARK: - Секция Shortcuts (По времени суток)
-    private var shortcutsSection: some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 14) {
-                stepRow(
-                    number: "1",
-                    title: step1Title,
-                    subtitle: step1Desc,
-                    icon: "clock.badge.checkmark.fill",
-                    color: Paper.gold
-                )
-                
-                stepRow(
-                    number: "2",
-                    title: step2Title,
-                    subtitle: step2Desc,
-                    icon: "wand.and.stars",
-                    color: Paper.lapis
-                )
-                
-                stepRow(
-                    number: "3",
-                    title: step3Title,
-                    subtitle: step3Desc,
-                    icon: "lock.iphone",
-                    color: Paper.moss
-                )
-            }
-            .padding(16)
-            .background(Paper.fillSubtle)
-            .cornerRadius(20)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Paper.hairline, lineWidth: 1)
-            )
-            
-            // Кнопка: Открыть Команды
+        } else {
             Button {
                 triggerHaptic(.soft)
                 openShortcutsApp()
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.up.forward.app.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(openShortcutsButtonText)
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                }
-                .foregroundColor(Paper.onGold)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Paper.goldFill)
-                .cornerRadius(16)
-                .shadow(color: Paper.shadow, radius: 12, y: 4)
+                LuysButtonLabel(title: openShortcutsButtonText, symbol: "arrow.up.forward.app")
             }
-            .buttonStyle(ScaleButtonStyle())
-            
-            // Кнопка: Проверить и сохранить образец в Фото
+            .buttonStyle(LuysButtonStyle())
+        }
+    }
+
+    // MARK: - Секция Photo Shuffle (По касанию / Каждый час)
+    private var photoShuffleSection: some View {
+        VStack(spacing: 24) {
+            LuysGroup(
+                title: batchCountLabel,
+                text: batchDescriptionText,
+                language: language,
+                isSheet: false
+            ) {
+                HStack(spacing: 8) {
+                    ForEach([20, 30, 50], id: \.self) { count in
+                        LuysChip(title: "\(count) \(wallpapersSuffix)", isSelected: selectedBatchCount == count) {
+                            selectedBatchCount = count
+                        }
+                    }
+                }
+                .disabled(isGeneratingBatch)
+            }
+
+            if isGeneratingBatch {
+                LuysProgressBar(fraction: Double(batchProgressCurrent) / Double(max(1, batchProgressTotal)), height: 5)
+            }
+
+            if let err = batchErrorMessage {
+                Text(err)
+                    .font(PaperFont.font(size: 14.5))
+                    .foregroundColor(Paper.cinnabar)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // Альбом готов: как включить его на экране блокировки
+            if showBatchSuccess {
+                HStack(spacing: 13) {
+                    LuysIconNiche(symbol: "checkmark", pigment: .moss)
+                    Text(batchSuccessMessage)
+                        .font(PaperFont.font(size: 16.5, weight: .medium))
+                        .foregroundColor(Paper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 6)
+
+                steps(
+                    title: howToEnableShuffleHeader,
+                    [(nil, shuffleStep1), (nil, shuffleStep2), (nil, shuffleStep3), (nil, shuffleStep4)]
+                )
+
+                Button(openPhotosAppText) {
+                    triggerHaptic(.light)
+                    openPhotosApp()
+                }
+                .buttonStyle(LuysButtonStyle(kind: .secondary))
+            }
+        }
+    }
+
+    // MARK: - Секция Shortcuts (По времени суток)
+    private var shortcutsSection: some View {
+        VStack(spacing: 18) {
+            steps(
+                title: nil,
+                [(step1Title, step1Desc), (step2Title, step2Desc), (step3Title, step3Desc)]
+            )
+
             Button {
                 triggerHaptic(.light)
                 generateAndSaveSample()
             } label: {
-                HStack(spacing: 6) {
-                    if isExportingSample {
-                        ProgressView()
-                            .tint(Paper.onAccent)
-                    } else {
-                        Image(systemName: "square.and.arrow.down")
-                            .font(.system(size: 14, weight: .semibold))
-                    }
-                    Text(testSampleButtonText)
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                }
-                .foregroundColor(Paper.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Paper.fillSubtle)
-                .cornerRadius(14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(Paper.hairline, lineWidth: 1)
-                )
+                LuysButtonLabel(title: testSampleButtonText, isBusy: isExportingSample)
             }
+            .buttonStyle(LuysButtonStyle(kind: .secondary))
             .disabled(isExportingSample)
-            .buttonStyle(ScaleButtonStyle())
-            
-            // Тост подтверждения образца
-            if showSampleSuccessToast {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(Paper.moss)
-                    Text(sampleSavedText)
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.page)
+        }
+    }
+
+    // MARK: - Шаги по порядку
+    private func steps(title: String?, _ items: [(title: String?, text: String)]) -> some View {
+        LuysGroup(title: title, language: language) {
+            ForEach(items.indices, id: \.self) { index in
+                stepRow(number: index + 1, title: items[index].title, text: items[index].text)
+                if index < items.count - 1 {
+                    LuysDivider(inset: 65)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(Paper.ink.opacity(0.92))
-                .cornerRadius(20)
-                .overlay(Capsule().stroke(Paper.moss.opacity(0.5), lineWidth: 1))
-                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
     }
-    
-    // MARK: - Ряд шага Photo Shuffle
-    @ViewBuilder
-    private func shuffleStepRow(num: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(num)
-                .font(PaperFont.font(size: 11, weight: .semibold))
-                .foregroundColor(Paper.onGold)
-                .frame(width: 20, height: 20)
-                .background(Paper.goldFill)
-                .clipShape(Circle())
-            
-            Text(text)
-                .font(PaperFont.font(size: 12.5))
-                .foregroundColor(Paper.ink)
-                .lineSpacing(2)
-        }
-    }
-    
-    // MARK: - Вспомогательный ряд шага Shortcuts
-    @ViewBuilder
-    private func stepRow(number: String, title: String, subtitle: String, icon: String, color: Color) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(color.opacity(0.18))
-                    .frame(width: 36, height: 36)
-                
-                Image(systemName: icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(color)
+
+    private func stepRow(number: Int, title: String?, text: String) -> some View {
+        HStack(alignment: .top, spacing: 13) {
+            LuysNiche(pigment: .lapis, width: 36) {
+                Text("\(number)")
+                    .font(PaperFont.font(size: 15, weight: .semibold))
             }
-            
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(stepPrefix(for: number))
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                        .foregroundColor(color)
-                    
+                if let title {
                     Text(title)
-                        .font(PaperFont.font(size: 14, weight: .semibold))
+                        .font(PaperFont.font(size: 16.5, weight: .medium))
                         .foregroundColor(Paper.ink)
                 }
-                
-                Text(subtitle)
-                    .font(PaperFont.font(size: 12.5))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineSpacing(2)
+                Text(text)
+                    .font(PaperFont.font(size: title == nil ? 16 : 14.5))
+                    .foregroundColor(title == nil ? Paper.ink : Paper.inkSecondary)
+                    .lineSpacing(AIChatText.spacing(title == nil ? 16 : 14.5, line: 1.4, language: language))
             }
-            
-            Spacer()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
-    
-    private func stepPrefix(for number: String) -> String {
-        switch language {
-        case .armenian: return "Քայլ \(number):"
-        case .russian: return "Шаг \(number):"
-        case .english: return "Step \(number):"
-        }
-    }
-    
+
     // MARK: - Действия
     private func generateAlbumPack() {
         guard !isGeneratingBatch else { return }
@@ -528,14 +318,10 @@ struct WallpaperAutomationSheetView: View {
             isExportingSample = false
             Haptics.notify(.success)
             
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                showSampleSuccessToast = true
-            }
+            showSampleSuccessToast = true
             
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            withAnimation {
-                showSampleSuccessToast = false
-            }
+            showSampleSuccessToast = false
         }
     }
     
@@ -568,14 +354,6 @@ struct WallpaperAutomationSheetView: View {
         }
     }
     
-    private var batchCountBadge: String {
-        switch language {
-        case .armenian: return "Առանց կրկնության"
-        case .russian: return "Без повторов"
-        case .english: return "No duplicates"
-        }
-    }
-    
     private var wallpapersSuffix: String {
         switch language {
         case .armenian: return "հատ"
@@ -586,9 +364,9 @@ struct WallpaperAutomationSheetView: View {
     
     private var batchDescriptionText: String {
         switch language {
-        case .armenian: return "Հավելվածը կստեղծի տարբեր գեղարվեստական ֆոներով (Արարատ, Տաթև, Խաչքար, Մագաղաթ և այլն) տողերի ալբոմ «Armenian Bible» անունով ձեր Լուսանկարներում:"
-        case .russian: return "Приложение создаст альбом «Armenian Bible» в Фото с разными стихами и уникальными фонами (Арарат, Татев, Хачкар, Пергамент, Вифлеем и др.):"
-        case .english: return "The app will generate an \"Armenian Bible\" album in your Photos with unique verses and backgrounds (Ararat, Tatev, Khachkar, Parchment, etc.):"
+        case .armenian: return "Հավելվածը կստեղծի տարբեր գեղարվեստական ֆոներով (Արարատ, Տաթև, Խաչքար, Մագաղաթ և այլն) տողերի ալբոմ «Armenian Bible» անունով ձեր Լուսանկարներում։"
+        case .russian: return "Приложение создаст альбом «Armenian Bible» в Фото с разными стихами и уникальными фонами (Арарат, Татев, Хачкар, Пергамент, Вифлеем и др.)."
+        case .english: return "The app will generate an \"Armenian Bible\" album in your Photos with unique verses and backgrounds (Ararat, Tatev, Khachkar, Parchment, etc.)."
         }
     }
     
@@ -618,9 +396,9 @@ struct WallpaperAutomationSheetView: View {
     
     private var howToEnableShuffleHeader: String {
         switch language {
-        case .armenian: return "Ինչպես միացնել հպումով փոփոխությունը."
-        case .russian: return "Как включить смену по касанию на iPhone:"
-        case .english: return "How to enable On Tap shuffle on iPhone:"
+        case .armenian: return "Ինչպես միացնել հպումով փոփոխությունը"
+        case .russian: return "Как включить смену по касанию на iPhone"
+        case .english: return "How to enable On Tap shuffle on iPhone"
         }
     }
     

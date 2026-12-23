@@ -343,10 +343,6 @@ struct BibleSingleChapterView: View {
                 chapter: chapter,
                 verse: v,
                 language: manager.appLanguage,
-                accentColor: accentColor,
-                cardBackgroundColor: Paper.sheet,
-                cardBorderColor: LinearGradient(colors: [Paper.hairline, Paper.hairline], startPoint: .top, endPoint: .bottom),
-                primaryTextColor: Paper.ink,
                 onPinToWidget: {
                     pinToWidget(verse: v)
                 },
@@ -363,28 +359,7 @@ struct BibleSingleChapterView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .overlay(
-            VStack {
-                if let msg = toastMessage {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(Paper.moss)
-                        Text(msg)
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                            .foregroundColor(Paper.page)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Paper.ink.opacity(0.92))
-                    .cornerRadius(20)
-                    .shadow(radius: 6)
-                    .padding(.top, 10)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                Spacer()
-            }
-            .animation(.easeInOut(duration: 0.3), value: toastMessage != nil)
-        )
+        .luysToast(toastMessage, bottom: 40)
     }
     
     /// Краски заставки и буквицы: свои у Нового Завета, у псалмов с книгами мудрости и у остального Ветхого Завета

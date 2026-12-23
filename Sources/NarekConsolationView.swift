@@ -57,16 +57,7 @@ struct NarekConsolationView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
-                }
+                LuysCloseItem(language: language) { dismiss() }
             }
         }
         .onAppear { Funnel.track("feature_used", ["feature": "consolation"]) }
@@ -81,46 +72,26 @@ struct NarekConsolationView: View {
 
     // MARK: Шапка
     private var header: some View {
-        VStack(spacing: 10) {
-            PaperOrnament(width: 44)
-            Text(language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"))
-                .font(PaperFont.font(size: 30, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Text(language.pick(
+        LuysScreenHeader(
+            art: .consolation,
+            title: language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"),
+            subtitle: language.pick(
                 hy: "Մեկ նախադասությամբ ասեք՝ ինչ կա սրտում: Հավելվածը կգտնի ձեզ համար աղոթք Գրիգոր Նարեկացու ոգով:",
                 ru: "Скажите одной фразой, что на сердце. Приложение найдёт для вас молитву в духе Григора Нарекаци.",
                 en: "Say in a single sentence what is on your heart. The app will find a prayer in the spirit of Grigor Narekatsi for you."
-            ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .lineSpacing(3)
-        }
-        .padding(.top, 4)
+            ),
+            language: language
+        )
     }
 
     // MARK: Состояния души
     private var moodChips: some View {
-        FlowLayout(spacing: 8) {
+        FlowLayout(spacing: 8, lineSpacing: 0) {
             ForEach(ConsolationTheme.allCases) { theme in
                 let isSelected = selectedThemes.contains(theme)
-                Button {
-                    Haptics.selection()
+                LuysChip(title: theme.title(for: language), symbol: theme.symbol, isSelected: isSelected) {
                     if isSelected { selectedThemes.remove(theme) } else { selectedThemes.insert(theme) }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: theme.symbol)
-                            .font(.system(size: 12))
-                        Text(theme.title(for: language))
-                            .font(PaperFont.font(size: 13, weight: .medium))
-                    }
-                    .foregroundColor(isSelected ? Paper.onAccent : Paper.ink)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Capsule().fill(isSelected ? Paper.terracotta : Paper.sheet))
-                    .overlay(Capsule().strokeBorder(isSelected ? Paper.cinnabar : Paper.hairline, lineWidth: 1))
                 }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,41 +99,35 @@ struct NarekConsolationView: View {
 
     private var inputField: some View {
         TextField(
-            language.pick(
+            "",
+            text: $text,
+            prompt: Text.fieldPrompt(language.pick(
                 hy: "Ինչ կա սրտում: Օրինակ՝ «Վախենում եմ մերձավորիս համար»",
                 ru: "Что на сердце? Например: «Мне страшно за близкого»",
                 en: "What is on your heart? For example: \"I am afraid for someone I love\""
-            ),
-            text: $text,
+            )),
             axis: .vertical
         )
         .lineLimit(2...5)
         .font(PaperFont.font(size: 16))
         .foregroundColor(Paper.ink)
-        .padding(14)
-        .paperField(cornerRadius: 14)
+        .padding(16)
+        .paperSheet(cornerRadius: 20)
         .focused($isTextFocused)
         .submitLabel(.done)
     }
 
     private var findButton: some View {
-        let canSearch = !selectedThemes.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return Button {
+        Button {
             search()
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "leaf")
-                Text(language.pick(hy: "Գտնել մխիթարանքի խոսք", ru: "Найти слово утешения", en: "Find a word of comfort"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-            }
-            .foregroundColor(Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.ink))
-            .opacity(canSearch ? 1 : 0.4)
+            LuysButtonLabel(
+                title: language.pick(hy: "Գտնել մխիթարանքի խոսք", ru: "Найти слово утешения", en: "Find a word of comfort"),
+                symbol: "leaf"
+            )
         }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
-        .disabled(!canSearch)
+        .buttonStyle(LuysButtonStyle())
+        .disabled(selectedThemes.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     // MARK: Бережное слово
@@ -172,7 +137,7 @@ struct NarekConsolationView: View {
                 Image(systemName: "heart")
                     .foregroundColor(Paper.cinnabar)
                 Text(language.pick(hy: "Դուք մենակ չեք", ru: "Вы не одни", en: "You are not alone"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
+                    .font(PaperFont.font(size: 17, weight: .semibold))
                     .foregroundColor(Paper.ink)
             }
             Text(language.pick(
@@ -180,53 +145,32 @@ struct NarekConsolationView: View {
                 ru: "Поговорите с близким человеком прямо сейчас. Если вам грозит опасность, позвоните в службу экстренной помощи: 112.",
                 en: "Please talk to someone close to you right now. If you are in danger, call your local emergency number (112 in Armenia and across Europe)."
             ))
-            .font(PaperFont.font(size: 14))
+            .font(PaperFont.font(size: 15))
             .foregroundColor(Paper.inkSecondary)
-            .lineSpacing(3)
+            .lineSpacing(AIChatText.spacing(15, line: 1.45, language: language))
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paperSheet(cornerRadius: 16)
+        .paperSheet(cornerRadius: 20)
     }
 
     // MARK: Дневной лимит
     private var limitCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "lock")
-                .font(.system(size: 22))
-                .foregroundColor(Paper.gold)
-            Text(language.pick(
+        LuysPremiumNote(
+            title: language.pick(
                 hy: "Այսօրվա անվճար խոսքը արդեն ստացել եք",
                 ru: "Бесплатное слово на сегодня уже получено",
                 en: "You have already received today's free word"
-            ))
-            .font(PaperFont.font(size: 16, weight: .semibold))
-            .foregroundColor(Paper.ink)
-            .multilineTextAlignment(.center)
-            Text(language.pick(
+            ),
+            text: language.pick(
                 hy: "Premium-ով՝ անսահմանափակ խոսքեր և այլ աղոթքներ:",
                 ru: "С Premium — без ограничений и с подбором других молитв.",
                 en: "With Premium: unlimited words and other prayers."
-            ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            Button {
-                Haptics.impact(.soft)
-                isShowingPaywall = true
-            } label: {
-                Text(language.pick(hy: "Բացել Premium", ru: "Открыть Premium", en: "Unlock Premium"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 11)
-                    .background(Capsule().fill(Paper.terracotta))
-            }
-            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+            ),
+            language: language
+        ) {
+            isShowingPaywall = true
         }
-        .padding(18)
-        .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 18)
     }
 
     private var footerNote: some View {
@@ -235,8 +179,8 @@ struct NarekConsolationView: View {
             ru: "Бесплатно — одно слово в день. Premium — без ограничений.",
             en: "Free: one word a day. Premium: unlimited."
         ))
-        .font(PaperFont.font(size: 12))
-        .foregroundColor(Paper.inkTertiary)
+        .font(PaperFont.font(size: 12.5))
+        .foregroundColor(Paper.inkSecondary)
         .multilineTextAlignment(.center)
     }
 
@@ -245,16 +189,13 @@ struct NarekConsolationView: View {
         let stanza = match.firstStanza(for: language)
         let rest = match.restOfText(for: language)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Text(language.pick(hy: "ԱՂՈԹՔ ՆԱՐԵԿԱՑՈՒ ՈԳՈՎ", ru: "МОЛИТВА В ДУХЕ НАРЕКАЦИ", en: "A PRAYER IN THE SPIRIT OF NAREKATSI"))
-                    .font(PaperFont.font(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-                    .tracking(1.4)
-                Spacer()
-            }
+            LuysSectionTitle(
+                text: language.pick(hy: "Աղոթք Նարեկացու ոգով", ru: "Молитва в духе Нарекаци", en: "A prayer in the spirit of Narekatsi"),
+                language: language
+            )
 
             Text(match.prayer.inspiredTitle(for: language))
-                .font(PaperFont.font(size: 19, weight: .semibold))
+                .font(PaperFont.font(size: 20, weight: .semibold))
                 .foregroundColor(Paper.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -265,9 +206,9 @@ struct NarekConsolationView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(Paper.gold.opacity(0.7))
-                        .frame(width: 2)
+                    Capsule()
+                        .fill(Paper.goldFill)
+                        .frame(width: 3)
                 }
 
             if !rest.isEmpty {
@@ -286,26 +227,26 @@ struct NarekConsolationView: View {
                     Text(showsFullText
                          ? language.pick(hy: "Թաքցնել", ru: "Свернуть", en: "Collapse")
                          : language.pick(hy: "Կարդալ ամբողջ աղոթքը", ru: "Читать молитву целиком", en: "Read the whole prayer"))
-                        .font(PaperFont.font(size: 14, weight: .medium))
+                        .font(PaperFont.font(size: 14.5, weight: .semibold))
                         .foregroundColor(Paper.gold)
+                        .frame(minHeight: 36)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
 
             if let aiWord {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(language.pick(hy: "ԽՈՍՔ ՁԵԶ ՀԱՄԱՐ", ru: "СЛОВО ДЛЯ ВАС", en: "A WORD FOR YOU"))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.inkTertiary)
-                        .tracking(1.2)
+                    LuysSectionTitle(text: language.pick(hy: "Խոսք ձեզ համար", ru: "Слово для вас", en: "A word for you"), language: language)
                     Text(aiWord)
-                        .font(PaperFont.font(size: 15))
+                        .font(PaperFont.font(size: 16))
                         .foregroundColor(Paper.ink)
                         .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(12)
+                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.fillSubtle))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.fillSubtle))
             }
 
             actionButtons(match)
@@ -317,35 +258,33 @@ struct NarekConsolationView: View {
 
     private func actionButtons(_ match: NarekMatch) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                resultButton(
-                    icon: "arrow.triangle.2.circlepath",
+            Button {
+                nextMatch()
+            } label: {
+                LuysButtonLabel(
                     title: language.pick(hy: "Այլ աղոթք", ru: "Другая молитва", en: "Another prayer"),
-                    isLocked: !isPremium,
-                    isProminent: true
-                ) {
-                    nextMatch()
-                }
+                    symbol: isPremium ? "arrow.triangle.2.circlepath" : "lock"
+                )
             }
-            HStack(spacing: 10) {
-                resultButton(
-                    icon: "scroll",
-                    title: language.pick(hy: "Ձեռագրի վրա", ru: "На рукопись", en: "To manuscript"),
-                    isLocked: false,
-                    isProminent: false
-                ) {
-                    openManuscript(match)
-                }
-                if hasAIKey {
-                    resultButton(
-                        icon: isAskingAI ? "hourglass" : "sparkles",
+            .buttonStyle(LuysButtonStyle())
+            Button {
+                openManuscript(match)
+            } label: {
+                LuysButtonLabel(title: language.pick(hy: "Ձեռագրի վրա", ru: "На рукопись", en: "To manuscript"), symbol: "scroll")
+            }
+            .buttonStyle(LuysButtonStyle(kind: .secondary))
+            if hasAIKey {
+                Button {
+                    askAI(match)
+                } label: {
+                    LuysButtonLabel(
                         title: language.pick(hy: "Անձնական խոսք", ru: "Личное слово", en: "Personal word"),
-                        isLocked: false,
-                        isProminent: false
-                    ) {
-                        askAI(match)
-                    }
+                        symbol: "sparkles",
+                        isBusy: isAskingAI
+                    )
                 }
+                .buttonStyle(LuysButtonStyle(kind: .secondary))
+                .disabled(isAskingAI)
             }
             if aiFailed {
                 Text(language.pick(
@@ -353,35 +292,12 @@ struct NarekConsolationView: View {
                     ru: "ИИ сейчас не ответил. Попробуйте позже.",
                     en: "The AI did not answer right now. Please try again later."
                 ))
-                .font(PaperFont.font(size: 12))
-                .foregroundColor(Paper.inkTertiary)
+                .font(PaperFont.font(size: 13))
+                .foregroundColor(Paper.inkSecondary)
+                .multilineTextAlignment(.center)
             }
         }
-    }
-
-    private func resultButton(icon: String, title: String, isLocked: Bool, isProminent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: isLocked ? "lock" : icon)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(title)
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundColor(isProminent ? Paper.onAccent : Paper.ink)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isProminent ? Paper.terracotta : Paper.fillSubtle)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isProminent ? Color.clear : Paper.hairline, lineWidth: 1)
-            )
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+        .padding(.top, 4)
     }
 
     // MARK: Логика

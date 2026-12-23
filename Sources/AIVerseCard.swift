@@ -27,9 +27,7 @@ struct AIVerseCard: View {
             .buttonStyle(.plain)
             .accessibilityHint(Text("open_in_bible".localized(for: language)))
 
-            Rectangle()
-                .fill(Paper.hairline)
-                .frame(height: 1)
+            LuysDivider()
                 .padding(.top, 13)
 
             HStack(spacing: 0) {
@@ -78,25 +76,10 @@ struct AIVerseCard: View {
 
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            AIVerseIcon(symbol: symbol, color: Paper.inkSecondary)
+            LuysCardIcon(symbol: symbol)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
         .accessibilityLabel(Text(label.localized(for: language)))
-    }
-}
-
-/// Значок под стихом: место под палец 44 pt в высоту
-private struct AIVerseIcon: View {
-    let symbol: String
-    let color: Color
-
-    var body: some View {
-        Image(systemName: symbol)
-            .symbolReplace()
-            .font(.system(size: 17, weight: .regular))
-            .foregroundColor(color)
-            .frame(width: 42, height: 48)
-            .contentShape(Rectangle())
     }
 }
 
@@ -114,7 +97,7 @@ private struct AIVerseHeart: View {
         Button {
             toggle(isSaved: isSaved)
         } label: {
-            AIVerseIcon(symbol: isSaved ? "heart.fill" : "heart", color: isSaved ? accentColor : Paper.inkSecondary)
+            LuysCardIcon(symbol: isSaved ? "heart.fill" : "heart", color: isSaved ? accentColor : Paper.inkSecondary)
                 .scaleEffect(isBouncing ? 1.3 : 1)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
@@ -155,9 +138,7 @@ struct AIVerseList: View {
         VStack(spacing: 0) {
             ForEach(verses) { verse in
                 if verse.id != verses.first?.id {
-                    Rectangle()
-                        .fill(Paper.hairline)
-                        .frame(height: 1)
+                    LuysDivider()
                 }
                 row(verse)
             }

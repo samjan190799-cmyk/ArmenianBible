@@ -18,9 +18,7 @@ struct AIMemoryView: View {
     /// Запись не поместилась
     @State private var isFull = false
 
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
+    private var language: AppLanguage { manager.appLanguage }
 
     private func t(_ key: String) -> String {
         key.localized(for: manager.appLanguage)
@@ -31,32 +29,52 @@ struct AIMemoryView: View {
             PaperBackground()
 
             VStack(spacing: 0) {
-                headerView
+                LuysSheetBar(title: "", language: language) {
+                    dismiss()
+                }
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        enabledCard
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 26) {
+                        VStack(spacing: 14) {
+                            LuysIconNiche(symbol: "brain.head.profile", pigment: .plum, width: 92)
+                            LuysScreenTitle(
+                                title: t("ai_memory_title"),
+                                subtitle: t("ai_memory_settings_desc"),
+                                language: language
+                            )
+                        }
+
+                        LuysGroup(language: language) {
+                            LuysToggleRow(
+                                symbol: "tray.and.arrow.down",
+                                pigment: .lapis,
+                                title: t("ai_memory_enabled"),
+                                caption: t("ai_memory_enabled_desc"),
+                                isOn: Binding(get: { memory.isEnabled }, set: { memory.setEnabled($0) })
+                            )
+                        }
 
                         if isFull {
-                            noteText(t("ai_memory_full"), color: Paper.cinnabar)
+                            note(t("ai_memory_full"), color: Paper.cinnabar)
                         }
 
                         rulesSection
                         factsSection
                         recallSection
 
-                        if !memory.items.isEmpty {
-                            forgetAllButton
+                        VStack(spacing: 6) {
+                            if !memory.items.isEmpty {
+                                forgetAllButton
+                            }
+                            note(t("ai_memory_footer"), color: Paper.inkSecondary)
                         }
-
-                        noteText(t("ai_memory_footer"), color: Paper.inkSecondary)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                    .padding(.bottom, 24)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .frame(maxWidth: 680)
         }
         .preferredColorScheme(manager.appearanceMode.colorScheme)
         .onAppear {
@@ -85,111 +103,48 @@ struct AIMemoryView: View {
 
     // MARK: - Части экрана
 
-    private var headerView: some View {
-        HStack(spacing: 12) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                    .padding(9)
-                    .background(Paper.sheet)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Paper.ink.opacity(0.08), lineWidth: 1))
-            }
-            .buttonStyle(ScaleButtonStyle())
-            .accessibilityLabel(Text(t("alert_cancel_button")))
-            Text(t("ai_memory_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 10)
-    }
-
-    private var enabledCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { memory.isEnabled }, set: { memory.setEnabled($0) })) {
-                Text(t("ai_memory_enabled"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-            }
-            .tint(accentColor)
-
-            noteText(t("ai_memory_enabled_desc"), color: Paper.inkSecondary)
-        }
-        .padding(14)
-        .paperSheet(cornerRadius: 14)
-    }
-
     private var rulesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionTitle(t("ai_memory_rules_title"))
-
-            let rules = memory.entries(of: .rule)
-            if rules.isEmpty {
-                noteText(t("ai_memory_rules_empty"), color: Paper.inkSecondary)
-            } else {
-                ForEach(rules) { item in
-                    itemRow(item)
-                }
-            }
-
+        LuysGroup(title: t("ai_memory_rules_title"), language: language) {
+            entries(of: .rule, emptyText: t("ai_memory_rules_empty"))
             addButton(.rule)
         }
     }
 
     private var factsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionTitle(t("ai_memory_facts_title"))
-
-            let facts = memory.entries(of: .fact)
+        LuysGroup(title: t("ai_memory_facts_title"), language: language) {
             if subscriptionManager.isPremium {
-                if facts.isEmpty {
-                    noteText(t("ai_memory_facts_empty"), color: Paper.inkSecondary)
-                }
-            } else {
-                premiumButton(t("ai_memory_premium_title"))
-                if !facts.isEmpty {
-                    noteText(t("ai_memory_premium_inactive"), color: Paper.inkSecondary)
-                }
-            }
-
-            // Записи остаются видны и без подписки, чтобы их можно было прочитать и удалить
-            ForEach(facts) { item in
-                itemRow(item)
-                    .opacity(subscriptionManager.isPremium ? 1 : 0.6)
-            }
-
-            if subscriptionManager.isPremium {
+                entries(of: .fact, emptyText: t("ai_memory_facts_empty"))
                 addButton(.fact)
+            } else {
+                premiumRow(
+                    t("ai_memory_premium_title"),
+                    caption: memory.entries(of: .fact).isEmpty ? nil : t("ai_memory_premium_inactive")
+                )
+                // Записи остаются видны и без подписки, чтобы их можно было прочитать и удалить
+                ForEach(memory.entries(of: .fact)) { item in
+                    LuysDivider(inset: 16)
+                    itemRow(item)
+                        .opacity(0.6)
+                }
             }
         }
     }
 
     /// Прошлые беседы: переключатель (по подписке). Включение спрашивает согласие
     private var recallSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionTitle(t("ai_recall_title"))
-
+        LuysGroup(title: t("ai_recall_title"), text: t("ai_recall_desc"), language: language) {
             if subscriptionManager.isPremium {
-                Toggle(isOn: Binding(get: { memory.recall == true }, set: { setRecall($0) })) {
-                    Text(t("ai_recall_toggle"))
-                        .font(PaperFont.font(size: 14, weight: .medium))
-                        .foregroundColor(Paper.ink)
-                }
-                .tint(accentColor)
+                LuysToggleRow(
+                    symbol: "clock.arrow.circlepath",
+                    pigment: .moss,
+                    title: t("ai_recall_toggle"),
+                    isOn: Binding(get: { memory.recall == true }, set: { setRecall($0) })
+                )
                 .disabled(!memory.isEnabled)
-                .padding(14)
-                .paperSheet(cornerRadius: 14)
+                .opacity(memory.isEnabled ? 1 : 0.55)
             } else {
-                premiumButton(t("ai_recall_premium"))
+                premiumRow(t("ai_recall_premium"))
             }
-
-            noteText(t("ai_recall_desc"), color: Paper.inkSecondary)
         }
     }
 
@@ -205,28 +160,37 @@ struct AIMemoryView: View {
         }
     }
 
-    private func premiumButton(_ title: String) -> some View {
+    /// Записи с линией под каждой, а пока их нет, подсказка, откуда они берутся
+    @ViewBuilder
+    private func entries(of kind: AIMemoryKind, emptyText: String) -> some View {
+        let items = memory.entries(of: kind)
+        if items.isEmpty {
+            Text(emptyText)
+                .font(PaperFont.font(size: 15))
+                .foregroundColor(Paper.inkSecondary)
+                .lineSpacing(AIChatText.spacing(15, line: 1.4, language: language))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+            LuysDivider(inset: 16)
+        }
+        ForEach(items) { item in
+            itemRow(item)
+            LuysDivider(inset: 16)
+        }
+    }
+
+    private func premiumRow(_ title: String, caption: String? = nil) -> some View {
         Button {
             Haptics.impact(.soft)
             isShowingPaywall = true
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Paper.gold)
-                Text(title)
-                    .font(PaperFont.font(size: 14, weight: .medium))
-                    .foregroundColor(Paper.ink)
-                    .multilineTextAlignment(.leading)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary.opacity(0.6))
+            LuysRow(title: title, caption: caption) {
+                LuysIconNiche(symbol: "crown", pigment: .garnet)
             }
-            .padding(14)
-            .paperField(cornerRadius: 14)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
     }
 
     private var forgetAllButton: some View {
@@ -234,61 +198,52 @@ struct AIMemoryView: View {
             Haptics.impact(.soft)
             isShowingForgetAll = true
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "trash")
-                    .font(.system(size: 12, weight: .semibold))
-                Text(t("ai_memory_forget_all"))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-            }
-            .foregroundColor(Paper.cinnabar)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(Paper.cinnabar.opacity(0.1))
-            .cornerRadius(10)
+            Text(t("ai_memory_forget_all"))
+                .font(PaperFont.font(size: 16, weight: .medium))
+                .foregroundColor(Paper.cinnabar)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(.plain)
     }
 
-    private func sectionTitle(_ title: String) -> some View {
-        Text(title)
-            .font(PaperFont.font(size: 14, weight: .semibold))
-            .foregroundColor(Paper.ink)
-    }
-
-    private func noteText(_ text: String, color: Color) -> some View {
+    private func note(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(PaperFont.font(size: 12))
+            .font(PaperFont.font(size: 13))
             .foregroundColor(color)
-            .lineSpacing(3)
+            .lineSpacing(AIChatText.spacing(13, line: 1.42, language: language))
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
     }
 
     private func itemRow(_ item: AIMemoryItem) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(spacing: 8) {
             Text(item.text)
-                .font(PaperFont.font(size: 14))
+                .font(PaperFont.font(size: 16))
                 .foregroundColor(Paper.ink)
+                .lineSpacing(AIChatText.spacing(16, line: 1.36, language: language))
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 Haptics.impact(.light)
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(PaperMotion.animation(PaperMotion.appear)) {
                     memory.remove(item.id)
                     isFull = false
                 }
             } label: {
                 Image(systemName: "trash")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15))
                     .foregroundColor(Paper.inkSecondary)
-                    .padding(8)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(ScaleButtonStyle())
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(t("ai_chat_delete")))
         }
-        .padding(.leading, 14)
+        .padding(.leading, 16)
         .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .paperSheet(cornerRadius: 12)
+        .padding(.vertical, 5)
     }
 
     private func addButton(_ kind: AIMemoryKind) -> some View {
@@ -296,19 +251,18 @@ struct AIMemoryView: View {
             Haptics.impact(.light)
             startAdding(kind)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 9) {
                 Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Text(t("ai_memory_add"))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
+                    .font(PaperFont.font(size: 16, weight: .semibold))
             }
-            .foregroundColor(accentColor)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(accentColor.opacity(0.12))
-            .cornerRadius(10)
+            .foregroundColor(Paper.gold)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+            .padding(.horizontal, 16)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
     }
 
     // MARK: - Действия
@@ -342,7 +296,6 @@ struct AIMemoryNoteView: View {
     let note: AIMemoryNote
     let messageID: UUID
     let language: AppLanguage
-    let accentColor: Color
     let onOpen: () -> Void
     let onPremium: () -> Void
     let onUndo: () -> Void
@@ -384,7 +337,7 @@ struct AIMemoryNoteView: View {
                         line("clock.arrow.circlepath", t("ai_recall_used"), color: Paper.inkSecondary)
                         ForEach(recalledTitles.indices, id: \.self) { index in
                             Text("• \(recalledTitles[index])")
-                                .font(PaperFont.font(size: 12))
+                                .font(PaperFont.font(size: 13.5))
                                 .foregroundColor(Paper.inkSecondary)
                                 .lineLimit(1)
                         }
@@ -399,24 +352,24 @@ struct AIMemoryNoteView: View {
 
                 if needsPremium {
                     Button(action: onPremium) {
-                        line("crown.fill", t("ai_memory_premium_title"), color: Paper.gold)
+                        line("crown", t("ai_memory_premium_title"), color: Paper.gold)
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    .buttonStyle(.plain)
                 }
                 if note.isFull {
                     Button(action: onOpen) {
-                        line("tray.full.fill", t("ai_memory_full"), color: Paper.cinnabar)
+                        line("tray.full", t("ai_memory_full"), color: Paper.cinnabar)
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    .buttonStyle(.plain)
                 }
                 if note.isDeclined {
-                    line("hand.raised.fill", t("ai_memory_not_saved"), color: Paper.inkSecondary)
+                    line("hand.raised", t("ai_memory_not_saved"), color: Paper.inkSecondary)
                 }
             }
-            .padding(10)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Paper.fillSubtle)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Paper.fillSubtle))
         }
     }
 
@@ -425,39 +378,40 @@ struct AIMemoryNoteView: View {
         if !saved.isEmpty {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 4) {
-                    line("checkmark.circle.fill", t("ai_memory_saved"), color: Paper.moss)
+                    line("checkmark", t("ai_memory_saved"), color: Paper.gold)
                     ForEach(saved) { item in
                         Text("• \(item.text)")
-                            .font(PaperFont.font(size: 12))
+                            .font(PaperFont.font(size: 13.5))
                             .foregroundColor(Paper.ink)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            .buttonStyle(ScaleButtonStyle())
+            .buttonStyle(.plain)
         }
         if note.removedCount > 0 {
-            line("minus.circle", String(format: t("ai_memory_forgot"), note.removedCount), color: Paper.inkSecondary)
+            line("minus", String(format: t("ai_memory_forgot"), note.removedCount), color: Paper.inkSecondary)
         }
         if !saved.isEmpty || memory.canRestore(messageID) {
             Button(action: onUndo) {
                 Text(t("ai_memory_undo"))
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(accentColor)
-                    .padding(.vertical, 2)
+                    .font(PaperFont.font(size: 14, weight: .semibold))
+                    .foregroundColor(Paper.gold)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(ScaleButtonStyle())
+            .buttonStyle(.plain)
         }
     }
 
     private func line(_ icon: String, _ text: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(color)
             Text(text)
-                .font(PaperFont.font(size: 12, weight: .semibold))
+                .font(PaperFont.font(size: 13.5, weight: .medium))
                 .foregroundColor(Paper.ink)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

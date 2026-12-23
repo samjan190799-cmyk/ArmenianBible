@@ -146,7 +146,6 @@ private struct AITopicsRow: View {
     let language: AppLanguage
     let onChoose: (AIChatTopic) -> Void
 
-    private static let niche = CGSize(width: 51, height: 60)
     private static let cellWidth: CGFloat = 84
 
     var body: some View {
@@ -176,16 +175,7 @@ private struct AITopicsRow: View {
 
     private func cell(_ topic: AIChatTopic) -> some View {
         VStack(spacing: 7) {
-            Canvas { context, size in
-                HomeNichePainter.drawSmall(pigment: topic.pigment, size: size, rim: 1.8, in: context)
-            }
-            .frame(width: Self.niche.width, height: Self.niche.height)
-            .overlay {
-                Image(systemName: topic.symbol)
-                    .font(.system(size: 21, weight: .regular))
-                    .foregroundColor(HomeNichePainter.gilt)
-                    .offset(y: 3)
-            }
+            LuysIconNiche(symbol: topic.symbol, pigment: topic.pigment, width: 51)
             Text(topic.title(for: language))
                 .font(PaperFont.font(size: 12, weight: .semibold))
                 .foregroundColor(Paper.ink)

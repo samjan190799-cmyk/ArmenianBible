@@ -154,7 +154,7 @@ struct AIGuideInputBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button(language.pick(hy: "Բացել", ru: "Открыть", en: "Open"), action: onOpenPaywall)
-                .buttonStyle(AIPillStyle())
+                .buttonStyle(LuysButtonStyle(isWide: false))
         }
         .padding(.vertical, 12)
         .padding(.leading, 17)

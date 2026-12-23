@@ -24,24 +24,13 @@ struct BibleSearchView: View {
     /// Текст стиха, к которому ведёт ссылка
     @State private var referencePreview = ""
 
-    @Environment(\.colorScheme) private var colorScheme
     @FocusState private var isSearchFieldFocused: Bool
 
     private var accentColor: Color {
         manager.accentTheme.color
     }
 
-    private var backgroundColor: Color {
-        Paper.page
-    }
-
-    private var cardBgColor: Color {
-        Paper.sheet
-    }
-
-    private var cardBorderColor: Color {
-        Paper.fillMuted
-    }
+    private var language: AppLanguage { manager.appLanguage }
 
     // MARK: - Переходы к месту
 
@@ -105,8 +94,10 @@ struct BibleSearchView: View {
                         targetVerse = verse
                     }
                 }
-                let count = "\(book.chaptersCount) \("chapters_count_label".localized(for: language))"
-                jumps.append(PlaceJump(id: "book\(id)", bookId: id, chapter: targetChapter, verse: targetVerse, title: title, detail: count))
+                jumps.append(PlaceJump(
+                    id: "book\(id)", bookId: id, chapter: targetChapter, verse: targetVerse,
+                    title: title, detail: LuysCount.chapters(book.chaptersCount, language)
+                ))
             }
             return jumps
         }
@@ -128,60 +119,34 @@ struct BibleSearchView: View {
                 PaperBackground()
 
                 VStack(spacing: 0) {
-                    // Строка ввода поиска
-                    HStack {
-                        HStack {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundColor(Paper.inkSecondary)
-
-                            TextField("search_placeholder".localized(for: manager.appLanguage), text: $searchQuery)
-                                .focused($isSearchFieldFocused)
-                                .textInputAutocapitalization(.never)
-                                .disableAutocorrection(true)
-                                .submitLabel(.search)
-                                .keyboardDismissToolbar()
-                                .onSubmit {
-                                    submitSearch()
-                                }
-
-                            if !searchQuery.isEmpty {
-                                Button {
-                                    searchQuery = ""
-                                    searchResults = []
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(Paper.inkSecondary)
-                                }
+                    LuysSearchField(text: $searchQuery, language: language) {
+                        TextField("", text: $searchQuery, prompt: Text.fieldPrompt("search_placeholder".localized(for: language)))
+                            .focused($isSearchFieldFocused)
+                            .textInputAutocapitalization(.never)
+                            .disableAutocorrection(true)
+                            .submitLabel(.search)
+                            .keyboardDismissToolbar()
+                            .onSubmit {
+                                submitSearch()
                             }
-                        }
-                        .padding(10)
-                        .paperField(cornerRadius: 12)
-
-                        Button {
-                            isPresented = false
-                        } label: {
-                            Text("search_cancel".localized(for: manager.appLanguage))
-                                .foregroundColor(accentColor)
-                                .font(PaperFont.font(size: 15, weight: .semibold))
-                        }
-                        .padding(.leading, 8)
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
 
-                    Divider()
-
-                    resultsContent
+                    ScrollView {
+                        resultsContent
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle("search_title".localized(for: manager.appLanguage))
+            .navigationTitle("search_title".localized(for: language))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    // Заглушка, чтобы скрыть стандартную кнопку назад
-                    EmptyView()
+                LuysCloseItem(language: language) {
+                    isPresented = false
                 }
             }
             .onChange(of: searchQuery) { newValue in
@@ -208,136 +173,128 @@ struct BibleSearchView: View {
         let jumps = placeJumps
         if jumps.isEmpty && searchResults.isEmpty {
             if isSearching {
-                VStack(spacing: 12) {
-                    Spacer()
-                    ProgressView()
-                        .tint(accentColor)
-                    Text("search_loading".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                    Spacer()
-                }
+                searchingRow
+                    .padding(.top, 60)
             } else {
-                VStack(spacing: 16) {
-                    Spacer()
-                    Image(systemName: "book.closed.fill")
-                        .font(.system(size: 48))
-                        .foregroundColor(accentColor.opacity(0.2))
-                    Text(searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 ? "search_no_results".localized(for: manager.appLanguage) : "search_instruction".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 14))
-                        .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                    Spacer()
-                }
+                emptyState
+                    .padding(.top, 36)
+                    .padding(.bottom, 24)
             }
         } else {
-            List {
+            LazyVStack(spacing: 10) {
                 if !jumps.isEmpty {
                     sectionLabel(showsBookSuggestions ? "search_section_books" : "search_section_go")
-                    ForEach(jumps) { jump in
-                        jumpRow(jump)
-                    }
+                    jumpsCard(jumps)
                 }
 
                 if isSearching {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                            .tint(accentColor)
-                        Text("search_loading".localized(for: manager.appLanguage))
-                            .font(PaperFont.font(size: 13))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    searchingRow
+                        .padding(.vertical, 12)
                 }
 
                 if !searchResults.isEmpty {
                     if !jumps.isEmpty {
                         sectionLabel("search_section_verses")
+                            .padding(.top, 12)
                     }
                     ForEach(searchResults) { result in
-                        verseRow(result)
+                        verseCard(result)
                     }
                 }
             }
-            .listStyle(.plain)
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 28)
+        }
+    }
+
+    private var searchingRow: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .tint(Paper.gold)
+            Text("search_loading".localized(for: language))
+                .font(PaperFont.font(size: 14))
+                .foregroundColor(Paper.inkSecondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Пока ничего не набрано: как искать и примеры, которые можно нажать
+    private var emptyState: some View {
+        let isNothingFound = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
+        return LuysEmptyState(
+            symbol: "magnifyingglass",
+            title: isNothingFound
+                ? "search_no_results".localized(for: language)
+                : language.pick(hy: "Գտեք համար կամ գլուխ", ru: "Найдите стих или главу", en: "Find a verse or a chapter"),
+            text: "search_instruction".localized(for: language),
+            language: language
+        ) {
+            HStack(spacing: 8) {
+                ForEach(queryExamples, id: \.self) { example in
+                    LuysChip(title: example, isSelected: false) {
+                        searchQuery = example
+                    }
+                }
+            }
+            .padding(.top, 16)
+        }
+    }
+
+    private var queryExamples: [String] {
+        switch language {
+        case .armenian: return ["Հովհ 3:16", "Ա Կոր 13", "հույս"]
+        case .russian: return ["Ин 3:16", "1 Кор 13", "надежда"]
+        case .english: return ["John 3:16", "1 Cor 13", "hope"]
         }
     }
 
     private func sectionLabel(_ key: String) -> some View {
-        Text(key.localized(for: manager.appLanguage))
-            .font(PaperFont.font(size: 12, weight: .semibold))
-            .foregroundColor(Paper.inkSecondary)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+        LuysSectionTitle(text: key.localized(for: language), language: language)
+            .padding(.horizontal, 6)
     }
 
-    private func jumpRow(_ jump: PlaceJump) -> some View {
-        Button {
-            openPlace(bookId: jump.bookId, chapter: jump.chapter, verse: jump.verse)
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: showsBookSuggestions ? "book.closed.fill" : "arrow.right.circle.fill")
-                    .font(.system(size: 20))
-                    .foregroundColor(accentColor)
-                    .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(jump.title)
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(accentColor)
-                        .multilineTextAlignment(.leading)
-
-                    if !jump.detail.isEmpty {
-                        Text(jump.detail)
-                            .font(PaperFont.font(size: 14))
-                            .foregroundColor(Paper.inkSecondary)
-                            .lineLimit(2)
-                            .lineSpacing(3)
-                            .multilineTextAlignment(.leading)
+    private func jumpsCard(_ jumps: [PlaceJump]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(jumps) { jump in
+                Button {
+                    openPlace(bookId: jump.bookId, chapter: jump.chapter, verse: jump.verse)
+                } label: {
+                    LuysRow(title: jump.title, caption: jump.detail) {
+                        LuysIconNiche(symbol: showsBookSuggestions ? "book.closed" : "book", pigment: LuysPigment(bookId: jump.bookId), width: 38)
                     }
+                    .lineLimit(3)
                 }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-                    .padding(.top, 5)
+                .buttonStyle(PaperRowButtonStyle())
+                if jump.id != jumps.last?.id {
+                    LuysDivider(inset: 67)
+                }
             }
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
         }
-        .listRowBackground(cardBgColor)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .paperSheet(cornerRadius: 20)
     }
 
-    private func verseRow(_ result: BibleSearchResult) -> some View {
+    private func verseCard(_ result: BibleSearchResult) -> some View {
         Button {
             openPlace(bookId: result.bookId, chapter: result.chapter, verse: result.verseNumber)
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(result.bookName)
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                        .foregroundColor(accentColor)
-                    Text("\(result.chapter):\(result.verseNumber)")
-                        .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundColor(Paper.inkSecondary)
-                }
-
+            VStack(alignment: .leading, spacing: 7) {
+                AIChatLink(title: "\(result.bookName) \(result.chapter):\(result.verseNumber)", size: 13.5, color: Paper.gold)
                 // Текст с подсветкой найденных слов
                 highlightedText(result.text)
-                    .font(PaperFont.font(size: 15))
+                    .font(PaperFont.font(size: 16))
                     .foregroundColor(Paper.ink)
-                    .lineLimit(3)
-                    .lineSpacing(4)
+                    .lineLimit(4)
+                    .lineSpacing(AIChatText.spacing(16, line: 1.45, language: language))
                     .multilineTextAlignment(.leading)
             }
-            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .contentShape(Rectangle())
         }
-        .listRowBackground(cardBgColor)
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
+        .paperSheet(cornerRadius: 18)
     }
 
     // MARK: - Поиск

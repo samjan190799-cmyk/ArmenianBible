@@ -115,7 +115,6 @@
 "ai_models_switched" = "%@: now using %@";
 "ai_models_key_rejected" = "%@: the API key was not accepted. Please check it above";
 "ai_models_none_worked" = "%@: none of the models respond with your key";
-"standby_preview_title" = "Interactive Widget Preview";
 
 /* Tabs */
 "tab_home" = "Home";
@@ -153,9 +152,7 @@
 "tab_bible" = "Bible";
 "testament_old" = "Old Testament";
 "testament_new" = "New Testament";
-"chapters_count_label" = "chapters";
 "search_placeholder" = "Words from a verse, or a reference (John 3:16)";
-"search_cancel" = "Cancel";
 "search_title" = "Bible Search";
 "search_loading" = "Searching...";
 "search_no_results" = "No results found";
@@ -190,7 +187,6 @@
 /* Favorites Tab */
 "tab_favorites" = "Favorites";
 "favorites_title" = "Favorite Quotes";
-"favorites_count_format" = "saved quotes";
 "favorites_empty_title" = "No favorite quotes yet";
 "favorites_empty_subtitle" = "Tap the heart icon on any verse to save it to this section.";
 "favorites_search_placeholder" = "Search in favorites...";
@@ -203,12 +199,10 @@
 "quiz_title" = "Bible Trivia Quiz";
 "quiz_card_subtitle" = "Test your knowledge of Holy Scriptures in an engaging quiz.";
 "quiz_button_start" = "Start Quiz";
-"quiz_start_title" = "Bible Trivia Quiz";
 "quiz_start_subtitle" = "Select a question category and test the depth of your knowledge.";
 "quiz_best_score" = "Your Best Score";
 "quiz_select_category" = "Question Category:";
 "quiz_questions_count" = "Questions per round:";
-"quiz_count_suffix" = "questions";
 "quiz_mode_title" = "Quiz Mode:";
 "quiz_mode_ai" = "AI Generation";
 "quiz_mode_classic" = "Classic (Offline)";
@@ -237,9 +231,9 @@
 "quiz_diff_medium" = "Medium";
 "quiz_diff_hard" = "Hard";
 "quiz_next_question" = "Next Question";
-"quiz_result_expert" = "Excellent Score! 🏆";
-"quiz_result_good" = "Good Score! 👍";
-"quiz_result_try_again" = "Keep Studying the Bible! 📖";
+"quiz_result_expert" = "Excellent score!";
+"quiz_result_good" = "Good score!";
+"quiz_result_try_again" = "Keep studying the Bible!";
 "quiz_result_subtitle" = "Keep exploring the Holy Scriptures every day!";
 "quiz_button_play_again" = "Play Again";
 "quiz_read_in_bible" = "Read in Bible";
@@ -248,7 +242,6 @@
 
 /* Achievements & Badges */
 "achievements_title" = "Achievements & Badges";
-"achievements_btn" = "badges";
 "your_rank" = "Your Spiritual Rank:";
 "unlocked_count" = "unlocked";
 "unlocked_status" = "Unlocked";
@@ -309,8 +302,6 @@
 "button_pause_audio" = "Pause";
 "narek_tab_text" = "Text";
 "narek_tab_audio" = "Audio Recording";
-"narek_playlist_title" = "📻 All 95 Chapters (Playlist)";
-"narek_prayers_count" = "95 chapters";
 "narek_loading_audio" = "• Loading audio...";
 "narek_saved_position_format" = "Saved position: %@ (Chapter %d)";
 "narek_continue_format" = "Continue: %@ (Chapter %d)";
@@ -357,12 +348,8 @@
 "church_fast_disclaimer" = "Fast days are compiled from published Armenian Church sources and have not been checked against an official calendar. Only days on which the sources agree are marked, so a day without a mark may still be a fast. Practice differs between parishes, so please check your parish calendar.";
 "church_readings_disclaimer" = "Feast readings are given for reference and may differ in your parish.";
 "prayer_title" = "Feast Prayer";
-"expand_details" = "More details";
-"collapse_details" = "Hide details";
 "sort_approaching" = "Approaching";
 "sort_chronological" = "Calendar Order";
-"feast_meaning_btn" = "Feast Meaning";
-"feast_meaning_title" = "Feast Meaning & Traditions";
 "feast_meaning_section_event" = "What We Celebrate";
 "feast_meaning_section_spiritual" = "Spiritual Significance";
 "feast_meaning_section_traditions" = "Church Traditions & Customs";
@@ -375,7 +362,6 @@
 
 
 /* Lock Screen & Widget Settings */
-"lockscreen_widget_section_title" = "Home Screen & Lock Screen Widgets";
 "lockscreen_widget_section_desc" = "Customize language, Bible translation, and verse style for Home Screen and Lock Screen:";
 "armenian_translation_title" = "Armenian Bible Translation";
 "edition_ararat_title" = "Ararat (Eastern Arm.)";
@@ -397,10 +383,7 @@
 "day_label" = "Day";
 "read_today_button" = "Read Today";
 "view_plan_button" = "View Plan";
-"all_categories" = "All";
 "days_suffix" = "days";
-"completed_label" = "completed";
-"progress_label" = "Progress";
 "start_plan_button" = "Start This Plan";
 "abandon_plan_button" = "Stop Plan";
 "reading_schedule_header" = "Daily Reading Schedule";

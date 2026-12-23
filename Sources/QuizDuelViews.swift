@@ -45,64 +45,118 @@ enum QuizDuelText {
     }
 }
 
+// MARK: - Счёт двоих
+/// Два числа рядом. У того, кто впереди, число золотое
+struct QuizDuelScores: View {
+    let mine: Int
+    let theirs: Int
+    let total: Int
+    let opponent: String
+    let language: AppLanguage
+
+    var body: some View {
+        HStack(spacing: 0) {
+            column(title: language.pick(hy: "Դուք", ru: "Вы", en: "You"), score: mine, isAhead: mine > theirs)
+            Rectangle()
+                .fill(Paper.hairline)
+                .frame(width: 1, height: 58)
+            column(title: opponent, score: theirs, isAhead: theirs > mine)
+        }
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity)
+        .paperSheet(cornerRadius: 20)
+    }
+
+    private func column(title: String, score: Int, isAhead: Bool) -> some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("\(score)")
+                    .font(PaperFont.font(size: 38, weight: .semibold).monospacedDigit())
+                    .foregroundColor(isAhead ? Paper.gold : Paper.ink)
+                Text("/ \(total)")
+                    .font(PaperFont.font(size: 16, weight: .medium).monospacedDigit())
+                    .foregroundColor(Paper.inkSecondary)
+            }
+            Text(title)
+                .font(PaperFont.font(size: 14.5))
+                .foregroundColor(Paper.inkSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// «Закрыть» под главной кнопкой
+struct QuizCloseLink: View {
+    let language: AppLanguage
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            action()
+        } label: {
+            Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close"))
+                .font(PaperFont.font(size: 15.5, weight: .medium))
+                .foregroundColor(Paper.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - Приглашение: друг бросил вызов
 struct QuizDuelInviteView: View {
     let duel: QuizDuel
     let language: AppLanguage
-    let accentColor: Color
-    let primaryTextColor: Color
     let onAccept: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 10)
-            Image(systemName: "flag.2.crossed.fill")
-                .font(.system(size: 46))
-                .foregroundColor(accentColor)
-            Text(language.pick(hy: "Մենամարտի հրավեր", ru: "Вызов на дуэль", en: "A duel challenge"))
-                .font(PaperFont.font(size: 22, weight: .semibold))
-                .foregroundColor(primaryTextColor)
-            Text(language.pick(
-                hy: "\(QuizDuelText.opponent(duel.a, language))-ը Ձեզ հրավիրում է Աստվածաշնչի վիկտորինայի",
-                ru: "\(QuizDuelText.opponent(duel.a, language)) вызывает вас на библейскую викторину",
-                en: "\(QuizDuelText.opponent(duel.a, language)) challenges you to a Bible quiz"
-            ))
-            .font(PaperFont.font(size: 15))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 28)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 24) {
+                LuysIconNiche(symbol: "flag.2.crossed", pigment: .garnet, width: 92)
 
-            VStack(spacing: 6) {
-                Text("\(duel.r ?? 0) / \(duel.n)")
-                    .font(PaperFont.font(size: 34, weight: .semibold).monospacedDigit())
-                    .foregroundColor(Paper.gold)
-                Text(language.pick(hy: "Մրցակցի արդյունքը", ru: "Счёт соперника", en: "Opponent's score"))
-                    .font(PaperFont.font(size: 12))
-                    .foregroundColor(Paper.inkSecondary)
-                Text(QuizDuelText.categoryLine(duel, language))
-                    .font(PaperFont.font(size: 12, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 16)
-            .padding(.horizontal, 20)
+                LuysScreenTitle(
+                    title: language.pick(hy: "Մենամարտի հրավեր", ru: "Вызов на дуэль", en: "A duel challenge"),
+                    subtitle: language.pick(
+                        hy: "\(QuizDuelText.opponent(duel.a, language))-ը Ձեզ հրավիրում է Աստվածաշնչի վիկտորինայի",
+                        ru: "\(QuizDuelText.opponent(duel.a, language)) вызывает вас на библейскую викторину",
+                        en: "\(QuizDuelText.opponent(duel.a, language)) challenges you to a Bible quiz"
+                    ),
+                    language: language
+                )
 
-            Button {
-                Haptics.impact(.soft)
-                onAccept()
-            } label: {
-                Text(language.pick(hy: "Ընդունել հրավերը", ru: "Принять вызов", en: "Accept the challenge"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(Paper.accentFill)
-                    .cornerRadius(16)
+                VStack(spacing: 5) {
+                    Text("\(duel.r ?? 0) / \(duel.n)")
+                        .font(PaperFont.font(size: 38, weight: .semibold).monospacedDigit())
+                        .foregroundColor(Paper.gold)
+                    Text(language.pick(hy: "Մրցակցի արդյունքը", ru: "Счёт соперника", en: "Opponent's score"))
+                        .font(PaperFont.font(size: 15, weight: .medium))
+                        .foregroundColor(Paper.ink)
+                    Text(QuizDuelText.categoryLine(duel, language))
+                        .font(PaperFont.font(size: 13.5))
+                        .foregroundColor(Paper.inkSecondary)
+                }
+                .multilineTextAlignment(.center)
+                .padding(20)
+                .frame(maxWidth: .infinity)
+                .paperSheet(cornerRadius: 20)
+                .accessibilityElement(children: .combine)
             }
-            .buttonStyle(ScaleButtonStyle())
             .padding(.horizontal, 20)
-            Spacer()
+            .padding(.bottom, 20)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            LuysBottomBar {
+                Button(language.pick(hy: "Ընդունել հրավերը", ru: "Принять вызов", en: "Accept the challenge")) {
+                    Haptics.impact(.soft)
+                    onAccept()
+                }
+                .buttonStyle(LuysButtonStyle())
+            }
         }
     }
 }
@@ -115,8 +169,6 @@ struct QuizDuelFinishView: View {
     let isResponder: Bool
     let myScore: Int
     let language: AppLanguage
-    let accentColor: Color
-    let primaryTextColor: Color
     /// Готовая дуэль со счётом игрока: из неё делается ссылка для отправки
     let onShare: (QuizDuel) -> Void
     let onRematch: () -> Void
@@ -138,90 +190,74 @@ struct QuizDuelFinishView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 16) {
-                Image(systemName: "flag.checkered")
-                    .font(.system(size: 42))
-                    .foregroundColor(accentColor)
-                    .padding(.top, 8)
-                Text("\(myScore) / \(duel.n)")
-                    .font(PaperFont.font(size: 44, weight: .semibold).monospacedDigit())
-                    .foregroundColor(primaryTextColor)
-
+            VStack(spacing: 24) {
                 if isResponder, let theirs = duel.r {
-                    VStack(spacing: 6) {
-                        Text(QuizDuelText.verdict(mine: myScore, theirs: theirs, language))
-                            .font(PaperFont.font(size: 18, weight: .semibold))
-                            .foregroundColor(Paper.gold)
-                        Text("\(QuizDuelText.opponent(duel.a, language)): \(theirs) / \(duel.n)")
-                            .font(PaperFont.font(size: 14))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
-                    .paperSheet(cornerRadius: 16)
+                    LuysIconNiche(symbol: "flag.checkered", pigment: .garnet, width: 92)
+                    LuysScreenTitle(
+                        title: QuizDuelText.verdict(mine: myScore, theirs: theirs, language),
+                        subtitle: QuizDuelText.categoryLine(duel, language),
+                        language: language
+                    )
+                    QuizDuelScores(
+                        mine: myScore,
+                        theirs: theirs,
+                        total: duel.n,
+                        opponent: QuizDuelText.opponent(duel.a, language),
+                        language: language
+                    )
                 } else {
+                    QuizScoreNiche(score: myScore, total: duel.n)
                     Text(language.pick(
                         hy: "Ուղարկեք մարտահրավերը ընկերոջը. նա կխաղա նույն հարցերը:",
                         ru: "Отправьте вызов другу: он сыграет те же вопросы.",
                         en: "Send the challenge to a friend: they will play the same questions."
                     ))
-                    .font(PaperFont.font(size: 14))
+                    .font(PaperFont.font(size: 16))
                     .foregroundColor(Paper.inkSecondary)
+                    .lineSpacing(AIChatText.spacing(16, line: 1.42, language: language))
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 320)
                 }
 
                 TextField(
-                    language.pick(hy: "Ձեր անունը (ստորագրության համար)", ru: "Ваше имя (для подписи)", en: "Your name (as a signature)"),
-                    text: $name
+                    "",
+                    text: $name,
+                    prompt: Text.fieldPrompt(language.pick(
+                        hy: "Ձեր անունը (ստորագրության համար)",
+                        ru: "Ваше имя (для подписи)",
+                        en: "Your name (as a signature)"
+                    ))
                 )
-                .font(PaperFont.font(size: 15))
-                .foregroundColor(primaryTextColor)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .paperField(cornerRadius: 12)
+                .submitLabel(.done)
+                .luysField()
 
-                Button {
-                    Haptics.impact(.soft)
-                    onShare(sharedDuel())
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 15, weight: .semibold))
-                        Text(isResponder
-                             ? language.pick(hy: "Ուղարկել արդյունքը", ru: "Отправить результат", en: "Send the result")
-                             : language.pick(hy: "Ուղարկել մարտահրավերը", ru: "Отправить вызов", en: "Send the challenge"))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(Paper.accentFill)
-                    .cornerRadius(16)
-                }
-                .buttonStyle(ScaleButtonStyle())
-
-                if isResponder {
+                VStack(spacing: 12) {
                     Button {
-                        onRematch()
+                        Haptics.impact(.soft)
+                        onShare(sharedDuel())
                     } label: {
-                        Text(language.pick(hy: "Ռեվանշ", ru: "Реванш", en: "Rematch"))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
-                            .foregroundColor(accentColor)
+                        LuysButtonLabel(
+                            title: isResponder
+                                ? language.pick(hy: "Ուղարկել արդյունքը", ru: "Отправить результат", en: "Send the result")
+                                : language.pick(hy: "Ուղարկել մարտահրավերը", ru: "Отправить вызов", en: "Send the challenge"),
+                            symbol: "square.and.arrow.up"
+                        )
                     }
-                    .padding(.top, 2)
-                }
+                    .buttonStyle(LuysButtonStyle())
 
-                Button {
-                    onClose()
-                } label: {
-                    Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close"))
-                        .font(PaperFont.font(size: 14, weight: .medium))
-                        .foregroundColor(Paper.inkSecondary)
+                    if isResponder {
+                        Button(language.pick(hy: "Ռեվանշ", ru: "Реванш", en: "Rematch")) {
+                            onRematch()
+                        }
+                        .buttonStyle(LuysButtonStyle(kind: .secondary))
+                    }
+
+                    QuizCloseLink(language: language, action: onClose)
                 }
-                .padding(.bottom, 24)
             }
             .padding(.horizontal, 20)
+            .padding(.bottom, 24)
         }
     }
 }
@@ -230,72 +266,42 @@ struct QuizDuelFinishView: View {
 struct QuizDuelResultView: View {
     let duel: QuizDuel
     let language: AppLanguage
-    let accentColor: Color
-    let primaryTextColor: Color
     let onRematch: () -> Void
     let onClose: () -> Void
 
     var body: some View {
         let mine = duel.r ?? 0
         let theirs = duel.q ?? 0
-        return VStack(spacing: 18) {
-            Spacer(minLength: 10)
-            Image(systemName: "trophy.fill")
-                .font(.system(size: 46))
-                .foregroundColor(accentColor)
-            Text(language.pick(hy: "Մենամարտի արդյունքը", ru: "Итог дуэли", en: "Duel result"))
-                .font(PaperFont.font(size: 22, weight: .semibold))
-                .foregroundColor(primaryTextColor)
-            Text(QuizDuelText.verdict(mine: mine, theirs: theirs, language))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.gold)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 24) {
+                LuysIconNiche(symbol: "trophy", pigment: .amber, width: 92)
 
-            HStack(spacing: 24) {
-                scoreColumn(title: language.pick(hy: "Դուք", ru: "Вы", en: "You"), score: mine)
-                Text(":")
-                    .font(PaperFont.font(size: 30, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                scoreColumn(title: QuizDuelText.opponent(duel.b, language), score: theirs)
+                LuysScreenTitle(
+                    title: QuizDuelText.verdict(mine: mine, theirs: theirs, language),
+                    subtitle: language.pick(hy: "Մենամարտի արդյունքը", ru: "Итог дуэли", en: "Duel result")
+                        + " · " + QuizDuelText.categoryLine(duel, language),
+                    language: language
+                )
+
+                QuizDuelScores(
+                    mine: mine,
+                    theirs: theirs,
+                    total: duel.n,
+                    opponent: QuizDuelText.opponent(duel.b, language),
+                    language: language
+                )
+
+                VStack(spacing: 12) {
+                    Button(language.pick(hy: "Ռեվանշ", ru: "Реванш", en: "Rematch")) {
+                        onRematch()
+                    }
+                    .buttonStyle(LuysButtonStyle())
+
+                    QuizCloseLink(language: language, action: onClose)
+                }
             }
-            .padding(18)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 16)
             .padding(.horizontal, 20)
-
-            Button {
-                onRematch()
-            } label: {
-                Text(language.pick(hy: "Ռեվանշ", ru: "Реванш", en: "Rematch"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(Paper.accentFill)
-                    .cornerRadius(16)
-            }
-            .buttonStyle(ScaleButtonStyle())
-            .padding(.horizontal, 20)
-
-            Button {
-                onClose()
-            } label: {
-                Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close"))
-                    .font(PaperFont.font(size: 14, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-            }
-            Spacer()
-        }
-    }
-
-    private func scoreColumn(title: String, score: Int) -> some View {
-        VStack(spacing: 4) {
-            Text("\(score) / \(duel.n)")
-                .font(PaperFont.font(size: 30, weight: .semibold).monospacedDigit())
-                .foregroundColor(primaryTextColor)
-            Text(title)
-                .font(PaperFont.font(size: 12))
-                .foregroundColor(Paper.inkSecondary)
-                .lineLimit(1)
+            .padding(.bottom, 24)
         }
     }
 }

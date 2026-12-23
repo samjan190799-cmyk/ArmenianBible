@@ -444,66 +444,9 @@ enum HomeTileArtParser {
     }
 }
 
-// MARK: - Подложка плиток в светлой теме
-/// Пергамент с золотой рамкой вместо ночной подложки (в тёмной теме плитки остаются ночными)
-enum HomeTileParchment {
-    static var ground: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color(.sRGB, red: 0xEA / 255.0, green: 0xDA / 255.0, blue: 0xB8 / 255.0, opacity: 1),
-                Color(.sRGB, red: 0xD6 / 255.0, green: 0xBE / 255.0, blue: 0x8E / 255.0, opacity: 1)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    static var border: Color {
-        Color(.sRGB, red: 0x7A / 255.0, green: 0x5A / 255.0, blue: 0x1F / 255.0, opacity: 0.35)
-    }
-}
-
-// MARK: - Плитка с миниатюрой
-/// Плитка 68×68 с миниатюрой раздела: ночная в тёмной теме, пергаментная в светлой.
-/// Размер и скругление такие же, как у плитки «Моего Матенадарана».
-struct HomeArtTile: View {
-    let art: HomeTileArt
-    var side: CGFloat = 68
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let parchment = colorScheme == .light
-        let shapes = HomeTileArtParser.shapes(for: art, parchment: parchment)
-        let scale = side / HomeTileArtParser.side
-        let outline = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        ZStack {
-            if parchment {
-                outline.fill(HomeTileParchment.ground)
-            } else {
-                outline.fill(Color(.sRGB, red: 0x15 / 255.0, green: 0x10 / 255.0, blue: 0x0B / 255.0, opacity: 1))
-            }
-            Canvas { context, _ in
-                var scaled = context
-                scaled.scaleBy(x: scale, y: scale)
-                for shape in shapes {
-                    HomeArtTile.draw(shape, in: scaled)
-                }
-            }
-            if art == .calendar {
-                // Сегодняшнее число на листе календаря
-                Text("\(Calendar.current.component(.day, from: Date()))")
-                    .font(PaperFont.font(size: 19 * scale, weight: .semibold))
-                    .foregroundColor(Color(.sRGB, red: 0x2B / 255.0, green: 0x24 / 255.0, blue: 0x1D / 255.0, opacity: 1))
-                    .offset(x: -1 * scale, y: 8 * scale)
-            }
-        }
-        .frame(width: side, height: side)
-        .clipShape(outline)
-        .overlay(outline.strokeBorder(parchment ? HomeTileParchment.border : Color.clear, lineWidth: 1))
-        .accessibilityHidden(true)
-    }
-
-    /// Одна фигура описания. Этим же рисуют ниши разделов (HomeNiche.swift)
+// MARK: - Рисование
+enum HomeArtTile {
+    /// Одна фигура описания: так рисуют ниши разделов (HomeNiche.swift) и лампаду (AIGuideLamp.swift)
     static func draw(_ shape: HomeTileShape, in context: GraphicsContext) {
         var ctx = context
         if shape.opacity < 1 {

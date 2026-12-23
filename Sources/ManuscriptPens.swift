@@ -312,33 +312,24 @@ struct ManuscriptPenSheet: View {
     var body: some View {
         ZStack {
             PaperBackground()
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(Paper.inkTertiary)
-                    }
-                    .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
-                    Text(language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen"))
-                        .font(PaperFont.font(size: 20, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
+            VStack(spacing: 0) {
+                LuysSheetBar(title: language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen"), language: language) {
+                    dismiss()
                 }
 
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(spacing: 10) {
                         ForEach(ManuscriptPen.allCases) { pen in
                             row(pen)
                         }
                         scriptSection
                     }
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .padding(16)
         }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "manuscript_pen")
@@ -350,10 +341,8 @@ struct ManuscriptPenSheet: View {
     private var scriptSection: some View {
         if let binding = scriptBinding {
             VStack(alignment: .leading, spacing: 10) {
-                Text(language.pick(hy: "Գրչություն", ru: "Письмо", en: "Script"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .padding(.top, 12)
+                LuysSectionTitle(text: language.pick(hy: "Գրչություն", ru: "Письмо", en: "Script"), language: language)
+                    .padding(.top, 14)
                 ForEach(ManuscriptScript.allCases) { option in
                     scriptRow(option, binding: binding)
                 }
@@ -371,29 +360,25 @@ struct ManuscriptPenSheet: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(option.title(for: language))
-                        .font(PaperFont.font(size: 15, weight: .semibold))
+                        .font(PaperFont.font(size: 16, weight: .semibold))
                         .foregroundColor(Paper.ink)
                     Text(option.summary(for: language))
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 4)
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(Paper.gold)
-                }
+                LuysCheck(isOn: isSelected)
             }
-            .padding(12)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.sheet))
+            .paperSheet(cornerRadius: 16)
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(isSelected ? Paper.gold : Paper.hairline, lineWidth: isSelected ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(isSelected ? Paper.gold : Color.clear, lineWidth: 1.5)
             )
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
     }
 
     private func row(_ pen: ManuscriptPen) -> some View {
@@ -415,11 +400,11 @@ struct ManuscriptPenSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(pen.title(for: language))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
+                            .font(PaperFont.font(size: 16, weight: .semibold))
                             .foregroundColor(Paper.ink)
                         if !pen.isFree {
                             Text("Premium")
-                                .font(PaperFont.font(size: 10, weight: .semibold))
+                                .font(PaperFont.font(size: 12, weight: .medium))
                                 .foregroundColor(Paper.gold)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -427,7 +412,7 @@ struct ManuscriptPenSheet: View {
                         }
                     }
                     Text(pen.summary(for: language))
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
@@ -436,13 +421,11 @@ struct ManuscriptPenSheet: View {
                 Spacer(minLength: 0)
 
                 if locked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Paper.inkTertiary)
-                } else if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20))
+                    Image(systemName: "lock")
+                        .font(.system(size: 15))
                         .foregroundColor(Paper.gold)
+                } else {
+                    LuysCheck(isOn: isSelected)
                 }
             }
             .padding(12)

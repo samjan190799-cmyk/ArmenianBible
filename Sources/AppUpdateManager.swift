@@ -237,168 +237,62 @@ final class AppUpdateManager: ObservableObject {
 struct ForceUpdateOverlayView: View {
     @ObservedObject private var updateManager = AppUpdateManager.shared
     @ObservedObject private var manager = BibleManager.shared
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isPulsing: Bool = false
-    
-    private var accentGradient: LinearGradient {
-        LinearGradient(
-            colors: [manager.accentTheme.color, manager.accentTheme.color],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
     
     var body: some View {
+        let language = manager.appLanguage
         ZStack {
-            // Размытый полноэкранный затемняющий фон
             Paper.scrim
                 .ignoresSafeArea()
             
-            // Центральная карточка блокировки
-            VStack(spacing: 24) {
-                // Анимированная иконка обновления
-                ZStack {
-                    Circle()
-                        .fill(manager.accentTheme.color.opacity(0.18))
-                        .frame(width: 100, height: 100)
-                        .scaleEffect(isPulsing ? 1.15 : 0.95)
-                    
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [manager.accentTheme.color, manager.accentTheme.color],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 76, height: 76)
-                        .shadow(color: Paper.shadow, radius: 16, y: 6)
-                    
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundColor(Paper.onAccent)
-                        .rotationEffect(.degrees(isPulsing ? 360 : 0))
-                }
-                .padding(.top, 8)
+            VStack(spacing: 18) {
+                LuysIconNiche(symbol: "arrow.down", pigment: .lapis, width: 84)
+                    .padding(.top, 4)
                 
-                // Бейдж версии
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(versionBadgeText)
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                }
-                .foregroundColor(manager.accentTheme.color)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(manager.accentTheme.color.opacity(0.15))
-                .clipShape(Capsule())
-                
-                // Заголовок и описание
-                VStack(spacing: 10) {
-                    Text(updateManager.updateTitle.isEmpty ? defaultTitle : updateManager.updateTitle)
-                        .font(PaperFont.font(size: 22, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                    
-                    Text(updateManager.updateMessage.isEmpty ? defaultMessage : updateManager.updateMessage)
-                        .font(PaperFont.font(size: 14.5))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                        .padding(.horizontal, 8)
-                }
+                LuysScreenTitle(
+                    title: updateManager.updateTitle.isEmpty ? defaultTitle : updateManager.updateTitle,
+                    subtitle: updateManager.updateMessage.isEmpty ? defaultMessage : updateManager.updateMessage,
+                    language: language
+                )
                 
                 // Сравнение версий
-                HStack(spacing: 16) {
-                    VStack(spacing: 2) {
-                        Text(currentVersionLabel)
-                            .font(PaperFont.font(size: 11, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        Text(updateManager.currentVersion)
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                    }
-                    
+                HStack(spacing: 18) {
+                    version(currentVersionLabel, updateManager.currentVersion, color: Paper.ink)
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(manager.accentTheme.color)
-                    
-                    VStack(spacing: 2) {
-                        Text(newVersionLabel)
-                            .font(PaperFont.font(size: 11, weight: .medium))
-                            .foregroundColor(manager.accentTheme.color)
-                        Text(updateManager.availableVersion.isEmpty ? "2.4+" : updateManager.availableVersion)
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(manager.accentTheme.color)
-                    }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Paper.gold)
+                        .accessibilityHidden(true)
+                    version(newVersionLabel, updateManager.availableVersion.isEmpty ? "2.4+" : updateManager.availableVersion, color: Paper.gold)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Paper.fillSubtle)
-                .cornerRadius(12)
                 
                 // Главная обязательная кнопка «Обновить в App Store»
-                Button {
+                Button(updateButtonText) {
                     updateManager.openAppStore()
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 17, weight: .semibold))
-                        Text(updateButtonText)
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(
-                        LinearGradient(
-                            colors: [manager.accentTheme.color, manager.accentTheme.color],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .cornerRadius(16)
-                    .shadow(color: Paper.shadow, radius: 12, y: 5)
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(LuysButtonStyle())
                 .padding(.top, 4)
             }
-            .padding(26)
-            .background(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(Paper.page)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(
-                        LinearGradient(
-                            colors: [Paper.fillMuted, Paper.fillMuted],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1.5
-                    )
-            )
+            .padding(24)
+            .frame(maxWidth: 420)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Paper.page))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
             .shadow(color: Paper.shadow, radius: 30, y: 15)
             .padding(.horizontal, 24)
         }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.8).loops(autoreverses: true)) {
-                isPulsing = true
-            }
+    }
+    
+    private func version(_ label: String, _ number: String, color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(label)
+                .font(PaperFont.font(size: 13))
+                .foregroundColor(Paper.inkSecondary)
+            Text(number)
+                .font(PaperFont.font(size: 17, weight: .semibold))
+                .foregroundColor(color)
         }
+        .accessibilityElement(children: .combine)
     }
     
     // MARK: - Локализованные надписи
-    private var versionBadgeText: String {
-        switch manager.appLanguage {
-        case .armenian: return "ՆՈՐ ԹԱՐՄԱՑՈՒՄ"
-        case .russian:  return "НОВАЯ ВЕРСИЯ"
-        case .english:  return "NEW UPDATE"
-        }
-    }
-    
     private var defaultTitle: String {
         switch manager.appLanguage {
         case .armenian: return "Պարտադիր թարմացում"

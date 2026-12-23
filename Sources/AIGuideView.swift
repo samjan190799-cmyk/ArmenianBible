@@ -117,19 +117,7 @@ extension AIGuideView {
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button {
-            triggerHaptic(.light)
-            action()
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .regular))
-                .foregroundColor(Paper.inkSecondary)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(SanctuaryPalette.surface))
-                .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
-        .accessibilityLabel(Text(label.localized(for: language)))
+        LuysRoundButton(symbol: symbol, label: label.localized(for: language), action: action)
     }
 
     // MARK: - Беседа
@@ -434,7 +422,6 @@ extension AIGuideView {
                     AIChatHistoryPanel(
                         store: store,
                         language: language,
-                        accentColor: accentColor,
                         onNewChat: {
                             startNewChat()
                             closeHistory()

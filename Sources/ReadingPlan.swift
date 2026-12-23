@@ -9,44 +9,6 @@ enum PlanCategory: String, CaseIterable, Identifiable, Codable {
     case epistles = "epistles"
     
     var id: String { self.rawValue }
-    
-    var iconName: String {
-        switch self {
-        case .gospels: return "cross.fill"
-        case .psalms: return "music.note"
-        case .wisdom: return "lightbulb.fill"
-        case .epistles: return "envelope.fill"
-        }
-    }
-    
-    func localizedName(for language: AppLanguage) -> String {
-        switch self {
-        case .gospels:
-            switch language {
-            case .armenian: return "Ավետարաններ"
-            case .russian: return "Евангелия"
-            case .english: return "Gospels"
-            }
-        case .psalms:
-            switch language {
-            case .armenian: return "Սաղմոսներ"
-            case .russian: return "Псалмы"
-            case .english: return "Psalms"
-            }
-        case .wisdom:
-            switch language {
-            case .armenian: return "Իմաստություն"
-            case .russian: return "Мудрость"
-            case .english: return "Wisdom"
-            }
-        case .epistles:
-            switch language {
-            case .armenian: return "Թղթեր"
-            case .russian: return "Послания"
-            case .english: return "Epistles"
-            }
-        }
-    }
 }
 
 // MARK: - Цель чтения (Книга и глава)
@@ -100,8 +62,6 @@ struct ReadingPlanDay: Identifiable, Codable, Hashable {
 struct ReadingPlan: Identifiable, Codable, Hashable {
     let id: String
     let category: PlanCategory
-    let icon: String
-    let gradientColors: [String]
     let daysCount: Int
     
     let titleHy: String
@@ -128,15 +88,6 @@ struct ReadingPlan: Identifiable, Codable, Hashable {
         case .russian: return descRu
         case .english: return descEn
         }
-    }
-    
-    var gradient: LinearGradient {
-        let colors = gradientColors.map { Color(hex: $0) }
-        return LinearGradient(
-            colors: colors.isEmpty ? [.blue, .purple] : colors,
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
     }
 }
 
@@ -170,7 +121,7 @@ extension ReadingPlan {
             (41, 8, "От Марка 8", "Մարկոս 8", "Mark 8", "Исповедание Петра и крестоношение", "Պետրոսի դավանությունը", "Peter's Confession of Christ"),
             (41, 10, "От Марка 10", "Մարկոս 10", "Mark 10", "Служение ближним и слепой Вартимей", "Ծառայություն և կույր Բարտիմեոսը", "The Son of Man Came to Serve"),
             (41, 16, "От Марка 16", "Մարկոս 16", "Mark 16", "Воскресение и свидетельство учеников", "Քրիստոսի Հարությունը", "The Resurrection of Jesus"),
-            (42, 1, "От Луки 1", "Մատթեոս 1", "Luke 1", "Благовещение Пресвятой Девы Марии", "Ավետումը Սուրբ Կույսին", "Annunciation to Mary"),
+            (42, 1, "От Луки 1", "Ղուկաս 1", "Luke 1", "Благовещение Пресвятой Девы Марии", "Ավետումը Սուրբ Կույսին", "Annunciation to Mary"),
             (42, 2, "От Луки 2", "Ղուկաս 2", "Luke 2", "Рождество Спасителя в Вифлееме", "Փրկչի Ծնունդը Բեթղեհեմում", "Birth of Jesus and the Shepherds"),
             (42, 4, "От Луки 4", "Ղուկաս 4", "Luke 4", "Искушение в пустыне и весть в Назарете", "Փորձությունը անապատում", "Temptation in the Wilderness"),
             (42, 10, "От Луки 10", "Ղուկաս 10", "Luke 10", "Притча о добром Самарянине", "Բարի Սամարացու առակը", "Parable of the Good Samaritan"),
@@ -204,8 +155,6 @@ extension ReadingPlan {
         return ReadingPlan(
             id: "gospels_30",
             category: .gospels,
-            icon: "cross.fill",
-            gradientColors: ["#4A6BA3", "#3D5A8C"],
             daysCount: 30,
             titleHy: "Չորս Ավետարանները (30 օր)",
             titleRu: "Четыре Евангелия (30 дней)",
@@ -252,8 +201,6 @@ extension ReadingPlan {
         return ReadingPlan(
             id: "psalms_14",
             category: .psalms,
-            icon: "heart.text.square.fill",
-            gradientColors: ["#8F6B2A", "#B8893A"],
             daysCount: 14,
             titleHy: "Սաղմոսների Մխիթարություն (14 օր)",
             titleRu: "Псалмы утешения и надежды (14 дней)",
@@ -289,8 +236,6 @@ extension ReadingPlan {
         return ReadingPlan(
             id: "proverbs_14",
             category: .wisdom,
-            icon: "lightbulb.fill",
-            gradientColors: ["#5F7F54", "#4F6B45"],
             daysCount: 14,
             titleHy: "Սողոմոնի Իմաստությունը (14 օր)",
             titleRu: "Мудрость Соломона (14 дней)",
@@ -353,8 +298,6 @@ extension ReadingPlan {
         return ReadingPlan(
             id: "epistles_30",
             category: .epistles,
-            icon: "envelope.fill",
-            gradientColors: ["#84608A", "#6E4B73"],
             daysCount: 30,
             titleHy: "Առաքյալների Թղթերը (30 օր)",
             titleRu: "Послания Апостолов (30 дней)",

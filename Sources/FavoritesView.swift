@@ -1,55 +1,37 @@
 import SwiftUI
 import UIKit
 
+// MARK: - Избранное, заметки и выделения
+
 struct FavoritesView: View {
     @ObservedObject var manager = BibleManager.shared
     @State private var searchText = ""
-    @State private var showingClearAlert = false
     @State private var selectedSectionTab: Int = 0 // 0: Все, 1: Избранное, 2: Заметки, 3: Выделения
     @State private var selectedTagFilter: VerseTag? = nil
-    
+
     // Редактирование выбранной заметки
     @State private var editingAnnotation: VerseAnnotation? = nil
-    
+
     // Экспорт открытки со стихом и обоев
-    @State private var selectedVerseForShare: BibleVerse? = nil
     @State private var selectedWallpaperVerse: BibleVerse? = nil
     @State private var shareItem: ShareItem? = nil
-    
-    // Toast для уведомления о копировании
-    @State private var showCopiedToast = false
-    @State private var toastMessage: String = ""
-    
+
+    @State private var toast: String? = nil
+    @State private var toastTask: Task<Void, Never>? = nil
+
     @Environment(\.colorScheme) private var colorScheme
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
+
+    private var language: AppLanguage { manager.appLanguage }
+
+    private var trimmedSearch: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
-    }
-    
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    
-    private var cardBorderColor: LinearGradient {
-        LinearGradient(colors: [Paper.hairline, Paper.hairline], startPoint: .top, endPoint: .bottom)
-    }
-    
-    private var primaryTextColor: Color {
-        Paper.ink
-    }
-    
+
     // MARK: - Фильтрация заметок и аннотаций
     private var filteredAnnotations: [VerseAnnotation] {
-        var list = manager.allAnnotations
-        
+        // На вкладке «Избранное» заметок нет
+        var list = selectedSectionTab == 1 ? [] : manager.allAnnotations
+
         // Фильтр по разделу
         if selectedSectionTab == 2 {
             // Только заметки
@@ -58,25 +40,25 @@ struct FavoritesView: View {
             // Только маркеры
             list = list.filter { $0.colorHex != nil && !$0.colorHex!.isEmpty }
         }
-        
+
         // Фильтр по тегу
         if let tag = selectedTagFilter {
             list = list.filter { $0.tags.contains(tag) }
         }
-        
+
         // Фильтр по поиску
-        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let q = searchText.lowercased()
+        if !trimmedSearch.isEmpty {
+            let q = trimmedSearch.lowercased()
             list = list.filter {
-                $0.text(for: manager.appLanguage).lowercased().contains(q) ||
-                $0.reference(for: manager.appLanguage).lowercased().contains(q) ||
+                $0.text(for: language).lowercased().contains(q) ||
+                $0.reference(for: language).lowercased().contains(q) ||
                 $0.note.lowercased().contains(q)
             }
         }
-        
+
         return list
     }
-    
+
     // MARK: - Фильтрация избранных стихов
     private var filteredFavorites: [FavoriteItem] {
         if selectedSectionTab == 2 || selectedSectionTab == 3 {
@@ -87,326 +69,60 @@ struct FavoritesView: View {
         if let tag = selectedTagFilter {
             list = list.filter { VerseTag.suggested(for: $0).contains(tag) }
         }
-        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let query = searchText.lowercased()
+        if !trimmedSearch.isEmpty {
+            let q = trimmedSearch.lowercased()
             list = list.filter { item in
-                item.text(for: manager.appLanguage).lowercased().contains(query) ||
-                item.reference(for: manager.appLanguage).lowercased().contains(query)
+                item.text(for: language).lowercased().contains(q) ||
+                item.reference(for: language).lowercased().contains(q)
             }
         }
         return list
     }
-    
-    private var totalItemsCount: Int {
-        if selectedSectionTab == 1 {
-            return manager.favoriteVerses.count
-        } else if selectedSectionTab == 2 {
-            return manager.allAnnotations.filter { !$0.note.isEmpty }.count
-        } else if selectedSectionTab == 3 {
-            return manager.allAnnotations.filter { $0.colorHex != nil }.count
-        } else {
-            return manager.favoriteVerses.count + manager.allAnnotations.count
-        }
+
+    /// Пока ничего не сохранено, фильтры и поиск не показываем
+    private var isLibraryEmpty: Bool {
+        manager.favoriteVerses.isEmpty && manager.allAnnotations.isEmpty
     }
-    
+
+    // MARK: - Экран
+
     var body: some View {
-        ZStack {
-            // MARK: - Фон
-            PaperBackground()
-            
-            VStack(spacing: 0) {
-                // MARK: - Заголовок экрана
-                VStack(spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("notes_title".localized(for: manager.appLanguage))
-                                .font(PaperFont.font(size: 26, weight: .semibold))
-                                .foregroundColor(primaryTextColor)
-                            
-                            if totalItemsCount > 0 {
-                                Text("\(totalItemsCount) " + "favorites_count_format".localized(for: manager.appLanguage))
-                                    .font(PaperFont.font(size: 13, weight: .medium))
-                                    .foregroundColor(secondaryAccentColor)
-                            }
-                        }
-                        
-                        Spacer()
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
-                    
-                    // Переключатель вкладок: Все / Избранное / Заметки / Выделения
-                    Picker("", selection: $selectedSectionTab) {
-                        Text("notes_tab_all".localized(for: manager.appLanguage)).tag(0)
-                        Text("notes_tab_favorites".localized(for: manager.appLanguage)).tag(1)
-                        Text("notes_tab_notes".localized(for: manager.appLanguage)).tag(2)
-                        Text("notes_tab_highlights".localized(for: manager.appLanguage)).tag(3)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 20)
-                    .tint(accentColor)
-                    
-                    // Горизонтальная лента тегов для быстрой фильтрации
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            // Кнопка "Все теги"
-                            Button {
-                                triggerHaptic(.light)
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    selectedTagFilter = nil
-                                }
-                            } label: {
-                                Text("all_tags_filter".localized(for: manager.appLanguage))
-                                    .font(PaperFont.font(size: 12, weight: selectedTagFilter == nil ? .semibold : .medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(selectedTagFilter == nil ? Paper.accentFill : cardBackgroundColor)
-                                    .foregroundColor(selectedTagFilter == nil ? Paper.onAccent : primaryTextColor)
-                                    .cornerRadius(20)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(selectedTagFilter == nil ? accentColor : Paper.ink.opacity(0.1), lineWidth: 1)
-                                    )
-                            }
-                            .buttonStyle(ScaleButtonStyle())
-                            
-                            ForEach(VerseTag.allCases) { tag in
-                                let isSelected = selectedTagFilter == tag
-                                Button {
-                                    triggerHaptic(.light)
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                        if isSelected {
-                                            selectedTagFilter = nil
-                                        } else {
-                                            selectedTagFilter = tag
-                                        }
-                                    }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Image(appSymbol: tag.symbol, size: 11)
-                                            .font(.system(size: 11))
-                                        Text(tag.localizedTitle(for: manager.appLanguage))
-                                            .font(PaperFont.font(size: 12, weight: isSelected ? .semibold : .medium))
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(isSelected ? tag.color.opacity(0.3) : cardBackgroundColor)
-                                    .foregroundColor(isSelected ? tag.color : primaryTextColor)
-                                    .cornerRadius(20)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(isSelected ? tag.color : Paper.ink.opacity(0.1), lineWidth: 1)
-                                    )
-                                }
-                                .buttonStyle(ScaleButtonStyle())
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 2)
-                    }
-                    .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedTagFilter)
-                    
-                    // Поисковая строка
-                    HStack {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundColor(primaryTextColor.opacity(0.4))
-                        
-                        TextField("favorites_search_placeholder".localized(for: manager.appLanguage), text: $searchText)
-                            .font(PaperFont.font(size: 15))
-                            .foregroundColor(primaryTextColor)
-                            .keyboardDismissToolbar()
-                        
-                        if !searchText.isEmpty {
-                            Button {
-                                searchText = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(primaryTextColor.opacity(0.4))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .paperSheet(cornerRadius: 12)
-                    .padding(.horizontal, 20)
+        let annotations = filteredAnnotations
+        let favorites = filteredFavorites
+
+        ScrollView(showsIndicators: false) {
+            LazyVStack(spacing: 12) {
+                header(count: annotations.count + favorites.count)
+                    .padding(.bottom, 4)
+
+                if annotations.isEmpty && favorites.isEmpty {
+                    emptyState
+                        .padding(.top, isLibraryEmpty ? 70 : 36)
                 }
-                .padding(.bottom, 6)
-                
-                // MARK: - Список карточек или Пустое состояние
-                let showFavorites = (selectedSectionTab == 0 || selectedSectionTab == 1)
-                let hasAnnotations = !filteredAnnotations.isEmpty
-                let hasFavorites = showFavorites && !filteredFavorites.isEmpty
-                
-                if !hasAnnotations && !hasFavorites {
-                    Spacer()
-                    EmptyFavoritesView(hasSearchText: !searchText.isEmpty, language: manager.appLanguage)
-                    Spacer()
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 16) {
-                            // Сначала отображаем заметки и выделения
-                            ForEach(filteredAnnotations) { ann in
-                                AnnotationCardView(
-                                    annotation: ann,
-                                    language: manager.appLanguage,
-                                    cardBackgroundColor: cardBackgroundColor,
-                                    cardBorderColor: cardBorderColor,
-                                    primaryTextColor: primaryTextColor,
-                                    secondaryAccentColor: secondaryAccentColor,
-                                    onOpenBible: {
-                                        openAnnotationInBible(ann)
-                                    },
-                                    onEdit: {
-                                        editingAnnotation = ann
-                                    },
-                                    onDelete: {
-                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                                            manager.deleteAnnotation(bookId: ann.bookId, chapter: ann.chapter, verseNumber: ann.verseNumber)
-                                        }
-                                        showToast("note_deleted_toast".localized(for: manager.appLanguage))
-                                    },
-                                    onCopy: {
-                                        copyAnnotation(ann)
-                                    },
-                                    onShare: {
-                                        shareAnnotation(ann)
-                                    }
-                                )
-                                .transition(.asymmetric(
-                                    insertion: .scale(scale: 0.96).combined(with: .opacity),
-                                    removal: .scale(scale: 0.92).combined(with: .opacity)
-                                ))
-                            }
-                            
-                            // Затем отображаем стихи из Избранного
-                            if showFavorites {
-                                ForEach(filteredFavorites) { item in
-                                    FavoriteCardView(
-                                        item: item,
-                                        language: manager.appLanguage,
-                                        cardBackgroundColor: cardBackgroundColor,
-                                        cardBorderColor: cardBorderColor,
-                                        primaryTextColor: primaryTextColor,
-                                        secondaryAccentColor: secondaryAccentColor,
-                                        onRemove: {
-                                            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                                                manager.removeFromFavorites(id: item.id)
-                                            }
-                                        },
-                                        onShare: {
-                                            shareFavorite(item)
-                                        },
-                                        onCopy: {
-                                            copyFavorite(item)
-                                        },
-                                        onPinToWidget: {
-                                            pinFavoriteToWidget(item)
-                                        },
-                                        onWallpaper: {
-                                            let verse = BibleVerse(
-                                                id: item.id,
-                                                textHy: item.textHy,
-                                                textRu: item.textRu,
-                                                textEn: item.textEn,
-                                                refHy: item.refHy,
-                                                refRu: item.refRu,
-                                                refEn: item.refEn
-                                            )
-                                            selectedWallpaperVerse = verse
-                                        },
-                                        onOpenBible: {
-                                            openInBible(item)
-                                        }
-                                    )
-                                    .transition(.asymmetric(
-                                        insertion: .scale(scale: 0.96).combined(with: .opacity),
-                                        removal: .scale(scale: 0.92).combined(with: .opacity)
-                                    ))
-                                }
-                            }
-                        }
-                        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: selectedSectionTab)
-                        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: selectedTagFilter)
+
+                // Сначала заметки и выделения, затем стихи из Избранного
+                ForEach(annotations) { ann in
+                    annotationCard(ann)
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 8)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
+                        .transition(.scale(scale: 0.96).combined(with: .opacity))
+                }
+                ForEach(favorites) { item in
+                    favoriteCard(item)
+                        .padding(.horizontal, 20)
+                        .transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
             }
+            .animation(PaperMotion.animation(PaperMotion.appear), value: selectedSectionTab)
+            .animation(PaperMotion.animation(PaperMotion.appear), value: selectedTagFilter)
+            .padding(.bottom, 28)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
-            
-            // MARK: - Toast уведомление
-            if showCopiedToast {
-                VStack {
-                    Spacer()
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(Paper.moss)
-                        Text(toastMessage)
-                            .font(PaperFont.font(size: 14, weight: .medium))
-                            .foregroundColor(Paper.page)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Paper.ink.opacity(0.92))
-                    .cornerRadius(25)
-                    .shadow(color: Paper.shadow, radius: 10)
-                    .padding(.bottom, 30)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCopiedToast)
-            }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(PaperBackground())
+        .luysToast(toast)
         .sheet(item: $editingAnnotation) { ann in
-            if let book = BibleDatabase.shared.getBook(id: ann.bookId) {
-                let v = BibleVerseText(
-                    id: ann.verseNumber,
-                    bookId: ann.bookId,
-                    chapter: ann.chapter,
-                    verseNumber: ann.verseNumber,
-                    textHy: ann.textHy,
-                    textHyArarat: ann.textHyArarat,
-                    textRu: ann.textRu,
-                    textEn: ann.textEn
-                )
-                VerseActionSheetView(
-                    book: book,
-                    chapter: ann.chapter,
-                    verse: v,
-                    language: manager.appLanguage,
-                    accentColor: accentColor,
-                    cardBackgroundColor: Paper.sheet,
-                    cardBorderColor: cardBorderColor,
-                    primaryTextColor: primaryTextColor,
-                    onPinToWidget: {
-                        manager.pinVerseToWidget(
-                            textHy: ann.textHy,
-                            textRu: ann.textRu,
-                            textEn: ann.textEn,
-                            refHy: ann.reference(for: .armenian),
-                            refRu: ann.reference(for: .russian),
-                            refEn: ann.reference(for: .english)
-                        )
-                        showToast("toast_pinned_to_widget".localized(for: manager.appLanguage))
-                    },
-                    onToggleFavorite: {
-                        if manager.isFavorite(verseText: v) {
-                            manager.removeFromFavorites(verseText: v)
-                        } else {
-                            manager.addToFavorites(verseText: v, bookName: book.name)
-                        }
-                    },
-                    onCopy: {
-                        copyAnnotation(ann)
-                    },
-                    onShare: {
-                        shareAnnotation(ann)
-                    }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
+            annotationEditor(ann)
         }
         .sheet(item: $shareItem) { item in
             ActivityView(activityItems: [item.image])
@@ -415,53 +131,288 @@ struct FavoritesView: View {
             BibleWallpaperMakerView(verse: verse)
         }
     }
-    
-    private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        Haptics.impact(style)
-    }
-    
-    private func showToast(_ message: String) {
-        toastMessage = message
-        withAnimation {
-            showCopiedToast = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            withAnimation {
-                showCopiedToast = false
+
+    // MARK: - Шапка: название, поиск, вкладки и темы
+
+    private func header(count: Int) -> some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("notes_title".localized(for: language))
+                    .font(PaperFont.font(size: 26, weight: .semibold))
+                    .foregroundColor(Paper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if count > 0 {
+                    Text(countText(count))
+                        .font(PaperFont.font(size: 13.5))
+                        .foregroundColor(Paper.inkSecondary)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+
+            if !isLibraryEmpty {
+                LuysSearchField(text: $searchText, language: language) {
+                    TextField("", text: $searchText, prompt: Text.fieldPrompt("favorites_search_placeholder".localized(for: language)))
+                        .submitLabel(.search)
+                        .keyboardDismissToolbar()
+                }
+                .padding(.horizontal, 20)
+
+                LuysTabs<Int>(
+                    items: [
+                        .init(value: 0, title: "notes_tab_all".localized(for: language)),
+                        .init(value: 1, title: "notes_tab_favorites".localized(for: language)),
+                        .init(value: 2, title: "notes_tab_notes".localized(for: language)),
+                        .init(value: 3, title: "notes_tab_highlights".localized(for: language))
+                    ],
+                    selection: $selectedSectionTab
+                )
+                .padding(.horizontal, 20)
+
+                LuysChipStrip {
+                    LuysChip(title: "all_tags_filter".localized(for: language), isSelected: selectedTagFilter == nil) {
+                        selectedTagFilter = nil
+                    }
+                    ForEach(VerseTag.allCases) { tag in
+                        LuysChip(
+                            title: tag.localizedTitle(for: language),
+                            symbol: tag.symbol,
+                            tint: tag.color,
+                            isSelected: selectedTagFilter == tag
+                        ) {
+                            selectedTagFilter = selectedTagFilter == tag ? nil : tag
+                        }
+                    }
+                }
             }
         }
     }
-    
-    private func copyFavorite(_ item: FavoriteItem) {
-        triggerHaptic(.light)
-        let textToCopy = "\(item.text(for: manager.appLanguage))\n— \(item.reference(for: manager.appLanguage))"
-        UIPasteboard.general.string = textToCopy
-        showToast("copied_to_clipboard".localized(for: manager.appLanguage))
+
+    private func countText(_ count: Int) -> String {
+        language.pick(
+            hy: "\(count) գրառում",
+            ru: "\(count) \(LuysCount.russian(count, "запись", "записи", "записей"))",
+            en: count == 1 ? "1 entry" : "\(count) entries"
+        )
     }
-    
+
+    // MARK: - Пусто
+
+    private var emptyState: some View {
+        let isSearch = !trimmedSearch.isEmpty
+        return LuysEmptyState(
+            symbol: isSearch ? "magnifyingglass" : "heart",
+            pigment: isSearch ? .lapis : .garnet,
+            title: (isSearch ? "search_no_results" : "no_notes_found").localized(for: language),
+            text: isSearch ? nil : "favorites_empty_subtitle".localized(for: language),
+            language: language
+        ) {
+            if isLibraryEmpty {
+                Button(language.pick(hy: "Բացել Աստվածաշունչը", ru: "Открыть Библию", en: "Open the Bible")) {
+                    Haptics.impact(.soft)
+                    manager.openBibleReader()
+                }
+                .buttonStyle(LuysButtonStyle(isWide: false))
+                .padding(.top, 18)
+            }
+        }
+    }
+
+    // MARK: - Карточки
+
+    private func annotationCard(_ ann: VerseAnnotation) -> some View {
+        SavedVerseCard(
+            text: ann.text(for: language),
+            reference: ann.reference(for: language),
+            note: ann.note.trimmingCharacters(in: .whitespacesAndNewlines),
+            markerHex: ann.colorHex,
+            tags: ann.tags,
+            language: language,
+            onOpen: { openAnnotationInBible(ann) }
+        ) {
+            iconButton("pencil", label: language.pick(hy: "Խմբագրել", ru: "Изменить", en: "Edit")) {
+                Haptics.impact(.light)
+                editingAnnotation = ann
+            }
+            iconButton("square.and.arrow.up", label: "context_menu_share".localized(for: language)) {
+                share(verse(from: ann))
+            }
+            moreMenu {
+                Button {
+                    copyAnnotation(ann)
+                } label: {
+                    Label("context_menu_copy".localized(for: language), systemImage: "doc.on.doc")
+                }
+                Button(role: .destructive) {
+                    delete(ann)
+                } label: {
+                    Label(language.pick(hy: "Ջնջել", ru: "Удалить", en: "Delete"), systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private func favoriteCard(_ item: FavoriteItem) -> some View {
+        SavedVerseCard(
+            text: item.text(for: language),
+            reference: item.reference(for: language),
+            note: "",
+            markerHex: nil,
+            // Категории стиха определяются по смыслу: по ним работает фильтр сверху
+            tags: VerseTag.suggested(for: item),
+            language: language,
+            onOpen: item.bookId != nil && item.chapter != nil ? { openInBible(item) } : nil
+        ) {
+            Button {
+                Haptics.impact(.light)
+                withAnimation(PaperMotion.animation(PaperMotion.appear)) {
+                    manager.removeFromFavorites(id: item.id)
+                }
+            } label: {
+                LuysCardIcon(symbol: "heart.fill", color: Paper.cinnabar)
+            }
+            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+            .accessibilityLabel(Text("context_menu_remove_favorite".localized(for: language)))
+            iconButton("square.and.arrow.up", label: "context_menu_share".localized(for: language)) {
+                share(verse(from: item))
+            }
+            moreMenu {
+                Button {
+                    copyFavorite(item)
+                } label: {
+                    Label("context_menu_copy".localized(for: language), systemImage: "doc.on.doc")
+                }
+                Button {
+                    pinFavoriteToWidget(item)
+                } label: {
+                    Label("pin_to_widget".localized(for: language), systemImage: "square.stack.3d.up")
+                }
+                Button {
+                    selectedWallpaperVerse = verse(from: item)
+                } label: {
+                    Label(language.pick(hy: "Ստեղծել պաստառ", ru: "Сделать обои", en: "Make a wallpaper"), systemImage: "photo.artframe")
+                }
+            }
+        }
+    }
+
+    private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            LuysCardIcon(symbol: symbol)
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.88))
+        .accessibilityLabel(Text(label))
+    }
+
+    private func moreMenu<Items: View>(@ViewBuilder items: () -> Items) -> some View {
+        Menu(content: items) {
+            LuysCardIcon(symbol: "ellipsis")
+        }
+        .accessibilityLabel(Text(language.pick(hy: "Լրացուցիչ", ru: "Ещё", en: "More")))
+    }
+
+    // MARK: - Правка заметки
+
+    @ViewBuilder
+    private func annotationEditor(_ ann: VerseAnnotation) -> some View {
+        if let book = BibleDatabase.shared.getBook(id: ann.bookId) {
+            let v = BibleVerseText(
+                id: ann.verseNumber,
+                bookId: ann.bookId,
+                chapter: ann.chapter,
+                verseNumber: ann.verseNumber,
+                textHy: ann.textHy,
+                textHyArarat: ann.textHyArarat,
+                textRu: ann.textRu,
+                textEn: ann.textEn
+            )
+            VerseActionSheetView(
+                book: book,
+                chapter: ann.chapter,
+                verse: v,
+                language: language,
+                onPinToWidget: {
+                    manager.pinVerseToWidget(
+                        textHy: ann.textHy,
+                        textRu: ann.textRu,
+                        textEn: ann.textEn,
+                        refHy: ann.reference(for: .armenian),
+                        refRu: ann.reference(for: .russian),
+                        refEn: ann.reference(for: .english)
+                    )
+                    showToast("toast_pinned_to_widget".localized(for: language))
+                },
+                onToggleFavorite: {
+                    if manager.isFavorite(verseText: v) {
+                        manager.removeFromFavorites(verseText: v)
+                    } else {
+                        manager.addToFavorites(verseText: v, bookName: book.name)
+                    }
+                },
+                onCopy: {
+                    copyAnnotation(ann)
+                },
+                onShare: {
+                    share(verse(from: ann))
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    // MARK: - Действия
+
+    private func showToast(_ message: String) {
+        toast = message
+        toastTask?.cancel()
+        toastTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            toast = nil
+        }
+    }
+
+    private func delete(_ ann: VerseAnnotation) {
+        Haptics.impact(.light)
+        withAnimation(PaperMotion.animation(PaperMotion.appear)) {
+            manager.deleteAnnotation(bookId: ann.bookId, chapter: ann.chapter, verseNumber: ann.verseNumber)
+        }
+        showToast("note_deleted_toast".localized(for: language))
+    }
+
+    private func copyFavorite(_ item: FavoriteItem) {
+        Haptics.impact(.light)
+        UIPasteboard.general.string = "\(item.text(for: language))\n— \(item.reference(for: language))"
+        showToast("copied_to_clipboard".localized(for: language))
+    }
+
     private func copyAnnotation(_ ann: VerseAnnotation) {
-        triggerHaptic(.light)
-        var textToCopy = "\(ann.text(for: manager.appLanguage))\n— \(ann.reference(for: manager.appLanguage))"
+        Haptics.impact(.light)
+        var textToCopy = "\(ann.text(for: language))\n— \(ann.reference(for: language))"
         if !ann.note.isEmpty {
             textToCopy += "\n\n📝 \(ann.note)"
         }
         UIPasteboard.general.string = textToCopy
-        showToast("copied_to_clipboard".localized(for: manager.appLanguage))
+        showToast("copied_to_clipboard".localized(for: language))
     }
-    
+
     private func openInBible(_ item: FavoriteItem) {
         guard let bookId = item.bookId, let chapter = item.chapter else { return }
-        triggerHaptic(.soft)
+        Haptics.impact(.soft)
         manager.openBibleReader(bookId: bookId, chapter: chapter, verse: item.verseNumber)
     }
 
     private func openAnnotationInBible(_ ann: VerseAnnotation) {
-        triggerHaptic(.soft)
+        Haptics.impact(.soft)
         manager.openBibleReader(bookId: ann.bookId, chapter: ann.chapter, verse: ann.verseNumber)
     }
-    
+
     private func pinFavoriteToWidget(_ item: FavoriteItem) {
-        triggerHaptic(.soft)
+        Haptics.impact(.soft)
         manager.pinVerseToWidget(
             textHy: item.textHy,
             textRu: item.textRu,
@@ -470,13 +421,11 @@ struct FavoritesView: View {
             refRu: item.refRu,
             refEn: item.refEn
         )
-        showToast("toast_pinned_to_widget".localized(for: manager.appLanguage))
+        showToast("toast_pinned_to_widget".localized(for: language))
     }
-    
-    @MainActor
-    private func shareFavorite(_ item: FavoriteItem) {
-        triggerHaptic(.soft)
-        let verse = BibleVerse(
+
+    private func verse(from item: FavoriteItem) -> BibleVerse {
+        BibleVerse(
             id: item.id,
             textHy: item.textHy,
             textRu: item.textRu,
@@ -485,31 +434,10 @@ struct FavoritesView: View {
             refRu: item.refRu,
             refEn: item.refEn
         )
-        
-        let exportView = VerseCardExportView(
-            verse: verse,
-            theme: manager.accentTheme,
-            colorScheme: colorScheme
-        )
-        
-        let hostingController = UIHostingController(rootView: exportView)
-        hostingController.view.frame = CGRect(x: 0, y: 0, width: 1080, height: 1080)
-        hostingController.view.backgroundColor = UIColor.clear
-        hostingController.view.setNeedsLayout()
-        hostingController.view.layoutIfNeeded()
-        
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1080))
-        let image = renderer.image { context in
-            hostingController.view.drawHierarchy(in: hostingController.view.bounds, afterScreenUpdates: true)
-        }
-        
-        self.shareItem = ShareItem(image: image)
     }
-    
-    @MainActor
-    private func shareAnnotation(_ ann: VerseAnnotation) {
-        triggerHaptic(.soft)
-        let verse = BibleVerse(
+
+    private func verse(from ann: VerseAnnotation) -> BibleVerse {
+        BibleVerse(
             id: ann.id,
             textHy: ann.textHy,
             textRu: ann.textRu,
@@ -518,367 +446,150 @@ struct FavoritesView: View {
             refRu: ann.reference(for: .russian),
             refEn: ann.reference(for: .english)
         )
-        
+    }
+
+    /// Открытка со стихом
+    @MainActor
+    private func share(_ verse: BibleVerse) {
+        Haptics.impact(.soft)
         let exportView = VerseCardExportView(
             verse: verse,
             theme: manager.accentTheme,
             colorScheme: colorScheme
         )
-        
+
         let hostingController = UIHostingController(rootView: exportView)
         hostingController.view.frame = CGRect(x: 0, y: 0, width: 1080, height: 1080)
         hostingController.view.backgroundColor = UIColor.clear
         hostingController.view.setNeedsLayout()
         hostingController.view.layoutIfNeeded()
-        
+
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1080))
-        let image = renderer.image { context in
+        let image = renderer.image { _ in
             hostingController.view.drawHierarchy(in: hostingController.view.bounds, afterScreenUpdates: true)
         }
-        
-        self.shareItem = ShareItem(image: image)
+
+        shareItem = ShareItem(image: image)
     }
 }
 
-// MARK: - Карточка Заметки / Выделения
-struct AnnotationCardView: View {
-    let annotation: VerseAnnotation
-    let language: AppLanguage
-    let cardBackgroundColor: Color
-    let cardBorderColor: LinearGradient
-    let primaryTextColor: Color
-    let secondaryAccentColor: Color
-    
-    let onOpenBible: () -> Void
-    let onEdit: () -> Void
-    let onDelete: () -> Void
-    let onCopy: () -> Void
-    let onShare: () -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Верхняя плашка: цвет маркера + теги + действия
-            HStack(alignment: .center, spacing: 8) {
-                if let colorHex = annotation.colorHex, !colorHex.isEmpty {
-                    Circle()
-                        .fill(Color(hex: colorHex))
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(Paper.ink.opacity(0.15), lineWidth: 1))
-                }
-                
-                Text(annotation.reference(for: language))
-                    .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                    .foregroundColor(secondaryAccentColor)
-                
-                Spacer()
-                
-                // Кнопка редактирования
-                Button {
-                    Haptics.impact(.light)
-                    onEdit()
-                } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(secondaryAccentColor)
-                        .padding(6)
-                        .background(secondaryAccentColor.opacity(0.1))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(ScaleButtonStyle())
-                
-                // Кнопка удаления
-                Button {
-                    Haptics.impact(.light)
-                    onDelete()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar.opacity(0.8))
-                        .padding(6)
-                        .background(Paper.cinnabar.opacity(0.08))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(ScaleButtonStyle())
-            }
-            
-            // Текст стиха
-            Text(annotation.text(for: language))
-                .font(PaperFont.font(size: 16, weight: .medium))
-                .foregroundColor(primaryTextColor)
-                .lineSpacing(5)
-                .multilineTextAlignment(.leading)
-            
-            // Текст личной заметки (если есть)
-            if !annotation.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("personal_note_title".localized(for: language))
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                    }
-                    .foregroundColor(secondaryAccentColor)
-                    
-                    Text(annotation.note)
-                        .font(PaperFont.font(size: 13.5))
-                        .foregroundColor(primaryTextColor.opacity(0.9))
-                        .lineSpacing(3)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(secondaryAccentColor.opacity(0.06))
-                .cornerRadius(10)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(secondaryAccentColor.opacity(0.15), lineWidth: 1)
-                )
-            }
-            
-            // Теги
-            if !annotation.tags.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(annotation.tags) { tag in
-                        HStack(spacing: 3) {
-                            Image(appSymbol: tag.symbol, size: 10)
-                                .font(.system(size: 10))
-                            Text(tag.localizedTitle(for: language))
-                                .font(PaperFont.font(size: 10.5, weight: .semibold))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(tag.color.opacity(0.16))
-                        .foregroundColor(tag.color)
-                        .cornerRadius(8)
-                    }
-                }
-            }
-            
-            // Нижняя панель действий (Открыть в Библии, Копировать, Поделиться)
-            HStack {
-                Button {
-                    onOpenBible()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "book.pages.fill")
-                            .font(.system(size: 12))
-                        Text("open_in_bible".localized(for: language))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                    }
-                    .foregroundColor(secondaryAccentColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(secondaryAccentColor.opacity(0.1))
-                    .cornerRadius(8)
-                }
-                .buttonStyle(ScaleButtonStyle())
-                
-                Spacer()
-                
-                HStack(spacing: 8) {
-                    Button {
-                        onCopy()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
-                            .padding(8)
-                            .background(primaryTextColor.opacity(0.05))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Button {
-                        onShare()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
-                            .padding(8)
-                            .background(primaryTextColor.opacity(0.05))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
-            }
-            .padding(.top, 4)
-        }
-        .padding(18)
-        .paperSheet(cornerRadius: 18)
-    }
-}
+// MARK: - Карточка сохранённого стиха
 
-// MARK: - Карточка стиха из Избранного
-struct FavoriteCardView: View {
-    let item: FavoriteItem
+/// Одна на избранное, заметки и выделения: стих, своя заметка, темы, ссылка на место и значки
+private struct SavedVerseCard<Icons: View>: View {
+    let text: String
+    let reference: String
+    let note: String
+    let markerHex: String?
+    let tags: [VerseTag]
     let language: AppLanguage
-    let cardBackgroundColor: Color
-    let cardBorderColor: LinearGradient
-    let primaryTextColor: Color
-    let secondaryAccentColor: Color
-    
-    let onRemove: () -> Void
-    let onShare: () -> Void
-    let onCopy: () -> Void
-    let onPinToWidget: () -> Void
-    let onWallpaper: () -> Void
-    let onOpenBible: () -> Void
-    
+    /// nil, если место в Библии неизвестно
+    let onOpen: (() -> Void)?
+    @ViewBuilder var icons: () -> Icons
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                Image(systemName: "laurel.leading")
-                    .font(.system(size: 20))
-                    .foregroundColor(secondaryAccentColor.opacity(0.7))
-                
-                Spacer()
-                
-                // Кнопка сердечка (Удаление из Избранного)
-                Button {
-                    Haptics.impact(.light)
-                    onRemove()
-                } label: {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .padding(8)
-                        .background(Paper.cinnabar.opacity(0.08))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(ScaleButtonStyle())
+        VStack(alignment: .leading, spacing: 0) {
+            verseText
+            if !note.isEmpty {
+                noteBlock
+                    .padding(.top, 12)
             }
-            
-            Text(item.text(for: language))
-                .font(PaperFont.font(size: 17, weight: .medium))
-                .foregroundColor(primaryTextColor)
-                .lineSpacing(6)
-                .multilineTextAlignment(.leading)
-            
-            // Категории стиха (определяются по смыслу): по ним работает фильтр сверху
-            HStack(spacing: 6) {
-                ForEach(VerseTag.suggested(for: item)) { tag in
-                    HStack(spacing: 3) {
-                        Image(appSymbol: tag.symbol, size: 10)
-                            .font(.system(size: 10))
-                        Text(tag.localizedTitle(for: language))
-                            .font(PaperFont.font(size: 10.5, weight: .semibold))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(tag.color.opacity(0.16))
-                    .foregroundColor(tag.color)
-                    .cornerRadius(8)
-                }
+            if !tags.isEmpty {
+                tagRow
+                    .padding(.top, 12)
             }
-            
-            HStack {
-                Text(item.reference(for: language))
-                    .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                    .foregroundColor(secondaryAccentColor)
-                
-                Spacer()
-                
-                // Кнопки управления (Скопировать, Закрепить на виджете, Поделиться, Открыть в Библии)
-                HStack(spacing: 10) {
-                    if item.bookId != nil && item.chapter != nil {
-                        Button {
-                            onOpenBible()
-                        } label: {
-                            Image(systemName: "book.pages.fill")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(secondaryAccentColor)
-                                .padding(8)
-                                .background(secondaryAccentColor.opacity(0.1))
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(ScaleButtonStyle())
-                    }
-                    
-                    Button {
-                        onPinToWidget()
-                    } label: {
-                        Image(systemName: "square.stack.3d.up.fill")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(secondaryAccentColor)
-                            .padding(8)
-                            .background(secondaryAccentColor.opacity(0.1))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Button {
-                        onWallpaper()
-                    } label: {
-                        Image(systemName: "photo.artframe")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(secondaryAccentColor)
-                            .padding(8)
-                            .background(secondaryAccentColor.opacity(0.1))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Button {
-                        onCopy()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
-                            .padding(8)
-                            .background(primaryTextColor.opacity(0.05))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Button {
-                        onShare()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
-                            .padding(8)
-                            .background(primaryTextColor.opacity(0.05))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
+            LuysDivider()
+                .padding(.top, 13)
+            HStack(spacing: 0) {
+                referenceLink
+                icons()
             }
+            .padding(.trailing, -8)
         }
-        .padding(20)
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, 4)
         .paperSheet(cornerRadius: 20)
     }
-}
 
-// MARK: - Пустое состояние (Empty State)
-struct EmptyFavoritesView: View {
-    let hasSearchText: Bool
-    let language: AppLanguage
-    
-    var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(Paper.fillSubtle)
-                    .frame(width: 90, height: 90)
-                
-                Image(systemName: hasSearchText ? "magnifyingglass" : "note.text.badge.plus")
-                    .font(.system(size: 36, weight: .ultraLight))
-                    .foregroundColor(Paper.inkTertiary)
+    private var markerColor: Color? {
+        guard let markerHex, !markerHex.isEmpty else { return nil }
+        return Color(hex: markerHex)
+    }
+
+    /// Выделенный стих стоит с полоской своего маркера
+    private var verseText: some View {
+        Text(text)
+            .font(PaperFont.font(size: 17, weight: .medium))
+            .foregroundColor(Paper.ink)
+            .lineSpacing(AIChatText.spacing(17, line: 1.48, language: language))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, markerColor == nil ? 0 : 14)
+            .overlay(alignment: .leading) {
+                if let markerColor {
+                    Capsule()
+                        .fill(markerColor)
+                        .frame(width: 4)
+                }
             }
-            
-            Text(hasSearchText ? "search_no_results".localized(for: language) : "no_notes_found".localized(for: language))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
+    }
 
-            if !hasSearchText {
-                Text("favorites_empty_subtitle".localized(for: language))
-                    .font(PaperFont.font(size: 14))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
-                    .lineSpacing(4)
+    private var noteBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("personal_note_title".localized(for: language))
+                .font(PaperFont.font(size: 13, weight: .semibold))
+                .foregroundColor(Paper.gold)
+            Text(note)
+                .font(PaperFont.font(size: 14.5))
+                .foregroundColor(Paper.ink)
+                .lineSpacing(AIChatText.spacing(14.5, line: 1.42, language: language))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Paper.fillSubtle)
+        )
+    }
+
+    private var tagRow: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(tags) { tag in
+                HStack(spacing: 5) {
+                    Image(appSymbol: tag.symbol, size: 11)
+                        .font(.system(size: 11))
+                    Text(tag.localizedTitle(for: language))
+                        .font(PaperFont.font(size: 12, weight: .medium))
+                }
+                .foregroundColor(tag.color)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(tag.color.opacity(0.13)))
             }
         }
-        .padding(30)
+    }
+
+    @ViewBuilder
+    private var referenceLink: some View {
+        if let onOpen {
+            Button(action: onOpen) {
+                AIChatLink(title: reference, size: 14.5, color: Paper.gold)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("open_in_bible".localized(for: language)))
+        } else {
+            Text(reference)
+                .font(PaperFont.font(size: 14.5, weight: .semibold))
+                .foregroundColor(Paper.gold)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        }
     }
 }
-

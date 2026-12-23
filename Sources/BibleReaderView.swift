@@ -9,14 +9,6 @@ struct BibleReaderView: View {
     /// от того, в каком порядке SwiftUI вызовет onAppear корня и экрана чтения.
     @State private var pendingDeepLink: BibleNavigationState? = nil
     
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
-    
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    
     /// Возврат к каталогу книг. Если перед этим пришла ссылка на конкретное место и оно ещё не показано,
     /// остаёмся на нём: переход на вкладку Библии вызывает этот сброс уже ПОСЛЕ того, как путь выставлен,
     /// и без этой проверки пользователь попадал в каталог вместо текста.
@@ -43,7 +35,7 @@ struct BibleReaderView: View {
                         Text("narekatsi_title".localized(for: manager.appLanguage)).tag(1)
                     }
                     .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                     
                     if manager.selectedReaderSection == 0 {
@@ -96,10 +88,9 @@ struct BibleReaderView: View {
                         Button {
                             showingSearch = true
                         } label: {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(accentColor)
+                            LuysBarIcon(symbol: "magnifyingglass")
                         }
+                        .accessibilityLabel(Text("search_title".localized(for: manager.appLanguage)))
                     }
                 }
             }

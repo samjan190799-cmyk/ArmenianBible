@@ -13,20 +13,13 @@ struct PomegranateTaskToastView: View {
         VStack {
             if let toast = tree.taskToast {
                 HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(Paper.lapis.opacity(0.18))
-                            .frame(width: 34, height: 34)
-                        Image(systemName: icon(for: toast))
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(Paper.lapis)
-                    }
+                    LuysIconNiche(symbol: icon(for: toast), pigment: .lapis, width: 34)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title(for: toast))
-                            .font(PaperFont.font(size: 14, weight: .semibold))
+                            .font(PaperFont.font(size: 15.5, weight: .semibold))
                             .foregroundColor(Paper.ink)
                         Text(subtitle(for: toast))
-                            .font(PaperFont.font(size: 12))
+                            .font(PaperFont.font(size: 13.5))
                             .foregroundColor(Paper.inkSecondary)
                             .lineLimit(2)
                     }
@@ -41,7 +34,7 @@ struct PomegranateTaskToastView: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Paper.lapis.opacity(0.35), lineWidth: 1)
+                        .strokeBorder(SanctuaryPalette.border, lineWidth: 1)
                 )
                 .padding(.horizontal, 20)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -62,7 +55,7 @@ struct PomegranateTaskToastView: View {
 
     private func icon(for toast: PomegranateToast) -> String {
         switch toast.kind {
-        case .task: return "drop.fill"
+        case .task: return "drop"
         case .perfectDay: return "sparkles"
         }
     }

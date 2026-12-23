@@ -37,23 +37,60 @@ final class FaithBasicsStore: ObservableObject {
     }
 }
 
-// MARK: Плитка с символом (своя, чтобы не зависеть от плитки главного экрана)
-private struct FaithBasicsTile: View {
-    let symbol: String
-    var side: CGFloat = 48
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Paper.gold.opacity(0.12))
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Paper.gold.opacity(0.35), lineWidth: 1)
-            Image(appSymbol: symbol, size: side * 0.42)
-                .font(.system(size: side * 0.42, weight: .semibold))
-                .foregroundColor(Paper.gold)
+extension FaithBasicsStore {
+    /// «Прочитано: 3 из 12», а пока ничего не прочитано, «12 коротких тем простым языком»
+    func progressText(for language: AppLanguage) -> String {
+        let total = FaithBasicsTopics.all.count
+        let done = readCount
+        if done > 0 {
+            return language.pick(
+                hy: "Կարդացել եք՝ \(done) / \(total)",
+                ru: "Прочитано: \(done) из \(total)",
+                en: "Read: \(done) of \(total)"
+            )
         }
-        .frame(width: side, height: side)
-        .accessibilityHidden(true)
+        return language.pick(
+            hy: "\(total) կարճ թեմա՝ պարզ լեզվով",
+            ru: "\(total) коротких тем простым языком",
+            en: "\(total) short topics in plain language"
+        )
+    }
+}
+
+// MARK: Вид темы и ссылки
+private extension FaithBasicsTopic {
+    var pigment: LuysPigment {
+        switch id {
+        case "christ", "love": return .garnet
+        case "church", "armenian": return .amber
+        case "creed", "repentance": return .plum
+        case "prayer", "year": return .moss
+        case "commandments": return .clay
+        default: return .lapis
+        }
+    }
+
+    var nicheSymbol: String { symbol.forNiche }
+}
+
+private extension FaithBasicsLink {
+    var pigment: LuysPigment {
+        switch self {
+        case .calendar: return .garnet
+        case .prayerHours: return .amber
+        case .readingPlans: return .lapis
+        case .quiz: return .moss
+        case .narek: return .plum
+        }
+    }
+
+    var nicheSymbol: String { symbol.forNiche }
+}
+
+private extension String {
+    /// Контурный знак: залитые в маленькой нише выглядят пятном
+    var forNiche: String {
+        replacingOccurrences(of: ".circle.fill", with: "").replacingOccurrences(of: ".fill", with: "")
     }
 }
 
@@ -67,20 +104,7 @@ struct FaithBasicsBannerCardView: View {
     @ObservedObject private var store = FaithBasicsStore.shared
 
     private var subtitle: String {
-        let total = FaithBasicsTopics.all.count
-        let done = store.readCount
-        if done > 0 {
-            return language.pick(
-                hy: "Կարդացել եք՝ \(done) / \(total)",
-                ru: "Прочитано: \(done) из \(total)",
-                en: "Read: \(done) of \(total)"
-            )
-        }
-        return language.pick(
-            hy: "\(total) կարճ թեմա՝ պարզ լեզվով",
-            ru: "\(total) коротких тем простым языком",
-            en: "\(total) short topics in plain language"
-        )
+        store.progressText(for: language)
     }
 
     var body: some View {
@@ -146,7 +170,13 @@ struct FaithBasicsView: View {
             PaperBackground()
 
             VStack(spacing: 0) {
-                header
+                LuysSheetBar(title: "", isBack: openTopicId != nil, language: language) {
+                    if openTopicId != nil {
+                        withAnimation(PaperMotion.animation(PaperMotion.swap)) { openTopicId = nil }
+                    } else {
+                        dismiss()
+                    }
+                }
                 content
             }
         }
@@ -157,41 +187,6 @@ struct FaithBasicsView: View {
             FaithBasicsLinkDestination(link: link)
                 .preferredColorScheme(manager.appearanceMode.colorScheme)
         }
-    }
-
-    // MARK: Верх экрана
-    private var header: some View {
-        HStack {
-            Button {
-                Haptics.impact(.light)
-                if openTopicId != nil {
-                    withAnimation(.easeInOut(duration: 0.25)) { openTopicId = nil }
-                } else {
-                    dismiss()
-                }
-            } label: {
-                Image(systemName: openTopicId != nil ? "chevron.left.circle.fill" : "xmark.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
-            }
-            .buttonStyle(ScaleButtonStyle())
-            .accessibilityLabel(Text(openTopicId != nil
-                ? language.pick(hy: "Հետ", ru: "Назад", en: "Back")
-                : language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
-
-            Spacer()
-
-            Text(language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
     }
 
     // MARK: Список тем или открытая тема
@@ -214,38 +209,35 @@ struct FaithBasicsView: View {
 
     private var topicList: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(language.pick(
+            VStack(spacing: 26) {
+                LuysScreenHeader(
+                    art: .faithBasics,
+                    title: language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"),
+                    subtitle: language.pick(
                         hy: "Համառոտ՝ քրիստոնեական հավատքի գլխավորի մասին. ինչին ենք հավատում, ինչպես ենք աղոթում, ինչ է Եկեղեցին և նրա խորհուրդները։ Տեքստերը կարճ են. մանրամասների համար դիմեք ձեր ծխի քահանային։",
                         ru: "Коротко о главном в христианской вере: во что верим, как молимся, что такое Церковь и её таинства. Тексты кратки; за подробностями обращайтесь к священнику своего прихода.",
                         en: "A short guide to the heart of the Christian faith: what we believe, how we pray, what the Church and her sacraments are. The texts are brief; for more, turn to the priest of your parish."
-                    ))
-                    .font(PaperFont.font(size: 14))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
+                    ),
+                    language: language
+                )
 
-                    Text(language.pick(
-                        hy: "Կարդացել եք՝ \(store.readCount) / \(FaithBasicsTopics.all.count)",
-                        ru: "Прочитано: \(store.readCount) из \(FaithBasicsTopics.all.count)",
-                        en: "Read: \(store.readCount) of \(FaithBasicsTopics.all.count)"
-                    ))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.gold)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 4)
-
-                ForEach(FaithBasicsTopics.all) { topic in
-                    topicRow(topic)
+                LuysGroup(title: store.progressText(for: language), language: language) {
+                    ForEach(FaithBasicsTopics.all) { topic in
+                        topicRow(topic)
+                        if topic.id != FaithBasicsTopics.all.last?.id {
+                            LuysDivider(inset: 67)
+                        }
+                    }
                 }
 
-                assistantRow
+                LuysGroup(language: language) {
+                    assistantRow
+                }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -254,41 +246,22 @@ struct FaithBasicsView: View {
         return Button {
             Haptics.impact(.light)
             Funnel.track("feature_used", ["feature": "faith_topic_\(topic.id)"])
-            withAnimation(.easeInOut(duration: 0.25)) { openTopicId = topic.id }
+            withAnimation(PaperMotion.animation(PaperMotion.swap)) { openTopicId = topic.id }
         } label: {
-            HStack(spacing: 14) {
-                FaithBasicsTile(symbol: topic.symbol)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(topic.title.text(for: language))
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                    Text(topic.summary.text(for: language))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
+            LuysRow(title: topic.title.text(for: language), caption: topic.summary.text(for: language)) {
+                LuysIconNiche(symbol: topic.nicheSymbol, pigment: topic.pigment)
+            } trailing: {
                 if isRead {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(Paper.moss)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Paper.gold)
+                } else {
+                    LuysChevron()
                 }
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 16)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
+        .accessibilityAddTraits(isRead ? .isSelected : [])
     }
 
     /// Остались вопросы: вкладка помощника
@@ -298,24 +271,11 @@ struct FaithBasicsView: View {
             dismiss()
             manager.activeTabSelection = 2
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.gold)
-                Text(language.pick(hy: "Հարցրեք օգնականին", ru: "Спросить помощника", en: "Ask the assistant"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
+            LuysRow(title: language.pick(hy: "Հարցրեք օգնականին", ru: "Спросить помощника", en: "Ask the assistant")) {
+                LuysIconNiche(symbol: "sparkles", pigment: .plum)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 16)
         }
-        .buttonStyle(ScaleButtonStyle())
-        .padding(.top, 4)
+        .buttonStyle(PaperRowButtonStyle())
     }
 
     // MARK: Переходы
@@ -348,53 +308,45 @@ struct FaithBasicsTopicView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
-                titleBlock
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(spacing: 14) {
+                    LuysIconNiche(symbol: topic.nicheSymbol, pigment: topic.pigment, width: 92)
+                    LuysScreenTitle(
+                        title: topic.title.text(for: language),
+                        subtitle: topic.summary.text(for: language),
+                        language: language
+                    )
+                }
+                .padding(.bottom, 4)
 
                 ForEach(Array(topic.blocks.enumerated()), id: \.offset) { _, block in
                     blockView(block)
                 }
 
+                readButton
+                    .padding(.top, 6)
+
                 if !topic.links.isEmpty {
                     linksBlock
+                        .padding(.top, 8)
                 }
-
-                readButton
 
                 Text(language.pick(
                     hy: "Բացատրությունները գրվել են հավելվածի համար համառոտ և չեն փոխարինում քահանայի հետ զրույցին։ Սուրբ Գրքի հատվածները բերված են բառ առ բառ հավելվածի Աստվածաշնչից։",
                     ru: "Объяснения написаны для приложения кратко и не заменяют беседы со священником. Места из Писания приведены дословно из Библии приложения.",
                     en: "The explanations were written for this app in brief and do not replace a conversation with a priest. The passages from Scripture are quoted verbatim from the Bible in the app."
                 ))
-                .font(PaperFont.font(size: 11))
+                .font(PaperFont.font(size: 13))
                 .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(3)
+                .lineSpacing(AIChatText.spacing(13, line: 1.42, language: language))
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private var titleBlock: some View {
-        HStack(alignment: .center, spacing: 14) {
-            FaithBasicsTile(symbol: topic.symbol, side: 56)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(topic.title.text(for: language))
-                    .font(PaperFont.font(size: 22, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(topic.summary.text(for: language))
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(Paper.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 4)
     }
 
     @ViewBuilder
@@ -402,26 +354,29 @@ struct FaithBasicsTopicView: View {
         switch block {
         case .paragraph(let text):
             Text(text.text(for: language))
-                .font(PaperFont.font(size: 16))
+                .font(PaperFont.font(size: 17))
                 .foregroundColor(Paper.ink)
-                .lineSpacing(5)
+                .lineSpacing(AIChatText.spacing(17, line: 1.5, language: language))
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
         case .bullets(let items):
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "circle.fill")
-                            .font(.system(size: 6))
-                            .foregroundColor(Paper.gold)
-                            .padding(.top, 8)
+                    HStack(alignment: .firstTextBaseline, spacing: 13) {
+                        Rectangle()
+                            .fill(Paper.goldFill)
+                            .frame(width: 7, height: 7)
+                            .rotationEffect(.degrees(45))
+                            .offset(y: -2)
                         Text(item.text(for: language))
-                            .font(PaperFont.font(size: 15))
+                            .font(PaperFont.font(size: 16.5))
                             .foregroundColor(Paper.ink)
-                            .lineSpacing(4)
+                            .lineSpacing(AIChatText.spacing(16.5, line: 1.46, language: language))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
+            .padding(.horizontal, 4)
         case .quote(let paragraphs, let source):
             quoteCard(paragraphs, source: source)
         case .passage(let book, let chapter, let from, let to):
@@ -438,61 +393,47 @@ struct FaithBasicsTopicView: View {
 
     /// Церковный текст по абзацам и источник под чертой
     private func quoteCard(_ paragraphs: [FaithText], source: FaithText) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 13) {
             ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
                 Text(paragraph.text(for: language))
-                    .font(PaperFont.font(size: 17))
+                    .font(PaperFont.font(size: 18))
                     .foregroundColor(Paper.ink)
-                    .lineSpacing(6)
+                    .lineSpacing(AIChatText.spacing(18, line: 1.5, language: language))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Rectangle()
-                .fill(Paper.gold.opacity(0.3))
-                .frame(height: 1)
+            LuysDivider()
 
             Text(source.text(for: language))
-                .font(PaperFont.font(size: 12))
+                .font(PaperFont.font(size: 13))
                 .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(3)
+                .lineSpacing(AIChatText.spacing(13, line: 1.4, language: language))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paperSheet(cornerRadius: 18)
+        .paperSheet(cornerRadius: 20)
     }
 
     private var linksBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(language.pick(hy: "Ուր գնալ հետո", ru: "Куда дальше", en: "Where to go next"))
-                .font(PaperFont.font(size: 13, weight: .semibold))
-                .foregroundColor(Paper.gold)
-
+        LuysGroup(
+            title: language.pick(hy: "Ուր գնալ հետո", ru: "Куда дальше", en: "Where to go next"),
+            language: language
+        ) {
             ForEach(topic.links) { link in
                 Button {
                     onLink(link)
                 } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: link.symbol)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(Paper.gold)
-                            .frame(width: 22)
-                        Text(link.title(for: language))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.inkTertiary)
+                    LuysRow(title: link.title(for: language)) {
+                        LuysIconNiche(symbol: link.nicheSymbol, pigment: link.pigment)
                     }
-                    .padding(14)
-                    .frame(maxWidth: .infinity)
-                    .paperSheet(cornerRadius: 14)
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(PaperRowButtonStyle())
+                if link.id != topic.links.last?.id {
+                    LuysDivider(inset: 67)
+                }
             }
         }
-        .padding(.top, 4)
     }
 
     private var readButton: some View {
@@ -501,23 +442,14 @@ struct FaithBasicsTopicView: View {
             Haptics.impact(.light)
             store.toggle(topic.id)
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isRead ? "checkmark.circle.fill" : "circle")
-                Text(isRead
+            LuysButtonLabel(
+                title: isRead
                     ? language.pick(hy: "Կարդացված է", ru: "Прочитано", en: "Read")
-                    : language.pick(hy: "Նշել որպես կարդացված", ru: "Отметить прочитанным", en: "Mark as read"))
-            }
-            .font(PaperFont.font(size: 15, weight: .semibold))
-            .foregroundColor(isRead ? Paper.moss : Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isRead ? Paper.moss.opacity(0.12) : Paper.accentFill)
+                    : language.pick(hy: "Նշել որպես կարդացված", ru: "Отметить прочитанным", en: "Mark as read"),
+                symbol: isRead ? "checkmark" : nil
             )
         }
-        .buttonStyle(ScaleButtonStyle())
-        .padding(.top, 4)
+        .buttonStyle(LuysButtonStyle(kind: isRead ? .secondary : .primary))
     }
 }
 
@@ -550,40 +482,36 @@ struct FaithBasicsPassageView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                onOpen(book, chapter, from)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "book.pages.fill")
-                        .font(.system(size: 12))
-                    Text(reference)
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .foregroundColor(Paper.gold)
-            }
-            .buttonStyle(ScaleButtonStyle())
-
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(lines) { line in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(line.number)")
-                        .font(PaperFont.font(size: 11, weight: .semibold))
+                        .font(PaperFont.font(size: 12.5, weight: .semibold).monospacedDigit())
                         .foregroundColor(Paper.gold)
-                        .frame(minWidth: 16, alignment: .trailing)
+                        .frame(minWidth: 18, alignment: .trailing)
                     Text(line.text)
-                        .font(PaperFont.font(size: 15))
+                        .font(PaperFont.font(size: 17))
                         .foregroundColor(Paper.ink)
-                        .lineSpacing(4)
+                        .lineSpacing(AIChatText.spacing(17, line: 1.48, language: language))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+
+            Button {
+                onOpen(book, chapter, from)
+            } label: {
+                AIChatLink(title: reference, size: 15, color: Paper.gold)
+                    .padding(.leading, 28)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .padding(14)
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paperSheet(cornerRadius: 16)
+        .paperSheet(cornerRadius: 20)
         .onAppear { load() }
         .onChange(of: language) { _ in load() }
     }
