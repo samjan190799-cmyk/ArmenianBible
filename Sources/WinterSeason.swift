@@ -9,7 +9,7 @@ enum WinterSeason {
     static let storageKey = "winter_decor_enabled"
 
     /// Даты всегда по григорианскому календарю, какой бы ни стоял на телефоне
-    private static let calendar = Calendar(identifier: .gregorian)
+    private static var calendar: Calendar { Calendar(identifier: .gregorian) }
 
     static func isNow(_ date: Date = Date()) -> Bool {
         let parts = calendar.dateComponents([.month, .day], from: date)
@@ -25,28 +25,27 @@ enum WinterSeason {
     // MARK: Поздравление в шапке
 
     /// До Нового года шапка считает дни, потом поздравляет: с Новым годом, а с 6 января с Рождеством.
-    /// Армянская Церковь празднует его восемь дней, по 13 января
+    /// Армянская Церковь празднует его восемь дней, по 13 января. До 6 января отсюда открывается новогодняя записка:
+    /// до полуночи запечатанная, потом раскрытая (WinterNote.swift)
     @MainActor
     static func greeting(language: AppLanguage, now: Date) -> HomeHint? {
         guard isAllowed, isNow(now) else { return nil }
         let parts = calendar.dateComponents([.month, .day], from: now)
         guard let month = parts.month, let day = parts.day else { return nil }
         if month == 12 {
-            // «Научи нас так счислять дни наши, чтобы нам приобрести сердце мудрое»
             return HomeHint(
                 id: "new_year_soon", symbol: "snowflake",
                 caption: language.pick(hy: "Մինչև Նոր տարի", ru: "До Нового года", en: "Until New Year"),
                 title: PaywallView.daysText(32 - day, language: language),
-                target: .reading(bookId: 19, chapter: 90, verse: 12)
+                target: .newYearNote
             )
         }
         if day < 6 {
-            // «Венчаешь лето благости Твоей»
             return HomeHint(
                 id: "new_year", symbol: "snowflake",
-                caption: language.pick(hy: "Շնորհավոր Նոր տարի", ru: "С Новым годом!", en: "Happy New Year!"),
-                title: language.pick(hy: "Խոսք Նոր տարվա համար", ru: "Слово на Новый год", en: "A word for the New Year"),
-                target: .reading(bookId: 19, chapter: 65, verse: 11)
+                caption: WinterNote.greeting(language),
+                title: WinterNote.title(language),
+                target: .newYearNote
             )
         }
         guard day < 14 else { return nil }
@@ -90,6 +89,7 @@ struct WinterMoodSource: ViewModifier {
     let isCovered: Bool
 
     @AppStorage(WinterSeason.storageKey) private var isAllowed = true
+    @ObservedObject private var note = WinterNoteWindow.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -107,7 +107,7 @@ struct WinterMoodSource: ViewModifier {
         WinterMood(
             isOn: isAllowed && WinterSeason.isAllowed && WinterSeason.isNow(),
             isSnowing: !reduceMotion && !isSavingPower,
-            isPaused: isCovered || scenePhase != .active
+            isPaused: isCovered || note.isShown || scenePhase != .active
         )
     }
 }
