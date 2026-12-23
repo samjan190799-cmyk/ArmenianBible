@@ -108,6 +108,7 @@ struct HomeHeaderTicker: View {
             .frame(minHeight: 44)
             .background(Capsule().fill(SanctuaryPalette.surface))
             .overlay(Capsule().strokeBorder(hint.target == .premium ? Paper.gold.opacity(0.65) : SanctuaryPalette.border, lineWidth: 1))
+            .winterCap()
             .contentShape(Capsule())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))

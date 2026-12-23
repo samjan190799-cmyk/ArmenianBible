@@ -125,6 +125,8 @@ struct ContentView: View {
                         .tag(3)
                 }
                 .tint(tabSelectionColor)
+                // Снег, который намело на панель вкладок (WinterViews.swift)
+                .overlay { WinterBarSnow(isHome: manager.activeTabSelection == 0) }
                 .preferredColorScheme(manager.appearanceMode.colorScheme)
                 // Статистика: какие вкладки открывают (Funnel, анонимно)
                 .onChange(of: manager.activeTabSelection) { tab in
@@ -611,6 +613,7 @@ struct HomeView: View {
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(SanctuaryPalette.surface))
                                 .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+                                .winterCap()
                         }
                         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
                         .accessibilityLabel(Text("settings_title".localized(for: manager.appLanguage)))

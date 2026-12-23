@@ -1,8 +1,9 @@
 import SwiftUI
 
 // MARK: - Зимнее убранство на экране
-// Снег падает позади карточек и за аркой окна, поэтому ни один текст он не закрывает. Рисунки в WinterArt.swift,
-// сроки и выключатель в WinterSeason.swift. Нажатия всё это пропускает, VoiceOver о нём не читает.
+// Снег падает позади карточек и за аркой окна, поэтому ни один текст он не закрывает. Пока Главная открыта, он копится
+// на всём, на что может лечь (WinterPile.swift). Рисунки в WinterArt.swift, сроки и выключатель в WinterSeason.swift.
+// Нажатия всё это пропускает, VoiceOver о нём не читает.
 
 // MARK: - Часы снегопада
 /// После паузы время идёт с того же места: снежинки продолжают путь, а не перескакивают
@@ -130,24 +131,28 @@ struct WinterWindowView: View {
     }
 }
 
-/// Сугроб на подоконнике
+/// Сугроб на подоконнике. Под стихом он ниже, чем под открытым фото
 private struct WinterSill: View {
     let isClosed: Bool
     let zoom: CGFloat
 
-    private static let height: CGFloat = 40
+    @ObservedObject private var pile = WinterPile.shared
 
     var body: some View {
+        let depth = pile.depth
         Canvas { context, size in
             WinterArt.drawSill(
                 size: size,
                 floorY: size.height - (isClosed ? 4 : 2) * zoom,
                 side: isClosed ? 2 * zoom : 0,
                 height: (isClosed ? 17 : 20) * zoom,
+                pile: depth,
+                heap: (isClosed ? 40 : 54) * zoom,
+                swell: (isClosed ? 8 : 16) * zoom,
                 in: context
             )
         }
-        .frame(height: Self.height)
+        .frame(height: 98 * zoom)
     }
 }
 
@@ -159,7 +164,9 @@ struct WinterGarland: View {
     var body: some View {
         if mood.isOn {
             ZStack {
+                WinterWindowEdge()
                 WinterBranches()
+                WinterGarlandSnow()
                 WinterLamps(isMoving: mood.isMoving)
             }
             .frame(height: WinterArt.garlandHeight)
@@ -182,6 +189,34 @@ private struct WinterBranches: View {
     }
 }
 
+/// Снег на верхнем крае окна. Стоит под ветвями
+private struct WinterWindowEdge: View {
+    @ObservedObject private var pile = WinterPile.shared
+
+    var body: some View {
+        let depth = pile.depth
+        Canvas { context, size in
+            var ctx = context
+            ctx.translateBy(x: WinterArt.bleed, y: WinterArt.bleed)
+            WinterArt.drawWindowEdge(width: size.width - WinterArt.bleed * 2, pile: depth, in: ctx)
+        }
+    }
+}
+
+/// Снег на самих ветвях, гранатах и игрушках
+private struct WinterGarlandSnow: View {
+    @ObservedObject private var pile = WinterPile.shared
+
+    var body: some View {
+        let depth = pile.depth
+        Canvas { context, size in
+            var ctx = context
+            ctx.translateBy(x: WinterArt.bleed, y: WinterArt.bleed)
+            WinterArt.drawGarlandSnow(width: size.width - WinterArt.bleed * 2, pile: depth, in: ctx)
+        }
+    }
+}
+
 /// Огоньки разгораются медленно, двенадцати кадров в секунду им хватает
 private struct WinterLamps: View {
     let isMoving: Bool
@@ -200,29 +235,56 @@ private struct WinterLamps: View {
     }
 }
 
-// MARK: - Снег на карточке
-/// Лежит на верхнем крае. Где именно и какой формы, решает название карточки: у одной и той же он всегда одинаковый
-private struct WinterDrift: View {
-    let name: String
+// MARK: - Снег на краях
+/// На что на Главной ложится снег
+private enum WinterPlace {
+    /// Карточка раздела или полоса «Сегодня». Где на ней первый снег и какой он формы, решает название:
+    /// у одной и той же карточки он всегда одинаковый
+    case card(String)
+    /// Кнопка в шапке
+    case button
+    /// Панель вкладок: на iOS 26 стеклянная капсула, раньше полоса во всю ширину экрана
+    case bar(isCapsule: Bool)
 
-    /// Сколько места нужно снегу над краем и под ним (у скруглённого угла край ниже)
-    private static let above: CGFloat = 5
-    private static let height: CGFloat = 26
+    func ledge(width: CGFloat) -> WinterArt.Ledge {
+        switch self {
+        case .card(let name):
+            let number = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+            let first: (from: CGFloat, to: CGFloat)
+            switch number % 3 {
+            case 0: first = (from: 4, to: width * 0.46)
+            case 1: first = (from: width * 0.40, to: width - 4)
+            default: first = (from: 4, to: width * 0.72)
+            }
+            return WinterArt.Ledge(width: width, corner: HomeSectionCard.cornerRadius, first: first, full: (from: 3, to: width - 3),
+                                   hang: 6.5, seed: CGFloat(number % 17) * 1.7 + 0.6)
+        case .button:
+            return WinterArt.Ledge(width: width, corner: 22, first: (from: width * 0.25, to: width * 0.75), full: (from: 4, to: width - 4),
+                                   hang: 2.6, seed: 0.9, isBare: true)
+        case .bar(let isCapsule):
+            let gap: CGFloat = isCapsule ? 14 : -24
+            // На обычной панели значки стоят у самого края: снегу там свисать некуда
+            return WinterArt.Ledge(width: width, corner: isCapsule ? 31 : 0, first: (from: width * 0.2, to: width * 0.8),
+                                   full: (from: gap, to: width - gap), hang: isCapsule ? 3.4 : 1.6, seed: 2.2, isBare: true)
+        }
+    }
+}
+
+/// Верх этого вида стоит на самом крае: снег поднимается над ним и свисает под ним
+private struct WinterDrift: View {
+    let place: WinterPlace
+
+    @ObservedObject private var pile = WinterPile.shared
+
+    private static let above: CGFloat = 13
+    static let height: CGFloat = 38
 
     var body: some View {
+        let depth = pile.depth
         Canvas { context, size in
-            let number = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-            let width = size.width
-            let ends: (from: CGFloat, to: CGFloat)
-            switch number % 3 {
-            case 0: ends = (4, width * 0.46)
-            case 1: ends = (width * 0.40, width - 4)
-            default: ends = (4, width * 0.72)
-            }
             var ctx = context
             ctx.translateBy(x: 0, y: Self.above)
-            WinterArt.drawDrift(from: ends.from, to: ends.to, width: width, corner: HomeSectionCard.cornerRadius, depth: 6.5,
-                                seed: CGFloat(number % 17) * 1.7 + 0.6, in: ctx)
+            WinterArt.drawDrift(on: place.ledge(width: size.width), pile: depth, in: ctx)
         }
         .frame(height: Self.height)
         .offset(y: -Self.above)
@@ -232,14 +294,14 @@ private struct WinterDrift: View {
 }
 
 private struct WinterDriftModifier: ViewModifier {
-    let name: String
+    let place: WinterPlace
 
     @Environment(\.winterMood) private var mood
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if mood.isOn {
-                WinterDrift(name: name)
+                WinterDrift(place: place)
             }
         }
     }
@@ -248,6 +310,41 @@ private struct WinterDriftModifier: ViewModifier {
 extension View {
     /// В новогодние дни на верхнем крае карточки лежит снег
     func winterDrift(_ name: String) -> some View {
-        modifier(WinterDriftModifier(name: name))
+        modifier(WinterDriftModifier(place: .card(name)))
+    }
+
+    /// На кнопках в шапке сначала пусто: снежная шапка на них нарастает, пока идёт снег
+    func winterCap() -> some View {
+        modifier(WinterDriftModifier(place: .button))
+    }
+}
+
+// MARK: - Снег на панели вкладок
+/// Стоит поверх всех вкладок: внутри Главной панель закрыла бы его. Виден, пока открыта Главная
+struct WinterBarSnow: View {
+    let isHome: Bool
+
+    @ObservedObject private var pile = WinterPile.shared
+
+    /// Насколько стеклянная панель отступает от краёв экрана
+    private static let glassMargin: CGFloat = 21
+
+    private var isCapsule: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+
+    var body: some View {
+        // Меньше 40 внизу только полоска жеста (на iPad панель вкладок бывает вверху), больше 130 там уже клавиатура
+        if isHome && pile.barHeight > 40 && pile.barHeight < 130 {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                WinterDrift(place: .bar(isCapsule: isCapsule))
+                    .padding(.horizontal, isCapsule ? Self.glassMargin : 0)
+                    .padding(.bottom, max(0, pile.barHeight - WinterDrift.height))
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
     }
 }
