@@ -17,8 +17,8 @@ permissions:
 jobs:
   build-and-deploy:
     name: Сборка и отправка в TestFlight
-    # Разовая тестовая сборка на обычной машине: Mac с Xcode 27 GitHub не давал. Эту ветку в main не сливать
-    runs-on: macos-latest
+    # Разовая тестовая сборка на Mac с процессором Intel: машин arm64 GitHub не давал. Эту ветку в main не сливать
+    runs-on: macos-26-intel
     env:
       FOR_APPSTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.appstore }}
 
