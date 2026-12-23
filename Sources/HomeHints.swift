@@ -144,7 +144,7 @@ struct HomeHint: Identifiable, Equatable {
 // MARK: - Подбор подсказок
 /// Своё — то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым), и в каждом круге
 /// раздел, где он ещё не был. Если своего меньше трёх, новыми разделами круг добирается до трёх.
-/// Без подписки в каждом круге ещё и предложение Luys Premium.
+/// Без подписки в каждом круге ещё и предложение Luys Premium. В новогодние дни круг открывает поздравление.
 /// Чтение, молитва часа и календарь сюда не входят: они всегда видны на полосе «Сегодня» (HomeTodayStrip.swift).
 @MainActor
 enum HomeHintEngine {
@@ -154,6 +154,11 @@ enum HomeHintEngine {
 
     static func hints(language: AppLanguage, now: Date = Date()) -> [HomeHint] {
         var round = sectionHints(language: language, now: now)
+        // Поздравление и подсказка в один и тот же раздел рядом не нужны
+        if let greeting = WinterSeason.greeting(language: language, now: now) {
+            round.removeAll { $0.target == greeting.target }
+            round.insert(greeting, at: 0)
+        }
         // Подписку вторым: первой остаётся самая нужная человеку подсказка
         if let offer = premiumHint(language: language) {
             round.insert(offer, at: min(1, round.count))

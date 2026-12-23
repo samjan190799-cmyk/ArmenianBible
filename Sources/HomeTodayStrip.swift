@@ -44,6 +44,7 @@ struct HomeTodayStrip: View {
             strip(at: Date())
         }
         .paperSheet(cornerRadius: HomeSectionCard.cornerRadius)
+        .winterDrift("today")
         .background(
             GeometryReader { proxy in
                 Color.clear

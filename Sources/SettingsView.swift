@@ -77,6 +77,7 @@ struct SettingsView: View {
     @State var selectedAppearanceMode: AppAppearanceMode = BibleManager.shared.appearanceMode
     @AppStorage(VerseCardStyle.storageKey) var verseCardStyleRaw: String = ""
     @AppStorage(HomeLayoutStyle.storageKey) var homeLayoutRaw: String = ""
+    @AppStorage(WinterSeason.storageKey) var isWinterDecorOn: Bool = true
     @State var selectedWidgetLanguage: WidgetLanguage = .followApp
     @State var selectedWidgetStyle: WidgetVisualStyle = .posterFrame
     @State var selectedLockCategory: LockScreenCategory = .pearls
@@ -239,10 +240,7 @@ struct SettingsView: View {
         switch page {
         case .root: return rootSections
         case .language: return [AnyView(appLanguageSection)]
-        case .look: return [
-            AnyView(appearanceModeSection), AnyView(verseCardStyleSection), AnyView(homeLayoutSection),
-            AnyView(colorThemeSection), AnyView(appIconSection)
-        ]
+        case .look: return lookSections
         case .verse: return [AnyView(verseSourceScopeSection), AnyView(contentTypeSection), AnyView(updateIntervalSection)]
         case .widgets: return widgetSections
         case .candles: return [AnyView(sanctuaryCandlesSection), AnyView(candleWidgetSection), AnyView(candlePrayerSection)]
@@ -253,6 +251,19 @@ struct SettingsView: View {
         case .system: return [AnyView(systemSection), AnyView(dataSection)]
         case .about: return [AnyView(aboutSection)]
         }
+    }
+
+    private var lookSections: [AnyView] {
+        var result = [AnyView(appearanceModeSection)]
+        // Выключатель есть только в новогодние дни: в остальное время выключать нечего
+        if WinterSeason.isNow() {
+            result.append(AnyView(winterDecorSection))
+        }
+        result.append(AnyView(verseCardStyleSection))
+        result.append(AnyView(homeLayoutSection))
+        result.append(AnyView(colorThemeSection))
+        result.append(AnyView(appIconSection))
+        return result
     }
 
     private func loadValues() {

@@ -68,6 +68,32 @@ extension SettingsView {
         }
     }
 
+    // MARK: Новогоднее оформление
+
+    /// Снег, еловые ветви и поздравление в шапке Главной (WinterSeason.swift)
+    var winterDecorSection: some View {
+        let language = selectedLanguage
+        return LuysGroup(language: language) {
+            LuysToggleRow(
+                symbol: "snowflake",
+                pigment: .lapis,
+                title: language.pick(hy: "Ամանորյա ձևավորում", ru: "Новогоднее оформление", en: "New Year decorations"),
+                caption: language.pick(
+                    hy: "Ձյուն և եղևնու ճյուղեր գլխավոր էկրանին մինչև հունվարի 14-ը",
+                    ru: "Снег и еловые ветви на Главной до 14 января",
+                    en: "Snow and fir branches on the Home screen until January 14"
+                ),
+                isOn: Binding(
+                    get: { isWinterDecorOn },
+                    set: { newValue in
+                        Haptics.impact(.light)
+                        isWinterDecorOn = newValue
+                    }
+                )
+            )
+        }
+    }
+
     // MARK: Карточка стиха и вид Главной
 
     /// Вид карточки стиха на Главной: выбранный действует и в светлой, и в тёмной теме
