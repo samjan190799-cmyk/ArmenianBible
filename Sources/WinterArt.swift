@@ -168,6 +168,25 @@ enum WinterArt {
         PomegranateRenderer.drawFruit(fruit, palette: .light, lineWidth: 0.6, withStem: false, in: ctx)
     }
 
+    /// Две ветки с гранатами на верхнем валике новогодней записки (WinterNoteView.swift)
+    static func drawSprig(at middle: CGPoint, in ctx: GraphicsContext) {
+        for side in [-1, 1] as [CGFloat] {
+            let points = bend(from: CGPoint(x: middle.x + side * 6, y: middle.y + 3), CGPoint(x: middle.x + side * 40, y: middle.y - 9),
+                              to: CGPoint(x: middle.x + side * 92, y: middle.y + 1), steps: 26)
+            drawFir(along: points, needle: 14, seed: side * 40 + 21, in: ctx)
+        }
+        for side in [-1, 1] as [CGFloat] {
+            let small = PomegranateTreeLayout.Fruit(x: middle.x + side * 16, y: middle.y + 1, r: 8.5,
+                                                    stemX: middle.x + side * 11, stemY: middle.y - 10, isOpen: false)
+            PomegranateRenderer.drawFruit(small, palette: .light, lineWidth: 0.6, withStem: false, in: ctx)
+            for spot in [CGPoint(x: 28, y: -4), CGPoint(x: 32, y: 2), CGPoint(x: 27, y: 6)] {
+                drawBerry(at: CGPoint(x: middle.x + side * spot.x, y: middle.y + spot.y), radius: 2.6, in: ctx)
+            }
+        }
+        let fruit = PomegranateTreeLayout.Fruit(x: middle.x, y: middle.y + 3, r: 12, stemX: middle.x, stemY: middle.y - 11, isOpen: true)
+        PomegranateRenderer.drawFruit(fruit, palette: .light, lineWidth: 0.6, withStem: false, in: ctx)
+    }
+
     /// Огоньки гирлянды: тёплые, как свечи, и разгораются по очереди
     static func drawLamps(at time: CGFloat, width real: CGFloat, in context: GraphicsContext) {
         let zoom = HomeWindowArt.scale(for: real)

@@ -102,11 +102,13 @@ enum HomeHintTarget: Equatable {
     case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, baptism, noah, jonah, david, assistant, recap, faithBasics
     /// Экран подписки
     case premium
+    /// Новогодняя записка (WinterNote.swift)
+    case newYearNote
 
-    /// Какой раздел открывает подсказка; у предложения подписки раздела нет
+    /// Какой раздел открывает подсказка; у предложения подписки и у новогодней записки раздела нет
     var section: HabitLog.Habit? {
         switch self {
-        case .premium: return nil
+        case .premium, .newYearNote: return nil
         case .reading, .bible: return .reading
         case .narek: return .narek
         case .prayerHours: return .prayerHours

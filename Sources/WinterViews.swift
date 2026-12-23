@@ -70,6 +70,15 @@ struct WinterPageSnow: View {
     }
 }
 
+/// Снег в новогоднюю ночь, на весь экран записки (WinterNoteView.swift)
+struct WinterNightSnow: View {
+    let isMoving: Bool
+
+    var body: some View {
+        WinterSnowfall(flakes: WinterArt.pageFlakes, spacing: 2400, tint: 0xF1F5FB, rim: 0x8FA8C6, rimAlpha: 0, isMoving: isMoving)
+    }
+}
+
 // MARK: - Зима за окном
 /// Лежит на фото, под рамой и стихом: снег падает, на подоконнике сугроб.
 /// `textTop` — где на карточке начинается стих: ниже снег почти прозрачный

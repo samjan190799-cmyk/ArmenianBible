@@ -929,6 +929,7 @@ struct HomeView: View {
         switch target {
         // Обычно подписку открывает сама шапка, со своим источником для статистики
         case .premium: isShowingPaywall = true
+        case .newYearNote: WinterNoteWindow.shared.show()
         case let .reading(bookId, chapter, verse):
             manager.openBibleReader(bookId: bookId, chapter: chapter, verse: verse)
         case .bible: manager.openBibleReader()

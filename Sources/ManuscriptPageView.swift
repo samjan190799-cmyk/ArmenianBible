@@ -420,6 +420,8 @@ struct ManuscriptPageView: View {
     var isLiveWriting = false
     var parchmentSeed: UInt32?
     var quillLift: CGFloat?
+    /// Своя запись внизу листа вместо памятной: у новогодней записки (WinterNote.swift)
+    var colophon: (opening: String, name: String, date: String)?
 
     var body: some View {
         let layout = ManuscriptTextLayout.cached(for: page, pen: pen, prayer: isLiveWriting)
@@ -436,7 +438,8 @@ struct ManuscriptPageView: View {
                 ManuscriptRenderer.drawInitial(initial, progress: reveal.initial, offsetY: layout.offsetY, style: look, gold: gold, in: context)
                 ManuscriptRenderer.drawText(layout, progress: reveal.text, lift: quillLift ?? reveal.colophon, pen: pen, look: look, in: context)
                 ManuscriptRenderer.drawMarginOrnament(progress: reveal.margin, style: look, gold: gold, in: context)
-                ManuscriptRenderer.drawEnding(page: page, layout: layout, progress: reveal.colophon, gold: gold, in: context)
+                ManuscriptRenderer.drawEnding(page: page, layout: layout, colophon: colophon ?? page.colophonLines,
+                                              progress: reveal.colophon, gold: gold, in: context)
                 ManuscriptRenderer.drawGlints(reveal: reveal, initialOffsetY: layout.offsetY, gold: gold, in: context)
                 if showsWatermark {
                     ManuscriptRenderer.drawWatermark(palette: page.look.palette, in: context)
@@ -1143,8 +1146,8 @@ enum ManuscriptRenderer {
     }
 
     // MARK: Ссылка, концовка и памятная запись
-    static func drawEnding(page: ManuscriptPage, layout: ManuscriptTextLayout, progress p: CGFloat,
-                           gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawEnding(page: ManuscriptPage, layout: ManuscriptTextLayout, colophon lines: (opening: String, name: String, date: String),
+                           progress p: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
         guard p > 0 else { return }
         let P = page.look.palette
         let cx = ManuscriptGeometry.textRect.midX
@@ -1188,7 +1191,6 @@ enum ManuscriptRenderer {
         strokeGold(rule, width: 0.8, gold: gold, in: colophon)
         fillGold(blossomCross(center: CGPoint(x: cx, y: dividerY), size: 13), gold: gold, in: colophon)
 
-        let lines = page.colophonLines
         var y = dividerY + 21
         let opening = ctx.resolve(Text(lines.opening).font(PaperFont.font(size: 12.5, weight: .medium)).foregroundColor(c(P.rubric)))
         colophon.draw(opening, at: CGPoint(x: cx, y: y), anchor: .center)
