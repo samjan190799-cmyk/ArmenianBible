@@ -897,21 +897,23 @@ struct PersonalPathBannerCardView: View {
 
     @ObservedObject private var store = PersonalPathStore.shared
 
-    private var subtitle: String {
-        let total = PersonalPathLogic.daysPerPath
-        if let path = store.path {
-            if path.isFinished {
-                return language.pick(hy: "Ճանապարհն անցած է", ru: "Путь пройден", en: "Path completed")
-            }
-            if let day = path.nextDay {
-                return language.pick(
-                    hy: "Այսօր՝ օր \(day.number)՝ \(total)-ից",
-                    ru: "Сегодня: день \(day.number) из \(total)",
-                    en: "Today: day \(day.number) of \(total)"
-                )
-            }
+    /// На каком дне человек; пока путь не выбран, ничего
+    private var status: String? {
+        guard let path = store.path else { return nil }
+        if path.isFinished {
+            return language.pick(hy: "Ճանապարհն անցած է", ru: "Путь пройден", en: "Path completed")
         }
+        guard let day = path.nextDay else { return nil }
+        let total = PersonalPathLogic.daysPerPath
         return language.pick(
+            hy: "Այսօր՝ օր \(day.number)՝ \(total)-ից",
+            ru: "Сегодня: день \(day.number) из \(total)",
+            en: "Today: day \(day.number) of \(total)"
+        )
+    }
+
+    private var subtitle: String {
+        status ?? language.pick(
             hy: "Յոթ օր ընթերցանություն՝ ձեր իրավիճակի համար",
             ru: "Семь дней чтения под вашу ситуацию",
             en: "Seven days of reading for your situation"
@@ -919,14 +921,12 @@ struct PersonalPathBannerCardView: View {
     }
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "sunrise",
-            label: language.pick(hy: "ՃԱՆԱՊԱՐՀ", ru: "ПУТЬ", en: "PATH"),
-            labelColor: Paper.gold,
+        HomeSectionCard(
+            art: .personalPath,
+            eyebrow: language.pick(hy: "ՃԱՆԱՊԱՐՀ", ru: "ПУТЬ", en: "PATH"),
             title: language.pick(hy: "Անձնական ճանապարհ", ru: "Личный путь", en: "Personal Path"),
             subtitle: subtitle,
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
+            status: status,
             onOpen: onOpen
         )
     }

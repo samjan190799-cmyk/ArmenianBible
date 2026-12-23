@@ -503,7 +503,8 @@ struct HomeArtTile: View {
         .accessibilityHidden(true)
     }
 
-    private static func draw(_ shape: HomeTileShape, in context: GraphicsContext) {
+    /// Одна фигура описания. Этим же рисуют ниши разделов (HomeNiche.swift)
+    static func draw(_ shape: HomeTileShape, in context: GraphicsContext) {
         var ctx = context
         if shape.opacity < 1 {
             ctx.opacity = shape.opacity

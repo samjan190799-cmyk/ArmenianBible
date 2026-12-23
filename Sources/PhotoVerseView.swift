@@ -443,18 +443,15 @@ struct PhotoVerseBannerCardView: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "photo.on.rectangle",
-            label: language.pick(hy: "ԼՈՒՍԱՆԿԱՐ", ru: "ФОТО", en: "PHOTO"),
-            labelColor: Paper.gold,
+        HomeSectionCard(
+            art: .photoVerse,
+            eyebrow: language.pick(hy: "ԼՈՒՍԱՆԿԱՐ", ru: "ФОТО", en: "PHOTO"),
             title: language.pick(hy: "Տող լուսանկարից", ru: "Стих по фото", en: "Verse from a photo"),
             subtitle: language.pick(
                 hy: "Ընտրեք լուսանկար և ստացեք քարտ աստվածաշնչյան տողով",
                 ru: "Выберите снимок, получите открытку со стихом",
                 en: "Pick a photo, get a verse card"
             ),
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
             onOpen: onOpen
         )
     }

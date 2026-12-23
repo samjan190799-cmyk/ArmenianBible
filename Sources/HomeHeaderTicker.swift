@@ -88,11 +88,11 @@ struct HomeHeaderTicker: View {
                     .foregroundColor(Paper.gold)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(capitals(hint.caption))
+                    Text(language.capitals(hint.caption))
                         .font(PaperFont.font(size: 10, weight: .semibold))
                         .tracking(1.2)
                         .foregroundColor(Paper.gold)
-                    Text(capitals(hint.title))
+                    Text(language.capitals(hint.title))
                         .font(PaperFont.font(size: 13, weight: .medium))
                         .tracking(1.0)
                         .foregroundColor(Paper.inkSecondary)
@@ -112,12 +112,6 @@ struct HomeHeaderTicker: View {
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
         .accessibilityLabel(Text("\(hint.caption). \(hint.title)"))
-    }
-
-    /// Заглавными, как дата. Армянскую «և» заранее раскрываем в «եվ»: иначе вместо «ԵՎ» получается «ԵՒ»
-    private func capitals(_ text: String) -> String {
-        text.replacingOccurrences(of: "\u{0587}", with: "\u{0565}\u{057E}")
-            .uppercased(with: Locale(identifier: language.localeCode))
     }
 
     @MainActor

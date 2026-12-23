@@ -84,18 +84,11 @@ struct FaithBasicsBannerCardView: View {
     }
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "text.book.closed.fill",
-            label: language.pick(hy: "ՀԱՎԱՏՔԻ ՀԻՄՈՒՆՔՆԵՐ", ru: "ОСНОВЫ ВЕРЫ", en: "BASICS OF FAITH"),
-            labelColor: Paper.moss,
-            title: language.pick(
-                hy: "Այն, ինչ պետք է իմանա յուրաքանչյուր քրիստոնյա",
-                ru: "Главное, что должен знать христианин",
-                en: "What every Christian should know"
-            ),
+        HomeSectionCard(
+            art: .faithBasics,
+            title: language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"),
             subtitle: subtitle,
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
+            status: subtitle,
             onOpen: onOpen
         )
     }

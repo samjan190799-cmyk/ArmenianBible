@@ -83,7 +83,7 @@ struct ReaderChapterHeader: View {
     }
 
     private var bookTitle: some View {
-        Text(capitals(bookName))
+        Text(language.capitals(bookName))
             .font(PaperFont.font(size: 15, weight: .semibold))
             .tracking(4)
             .foregroundColor(Paper.inkSecondary)
@@ -117,12 +117,6 @@ struct ReaderChapterHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .position(x: geo.size.width / 2, y: height * scale)
         }
-    }
-
-    /// Заглавными. Армянскую «և» заранее раскрываем в «եվ», иначе вместо «ԵՎ» получается «ԵՒ»
-    private func capitals(_ text: String) -> String {
-        text.replacingOccurrences(of: "\u{0587}", with: "\u{0565}\u{057E}")
-            .uppercased(with: Locale(identifier: language.localeCode))
     }
 }
 

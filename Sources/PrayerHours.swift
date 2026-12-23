@@ -27,6 +27,11 @@ enum PrayerHour: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Тот же значок контуром: для полосы «Сегодня» на Главной
+    var outlineSymbol: String {
+        symbol.replacingOccurrences(of: ".fill", with: "")
+    }
+
     /// Время напоминания по умолчанию, минут от полуночи
     var defaultMinutes: Int {
         switch self {
@@ -55,6 +60,22 @@ enum PrayerHour: String, CaseIterable, Identifiable {
         case .evening: return language.pick(hy: "Երեկոյան աղոթք", ru: "Вечерняя молитва", en: "Evening prayer")
         case .night: return language.pick(hy: "Գիշերային աղոթք", ru: "Молитва на ночь", en: "Night prayer")
         }
+    }
+
+    /// Время для надписи, в формате языка приложения («18:30» или «6:30 PM»)
+    static func timeText(_ minutes: Int, language: AppLanguage) -> String {
+        let date = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeCode)
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
+    }
+
+    /// Подпись часа, который ещё не настал: «с 18:00»
+    static func opensFromText(_ minutes: Int, language: AppLanguage) -> String {
+        let time = timeText(minutes, language: language)
+        return language.pick(hy: "\(time)-ից", ru: "с \(time)", en: "from \(time)")
     }
 
     func shortTitle(for language: AppLanguage) -> String {
@@ -375,6 +396,17 @@ final class PrayerHoursStore: ObservableObject {
     func refresh() {
         refreshDone()
     }
+
+    /// Сколько молитв сегодня прочитано; пока ни одной, nil
+    func doneText(for language: AppLanguage) -> String? {
+        let done = doneToday.count
+        guard done > 0 else { return nil }
+        return language.pick(
+            hy: "Այսօր աղոթել եք՝ \(done) / 4",
+            ru: "Сегодня помолились: \(done) из 4",
+            en: "Prayed today: \(done) of 4"
+        )
+    }
 }
 
 // MARK: Карточка на главном экране
@@ -387,14 +419,7 @@ struct PrayerHoursBannerCardView: View {
     @ObservedObject private var store = PrayerHoursStore.shared
 
     private var subtitle: String {
-        let done = store.doneToday.count
-        if done > 0 {
-            return language.pick(
-                hy: "Այսօր աղոթել եք՝ \(done) / 4",
-                ru: "Сегодня помолились: \(done) из 4",
-                en: "Prayed today: \(done) of 4"
-            )
-        }
+        if let done = store.doneText(for: language) { return done }
         let now = PrayerHour.current()
         return language.pick(
             hy: "Հիմա՝ \(now.title(for: .armenian).lowercased())",
@@ -404,14 +429,12 @@ struct PrayerHoursBannerCardView: View {
     }
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "sunrise.fill",
-            label: language.pick(hy: "ԱՂՈԹՔ ԺԱՄԵՐՈՎ", ru: "МОЛИТВЫ ПО ЧАСАМ", en: "PRAYERS BY THE HOUR"),
-            labelColor: Paper.cinnabar,
+        HomeSectionCard(
+            art: .prayerHours,
+            eyebrow: language.pick(hy: "ԱՂՈԹՔ ԺԱՄԵՐՈՎ", ru: "МОЛИТВЫ ПО ЧАСАМ", en: "PRAYERS BY THE HOUR"),
             title: language.pick(hy: "Աղոթքի րոպե օրվա ընթացքում", ru: "Минута молитвы в течение дня", en: "A minute of prayer through the day"),
             subtitle: subtitle,
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
+            status: store.doneText(for: language),
             onOpen: onOpen
         )
         .onAppear { store.refresh() }
@@ -549,7 +572,7 @@ struct PrayerHoursView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         if showsTimes {
-                            Text(isLocked && !isDone ? opensFromText(store.openingMinutes(for: hour)) : " ")
+                            Text(isLocked && !isDone ? PrayerHour.opensFromText(store.openingMinutes(for: hour), language: language) : " ")
                                 .font(PaperFont.font(size: 10, weight: .medium))
                                 .foregroundColor(isSelected ? Paper.onAccent : Paper.inkSecondary)
                                 .lineLimit(1)
@@ -585,7 +608,7 @@ struct PrayerHoursView: View {
 
     /// Закрытая карточка: ни отрывка, ни ссылки, ни приглашения, ни кнопки «Аминь», только час и сколько осталось
     private var lockedCard: some View {
-        let opensAt = store.openingMinutes(for: selected)
+        let opensAtText = PrayerHour.timeText(store.openingMinutes(for: selected), language: language)
         let wait = store.minutesUntilOpen(selected, at: now) ?? 1
         return VStack(spacing: 16) {
             ZStack(alignment: .bottomTrailing) {
@@ -603,9 +626,9 @@ struct PrayerHoursView: View {
                     .font(PaperFont.font(size: 20, weight: .semibold))
                     .foregroundColor(Paper.ink)
                 Text(language.pick(
-                    hy: "Աղոթքը կբացվի ժամը \(timeText(opensAt))-ին",
-                    ru: "Откроется в \(timeText(opensAt))",
-                    en: "Opens at \(timeText(opensAt))"
+                    hy: "Աղոթքը կբացվի ժամը \(opensAtText)-ին",
+                    ru: "Откроется в \(opensAtText)",
+                    en: "Opens at \(opensAtText)"
                 ))
                 .font(PaperFont.font(size: 15, weight: .semibold))
                 .foregroundColor(Paper.gold)
@@ -627,22 +650,6 @@ struct PrayerHoursView: View {
         .padding(20)
         .frame(maxWidth: .infinity)
         .paperSheet(cornerRadius: 22)
-    }
-
-    /// Время для надписи, в формате языка приложения («18:30» или «6:30 PM»)
-    private func timeText(_ minutes: Int) -> String {
-        let date = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: language.localeCode)
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return formatter.string(from: date)
-    }
-
-    /// Подпись на плитке часа, который ещё не настал: «с 18:00»
-    private func opensFromText(_ minutes: Int) -> String {
-        let time = timeText(minutes)
-        return language.pick(hy: "\(time)-ից", ru: "с \(time)", en: "from \(time)")
     }
 
     /// Сколько осталось, по-человечески: «2 ч 35 мин», «12 мин»

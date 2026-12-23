@@ -880,7 +880,7 @@ struct SettingsView: View {
     /// Вид карточки стиха на Главной: выбранный действует и в светлой, и в тёмной теме
     @ViewBuilder
     var verseCardStyleSection: some View {
-        let current = VerseCardStyle.resolved(verseCardStyleRaw, isLightTheme: colorScheme == .light)
+        let current = VerseCardStyle.resolved(verseCardStyleRaw)
         VStack(alignment: .leading, spacing: 10) {
             Text("verse_card_style_title".localized(for: selectedLanguage))
                 .font(PaperFont.font(size: 15, weight: .semibold))
@@ -890,7 +890,6 @@ struct SettingsView: View {
                 ForEach(VerseCardStyle.allCases) { style in
                     let isSelected = current == style
                     Button {
-                        // Сохраняем и нажатие на уже отмеченный вид: после этого он не меняется вместе с темой
                         Haptics.impact(.light)
                         verseCardStyleRaw = style.rawValue
                     } label: {
@@ -1198,12 +1197,17 @@ private struct HomeLayoutSample: View {
 }
 
 // MARK: - Набросок карточки стиха для настроек: где фото, а где стих
+/// Рама настоящая, уменьшенная (HomeVerseWindow.swift), вместо фото небо, вместо стиха полоски
 private struct VerseCardStyleSample: View {
     let style: VerseCardStyle
 
+    private static let size = CGSize(width: 96, height: 104)
+    /// Сколько у вида «фото сверху» занимает само фото
+    private static let photoHeight: CGFloat = 60
+
     private var sky: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.36, green: 0.47, blue: 0.62), Color(red: 0.07, green: 0.10, blue: 0.17)],
+            colors: [Color(red: 0.45, green: 0.58, blue: 0.74), Color(red: 0.07, green: 0.10, blue: 0.17)],
             startPoint: .top,
             endPoint: .bottom
         )
@@ -1211,31 +1215,37 @@ private struct VerseCardStyleSample: View {
 
     private func textLines(_ color: Color) -> some View {
         VStack(spacing: 5) {
-            Capsule().fill(color).frame(width: 56, height: 4)
-            Capsule().fill(color).frame(width: 66, height: 4)
-            Capsule().fill(color).frame(width: 44, height: 4)
+            Capsule().fill(color).frame(width: 52, height: 3.5)
+            Capsule().fill(color).frame(width: 60, height: 3.5)
+            Capsule().fill(color).frame(width: 40, height: 3.5)
         }
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         VStack(spacing: 0) {
             if style == .full {
-                ZStack {
-                    sky
-                    textLines(CinematicPalette.text)
-                }
+                sky
+                    .padding(2)
+                    .overlay(HomeWindowFrame(isClosed: true).equatable())
+                    .overlay(alignment: .bottom) {
+                        textLines(CinematicPalette.text)
+                            .padding(.bottom, 14)
+                    }
             } else {
-                sky.frame(height: 42)
-                Rectangle().fill(Paper.goldFill).frame(height: 1.5)
+                sky
+                    .padding([.top, .horizontal], 2)
+                    .overlay(HomeWindowFrame(isClosed: false).equatable())
+                    .frame(height: Self.photoHeight)
                 textLines(Paper.inkSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Paper.sheet)
             }
         }
-        .frame(width: 96, height: 88)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Paper.hairline, lineWidth: 1))
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(
+            HomeWindowCardShape()
+                .fill(Paper.sheet)
+                .overlay(HomeWindowCardShape().strokeBorder(Paper.hairline, lineWidth: 1))
+        )
         .accessibilityHidden(true)
     }
 }

@@ -1303,7 +1303,6 @@ struct ManuscriptBannerCardView: View {
 
     @ObservedObject private var library = ManuscriptLibrary.shared
     @State private var samplePage: ManuscriptPage?
-    @Environment(\.colorScheme) private var colorScheme
     /// Читаются, чтобы карточка обновлялась, когда в мастерской дописан лист (серия считается в ManuscriptRitual)
     @AppStorage(ManuscriptRitual.lastDayKey) private var lastWrittenDay = ""
     @AppStorage(ManuscriptRitual.streakKey) private var storedStreak = 0
@@ -1371,152 +1370,38 @@ struct ManuscriptBannerCardView: View {
         ManuscriptText.pick(language, hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran")
     }
 
-    @Environment(\.homeTileMode) private var tileMode
+    /// Листов ещё нет: «новое». Дальше сколько собрано до переплёта
+    private var badge: HomeCardBadge {
+        if library.pages.isEmpty {
+            return HomeCardBadge(text: ManuscriptText.pick(language, hy: "ՆՈՐ", ru: "НОВОЕ", en: "NEW"))
+        }
+        return HomeCardBadge(text: "\(library.volumeProgress)/\(ManuscriptLibrary.codexSize)", color: Paper.inkSecondary)
+    }
+
+    /// Новый лист: случайный стих на пергаменте, не стих дня
+    private var plus: HomeCardPlus? {
+        guard !library.pages.isEmpty else { return nil }
+        return HomeCardPlus(
+            accessibilityLabel: ManuscriptText.pick(language, hy: "Նոր էջ", ru: "Новый лист", en: "New page"),
+            action: onNewLeaf
+        )
+    }
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    /// Миниатюра первого листа на плитке: та же, что в списке, но 52 pt
-    private var tileIcon: some View {
-        let inner: CGFloat = 44
-        return ZStack {
-            if colorScheme == .light {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(HomeTileParchment.ground)
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
-                    .frame(width: 52, height: 52)
-            } else {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(ManuscriptPalette.color(0x15100B))
-                    .frame(width: 52, height: 52)
-            }
-            if let page = thumbnailPage {
-                ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
-                    .scaleEffect(inner / ManuscriptGeometry.size.height)
-                    .frame(width: ManuscriptGeometry.size.width * inner / ManuscriptGeometry.size.height, height: inner)
-                    .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
-            }
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: {
-            if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
-        }) {
-            HomeTileFace(
-                icon: AnyView(tileIcon),
-                eyebrow: eyebrowText,
-                title: titleText,
-                subtitle: subtitle,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary
-            )
-        }
-        .onAppear {
-            if samplePage == nil {
-                samplePage = ManuscriptPool.curatedPages(language: language, excluding: [], count: 1).first
-            }
-        }
-    }
-
-    private var listBody: some View {
-        HStack(spacing: 10) {
-            Button {
+        HomeSectionCard(
+            art: .manuscript(thumbnailPage),
+            eyebrow: eyebrowText,
+            title: titleText,
+            subtitle: subtitle,
+            status: library.pages.isEmpty ? nil : subtitle,
+            badge: badge,
+            showsBadgeOnTile: false,
+            note: ritualLine,
+            plus: plus,
+            onOpen: {
                 if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
-            } label: {
-                HStack(spacing: 14) {
-                    ZStack {
-                        if colorScheme == .light {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(HomeTileParchment.ground)
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
-                                .frame(width: 68, height: 68)
-                        } else {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(ManuscriptPalette.color(0x15100B))
-                                .frame(width: 68, height: 68)
-                        }
-                        if let page = thumbnailPage {
-                            ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
-                                .scaleEffect(60 / ManuscriptGeometry.size.height)
-                                .frame(width: ManuscriptGeometry.size.width * 60 / ManuscriptGeometry.size.height, height: 60)
-                                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(eyebrowText)
-                                .font(PaperFont.font(size: 10, weight: .semibold))
-                                .foregroundColor(Paper.cinnabar)
-                                .tracking(1.2)
-                            if library.pages.isEmpty {
-                                Text(ManuscriptText.pick(language, hy: "ՆՈՐ", ru: "НОВОЕ", en: "NEW"))
-                                    .font(PaperFont.font(size: 8, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                            } else {
-                                Text("\(library.volumeProgress)/\(ManuscriptLibrary.codexSize)")
-                                    .font(PaperFont.font(size: 8, weight: .semibold))
-                                    .foregroundColor(Paper.inkSecondary)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 0.8))
-                            }
-                        }
-                        Text(titleText)
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text(subtitle)
-                            .font(PaperFont.font(size: 12))
-                            .foregroundColor(Paper.inkSecondary)
-                            .lineLimit(2)
-                        if let ritual = ritualLine {
-                            Text(ritual)
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
-
-            if library.pages.isEmpty {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            } else {
-                // Новый лист: случайный стих на пергаменте, не стих дня
-                Button {
-                    onNewLeaf()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 1))
-                }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.9))
-                .accessibilityLabel(Text(ManuscriptText.pick(language, hy: "Նոր էջ", ru: "Новый лист", en: "New page")))
-            }
-        }
-        .padding(14)
-        .paperSheet(cornerRadius: 18)
-        .padding(.horizontal, 20)
+        )
         .onAppear {
             if samplePage == nil {
                 samplePage = ManuscriptPool.curatedPages(language: language, excluding: [], count: 1).first

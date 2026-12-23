@@ -394,75 +394,28 @@ struct HomeView: View {
     }
 
     // MARK: - Стих дня
-    // Два вида на выбор в настройках (VerseCardStyle):
-    // на всю карточку — кадр-фотография по смыслу стиха, поверх него текст;
-    // фото сверху — «миниатюра» рукописи: под золотой чертой стих чернилами на листе цвета темы.
-    // Без выбора в тёмной теме первый, в светлой второй.
+    // Карточка похожа на окно в золотой арке, сквозь него видна фотография по смыслу стиха (HomeVerseWindow.swift).
+    // Два вида на выбор в настройках (VerseCardStyle): стих прямо на фото или под аркой на листе цвета темы.
 
-    private var isVerseMiniature: Bool {
-        VerseCardStyle.resolved(verseCardStyleRaw, isLightTheme: colorScheme == .light) == .photoTop
+    private var verseCardStyle: VerseCardStyle {
+        VerseCardStyle.resolved(verseCardStyleRaw)
     }
+
+    /// Стих стоит на фото, а не на листе: краски светлые в любой теме
+    private var isVerseOnPhoto: Bool { verseCardStyle == .full }
 
     private var verseReferenceColor: Color {
-        isVerseMiniature ? Paper.cinnabar : CinematicPalette.gold
-    }
-
-    private var verseReferenceFill: Color {
-        isVerseMiniature ? Color.clear : Color.black.opacity(0.28)
+        isVerseOnPhoto ? CinematicPalette.windowGold : Paper.cinnabar
     }
 
     private var verseIconColor: Color {
-        isVerseMiniature ? Paper.inkSecondary : CinematicPalette.secondary
-    }
-
-    @ViewBuilder
-    private var verseCardSurface: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        if isVerseMiniature {
-            VStack(spacing: 0) {
-                // Высота фото задана пустым слоем: он же принимает нажатия, а само фото,
-                // которое шире своей рамки, нажатий не перехватывает и не задевает шапку
-                Color.clear
-                    .frame(height: 206)
-                    .contentShape(Rectangle())
-                    .background(
-                        CinematicQuoteBackground(choice: verseBackdrop, scrim: false)
-                            .allowsHitTesting(false)
-                    )
-                    .clipped()
-                Rectangle()
-                    .fill(Paper.goldFill)
-                    .frame(height: 2)
-                verseCardContent
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
-                    .padding(.bottom, 12)
-            }
-            .frame(maxWidth: .infinity)
-            .background(
-                LinearGradient(colors: [SanctuaryPalette.surfaceLit, SanctuaryPalette.surface], startPoint: .top, endPoint: .bottom)
-            )
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(SanctuaryPalette.border, lineWidth: 1))
-            .background(shape.fill(SanctuaryPalette.surface).shadow(color: Paper.shadow, radius: 12, x: 0, y: 8))
-        } else {
-            verseCardContent
-                .padding(.horizontal, 26)
-                .padding(.top, 30)
-                .padding(.bottom, 14)
-                // Карточка не ниже 420 pt: фото должно читаться как кадр, а не как полоска за текстом.
-                // Длинный стих растягивает её дальше, содержимое остаётся по центру кадра.
-                .frame(maxWidth: .infinity, minHeight: 420)
-                .background(CinematicQuoteBackground(choice: verseBackdrop))
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(CinematicPalette.gold.opacity(0.22), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.45), radius: 18, x: 0, y: 10)
-                .environment(\.colorScheme, .dark)
-        }
+        isVerseOnPhoto ? CinematicPalette.text : Paper.inkSecondary
     }
 
     private var verseCard: some View {
-        verseCardSurface
+        HomeVerseWindow(choice: verseBackdrop, style: verseCardStyle) {
+            verseCardContent
+        }
             .padding(.horizontal, 20)
             .onAppear {
                 if verseBackdrop == nil {
@@ -501,17 +454,14 @@ struct HomeView: View {
     }
 
     private var verseCardContent: some View {
-        VStack(spacing: isVerseMiniature ? 14 : 18) {
-            PaperOrnament()
-
+        VStack(spacing: 0) {
             Text(manager.currentVerse.text)
-                .font(PaperFont.font(size: 23))
-                .foregroundColor(isVerseMiniature ? Paper.ink : CinematicPalette.text)
+                .font(PaperFont.font(size: HomeVerseType.size(for: manager.currentVerse.text), weight: .medium))
+                .foregroundColor(isVerseOnPhoto ? CinematicPalette.windowText : Paper.ink)
                 .multilineTextAlignment(.center)
-                .lineSpacing(7)
-                .padding(.horizontal, 4)
+                .lineSpacing(6)
                 .fixedSize(horizontal: false, vertical: true)
-                .shadow(color: isVerseMiniature ? Color.clear : CinematicPalette.textShadow, radius: 10, x: 0, y: 2)
+                .shadow(color: isVerseOnPhoto ? CinematicPalette.textShadow : Color.clear, radius: 8, x: 0, y: 1)
                 .opacity(animateVerse ? 1 : 0)
                 .offset(y: animateVerse ? 0 : 15)
 
@@ -522,39 +472,31 @@ struct HomeView: View {
                         triggerHaptic(.light)
                         ScriptureLocator.open(manager.currentVerse)
                     } label: {
-                        HStack(spacing: 5) {
-                            Text(manager.currentVerse.reference.uppercased())
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .tracking(1.6)
+                        HStack(spacing: 6) {
+                            verseReference
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .foregroundColor(verseReferenceColor)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(verseReferenceFill))
-                        .overlay(Capsule().strokeBorder(isVerseMiniature ? Paper.hairline : CinematicPalette.gold.opacity(0.35), lineWidth: 0.8))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
                 } else {
-                    Text(manager.currentVerse.reference.uppercased())
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .tracking(1.6)
+                    verseReference
                         .foregroundColor(verseReferenceColor)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(verseReferenceFill))
+                        .frame(minHeight: 44)
                 }
             }
-            .shadow(color: isVerseMiniature ? Color.clear : CinematicPalette.textShadow, radius: 6, x: 0, y: 1)
+            .shadow(color: isVerseOnPhoto ? CinematicPalette.textShadow : Color.clear, radius: 6, x: 0, y: 1)
             .opacity(animateVerse ? 1 : 0)
             .offset(y: animateVerse ? 0 : 10)
 
             Rectangle()
-                .fill(isVerseMiniature ? Paper.hairline : CinematicPalette.hairline)
+                .fill(isVerseOnPhoto ? CinematicPalette.windowGold.opacity(0.28) : Paper.hairline)
                 .frame(height: 1)
-                .padding(.top, 4)
+                .padding(.bottom, 4)
 
             // Кнопки управления стихом: Избранное, Обои, Поделиться
             HStack(spacing: 0) {
@@ -586,7 +528,7 @@ struct HomeView: View {
                     ZStack {
                         Image(systemName: manager.isFavorite(manager.currentVerse) ? "heart.fill" : "heart")
                             .symbolReplace()
-                            .font(.system(size: 18, weight: .regular))
+                            .font(.system(size: 20, weight: .regular))
                             .foregroundColor(manager.isFavorite(manager.currentVerse) ? verseReferenceColor : verseIconColor)
                             .scaleEffect(isHeartBouncing ? 1.35 : 1.0)
 
@@ -604,7 +546,7 @@ struct HomeView: View {
                     manuscriptLaunch = ManuscriptLaunch(source: .curated(first: ManuscriptPage.from(verse: manager.currentVerse, language: manager.appLanguage)))
                 } label: {
                     Image(systemName: "scroll")
-                        .font(.system(size: 18, weight: .regular))
+                        .font(.system(size: 20, weight: .regular))
                         .foregroundColor(verseIconColor)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
@@ -618,8 +560,8 @@ struct HomeView: View {
                     Funnel.track("feature_used", ["feature": "wallpaper_open"])
                     isShowingWallpaperMaker = true
                 } label: {
-                    Image(systemName: "photo.artframe")
-                        .font(.system(size: 18, weight: .regular))
+                    Image(systemName: "photo")
+                        .font(.system(size: 20, weight: .regular))
                         .foregroundColor(verseIconColor)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
@@ -633,7 +575,7 @@ struct HomeView: View {
                     shareVerseAsImage()
                 } label: {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 18, weight: .regular))
+                        .font(.system(size: 20, weight: .regular))
                         .foregroundColor(verseIconColor)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
@@ -644,17 +586,25 @@ struct HomeView: View {
         }
     }
 
+    private var verseReference: some View {
+        Text(manager.appLanguage.capitals(manager.currentVerse.reference))
+            .font(PaperFont.font(size: 12.5, weight: .semibold))
+            .tracking(1.6)
+            .multilineTextAlignment(.center)
+    }
+
     var body: some View {
         ZStack {
             // MARK: - Фон: тот же, что на всех экранах (SanctuaryAtmosphere.swift)
             SanctuaryBackground()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 24) {
+                // Все карточки Главной стоят с одним промежутком: он же в списке и в сетке плиток
+                VStack(spacing: HomeSectionLayout.spacing) {
                     // MARK: - Шапка: дата с подсказками по очереди (HomeHeaderTicker.swift) и кнопка настроек
                     HStack(alignment: .center, spacing: 12) {
                         HomeHeaderTicker(dateTitle: todayTitle, language: manager.appLanguage) { hint in
-                            openHint(hint)
+                            openTarget(hint.target)
                         }
 
                         Button {
@@ -665,22 +615,25 @@ struct HomeView: View {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 18, weight: .regular))
                                 .foregroundColor(Paper.inkSecondary)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 44, height: 44)
                                 .background(Circle().fill(SanctuaryPalette.surface))
                                 .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
                         }
                         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
                         .accessibilityLabel(Text("settings_title".localized(for: manager.appLanguage)))
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 20)
                     .padding(.top, 10)
 
                     // MARK: - Стих дня (см. `verseCard`)
                     verseCard
-                    
-                    Spacer()
-                        .frame(height: 6)
-                    
+
+                    // MARK: - Сегодня: чтение, молитва часа, праздник или пост (HomeTodayStrip.swift)
+                    HomeTodayStrip(language: manager.appLanguage) { target in
+                        openTarget(target)
+                    }
+                    .staggeredEntrance(index: 1)
+
                     if HomeLayoutStyle.resolved(homeLayoutRaw) == .tiles {
                         // Плитки: те же разделы в том же порядке, по две в ряд (HomeTilesLayout.swift).
                         // Плитку можно перетащить за три точки в углу: HomeTilesReorder.swift
@@ -973,13 +926,13 @@ struct HomeView: View {
         }
     }
     
-    // MARK: - Подсказка из шапки (HomeHints.swift)
-    private func openHint(_ hint: HomeHint) {
+    // MARK: - Куда ведут подсказка из шапки (HomeHints.swift) и полоса «Сегодня» (HomeTodayStrip.swift)
+    private func openTarget(_ target: HomeHintTarget) {
         triggerHaptic(.soft)
-        if let section = hint.target.section {
+        if let section = target.section {
             HabitLog.markVisited(section)
         }
-        switch hint.target {
+        switch target {
         // Обычно подписку открывает сама шапка, со своим источником для статистики
         case .premium: isShowingPaywall = true
         case let .reading(bookId, chapter, verse):
@@ -1307,74 +1260,26 @@ struct NarekatsiBannerCardView: View {
     
     @ObservedObject private var narekAudio = NarekAudioPlayer.shared
     
-    /// Подзаголовок: если есть сохранённая позиция — предлагаем продолжить с того же места
-    private var subtitleText: String {
+    /// Если запись остановили на середине, предлагаем продолжить с того же места
+    private var continueText: String? {
         let saved = narekAudio.savedTimeSeconds
-        if saved >= 20 && !narekAudio.isPlaying {
-            let secs = Int(saved)
-            let time = String(format: "%d:%02d", secs / 60, secs % 60)
-            return String(format: "narek_continue_format".localized(for: language), time, narekAudio.savedPrayerId)
-        }
-        return "narekatsi_subtitle".localized(for: language)
+        guard saved >= 20, !narekAudio.isPlaying else { return nil }
+        let secs = Int(saved)
+        let time = String(format: "%d:%02d", secs / 60, secs % 60)
+        return String(format: "narek_continue_format".localized(for: language), time, narekAudio.savedPrayerId)
     }
-    
-    @Environment(\.homeTileMode) private var tileMode
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpenNarek) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .narek, side: 52)),
-                title: "narekatsi_title".localized(for: language),
-                subtitle: subtitleText,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryAccentColor
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpenNarek()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .narek)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text("narekatsi_title".localized(for: language))
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-
-                        if narekAudio.isPlaying {
-                            AudioWaveformIndicator(isPlaying: true, color: accentColor)
-                        }
-                    }
-
-                    Text(subtitleText)
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(secondaryAccentColor)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .narek,
+            eyebrow: language.capitals("narekatsi_subtitle".localized(for: language)),
+            title: "narekatsi_title".localized(for: language),
+            subtitle: continueText,
+            // Русское название книги заглавными на плитку не входит
+            status: continueText ?? (language == .russian ? "narekatsi_subtitle".localized(for: language) : nil),
+            wave: narekAudio.isPlaying ? accentColor : nil,
+            onOpen: onOpenNarek
+        )
     }
 }
 
@@ -1402,73 +1307,15 @@ struct PrayerSanctuaryBannerCardView: View {
         language == .armenian ? "Վառեք մոմ հարազատների առողջության կամ հոգու համար" : (language == .russian ? "Зажгите свечу о здравии или упокоении близких" : "Light a candle for health, peace, or memory")
     }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpenSanctuary) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .candles, side: 52)),
-                title: titleText,
-                subtitle: subtitleText,
-                badge: candleManager.hasUsedDailyFreeCandle ? nil : giftBadgeText,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpenSanctuary()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .candles)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    // Плитка заняла место по ширине: отметка о бесплатной свече стоит над названием, а не рядом с ним
-                    if !candleManager.hasUsedDailyFreeCandle {
-                        Text(giftBadgeText)
-                            .font(PaperFont.font(size: 9, weight: .semibold))
-                            .tracking(0.8)
-                            .foregroundColor(Paper.gold)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .overlay(
-                                Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8)
-                            )
-                    }
-
-                    Text(titleText)
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-
-                    Text(subtitleText)
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(2)
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .candles,
+            eyebrow: language.capitals(language.pick(hy: "Վառել մոմ", ru: "Зажечь свечу", en: "Light a candle")),
+            title: titleText,
+            subtitle: subtitleText,
+            badge: candleManager.hasUsedDailyFreeCandle ? nil : HomeCardBadge(text: giftBadgeText),
+            onOpen: onOpenSanctuary
+        )
     }
 }
 
@@ -1481,162 +1328,59 @@ struct ChurchFeastsBannerCardView: View {
     let cardBorderColor: LinearGradient
     let primaryTextColor: Color
     let onOpenCalendar: () -> Void
-    
-    private var todayFeast: ArmenianChurchFeast? {
-        ChurchCalendarService.shared.todayFeast()
+
+    /// Имя такой длины входит в золотую строку рядом со словом «сегодня». Длиннее — уходит в описание
+    private static let eyebrowLimit = 20
+    /// Имя такой длины на плитке входит в строку только одно, без слова «сегодня».
+    /// Короче — стоит рядом с ним, длиннее — остаётся просто «сегодня»: имя видно в полосе под стихом
+    private static let tileNames = 15...26
+
+    /// Над названием: что сегодня, а в обычный день, что внутри
+    private func eyebrow(_ today: String?) -> String {
+        guard let today else {
+            return language.capitals(language.pick(hy: "Տոներ և պահքեր", ru: "Праздники и посты", en: "Feasts and fasts"))
+        }
+        let badge = "today_badge".localized(for: language)
+        let name = HomeFeastName.brief(today)
+        return name.count <= Self.eyebrowLimit ? badge + " · " + language.capitals(name) : badge
     }
-    
-    private var nextDaghavar: (feast: ArmenianChurchFeast, daysLeft: Int)? {
-        ChurchCalendarService.shared.nextDaghavarFeast()
+
+    private func subtitle(_ day: HomeFeastDay, today: String?) -> String {
+        if let today, HomeFeastName.brief(today).count > Self.eyebrowLimit {
+            return today + fastMark(day)
+        }
+        if let feast = day.feast {
+            return feast.formattedDate(for: language) + fastMark(day)
+        }
+        // Ближайший великий праздник и сколько до него дней
+        guard let next = day.next else { return "church_calendar_subtitle".localized(for: language) }
+        return "\(next.feast.title(for: language)) • \(next.daysLeft) " + "days_left_format".localized(for: language)
     }
-    
-    /// Постный день сегодня (nil — обычный или спорный день: ничего не утверждаем)
-    private var todayFast: ChurchFastDay? {
-        ChurchCalendarService.shared.fastDay(on: Date())
+
+    /// Праздник приходится на постный день
+    private func fastMark(_ day: HomeFeastDay) -> String {
+        guard let feast = day.feast, feast.isFasting || day.fast != nil else { return "" }
+        return " • " + "fasting_day_badge".localized(for: language)
     }
-    
-    @Environment(\.homeTileMode) private var tileMode
+
+    /// Имя дня на плитке, если золотой строке оно велико
+    private func status(_ today: String?) -> String? {
+        guard let today else { return nil }
+        let name = HomeFeastName.brief(today)
+        return Self.tileNames.contains(name.count) ? name : nil
+    }
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    /// Название на плитке: праздник сегодня, иначе пост сегодня, иначе общее название календаря
-    private var tileTitle: String {
-        if let today = todayFeast {
-            return today.title(for: language)
-        }
-        if let fast = todayFast {
-            return fast.kind.title(for: language)
-        }
-        return "church_calendar_title".localized(for: language)
-    }
-
-    private var tileSubtitle: String {
-        if let today = todayFeast {
-            return today.formattedDate(for: language) + ((today.isFasting || todayFast != nil) ? " • " + "fasting_day_badge".localized(for: language) : "")
-        }
-        if let next = nextDaghavar {
-            return "\(next.feast.title(for: language)) • \(next.daysLeft) " + "days_left_format".localized(for: language)
-        }
-        return "church_calendar_subtitle".localized(for: language)
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpenCalendar) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .calendar, side: 52)),
-                eyebrow: (todayFeast != nil || todayFast != nil) ? "today_badge".localized(for: language) : nil,
-                eyebrowColor: todayFeast != nil ? Paper.cinnabar : Paper.plum,
-                title: tileTitle,
-                subtitle: tileSubtitle,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.gold
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpenCalendar()
-        } label: {
-            HStack(spacing: 14) {
-                // Иконка
-                HomeArtTile(art: .calendar)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    if let today = todayFeast {
-                        // Плитка заняла место по ширине: отметка «сегодня» стоит над названием праздника
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("today_badge".localized(for: language))
-                                .font(PaperFont.font(size: 9, weight: .semibold))
-                                .tracking(0.8)
-                                .foregroundColor(Paper.cinnabar)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .overlay(
-                                    Capsule().strokeBorder(Paper.cinnabar.opacity(0.6), lineWidth: 0.8)
-                                )
-
-                            Text(today.title(for: language))
-                                .font(PaperFont.font(size: 17, weight: .semibold))
-                                .foregroundColor(primaryTextColor)
-                                .lineLimit(1)
-                        }
-
-                        Text(today.formattedDate(for: language) + ((today.isFasting || todayFast != nil) ? " • " + "fasting_day_badge".localized(for: language) : ""))
-                            .font(PaperFont.font(size: 13))
-                            .foregroundColor(Paper.gold)
-                            .lineLimit(1)
-                    } else if let fast = todayFast {
-                        // Названия постов длинные («Սուրբ Ծննդյան և Աստվածահայտնության պահք»):
-                        // плашка над названием, название в две строки
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("today_badge".localized(for: language))
-                                .font(PaperFont.font(size: 9, weight: .semibold))
-                                .tracking(0.8)
-                                .foregroundColor(Paper.plum)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .overlay(
-                                    Capsule().strokeBorder(Paper.plum.opacity(0.6), lineWidth: 0.8)
-                                )
-
-                            Text(fast.kind.title(for: language))
-                                .font(PaperFont.font(size: 17, weight: .semibold))
-                                .foregroundColor(primaryTextColor)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.85)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        if let next = nextDaghavar {
-                            Text("\(next.feast.title(for: language)) • \(next.daysLeft) " + "days_left_format".localized(for: language))
-                                .font(PaperFont.font(size: 13))
-                                .foregroundColor(Paper.gold)
-                                .lineLimit(1)
-                        } else {
-                            Text("church_calendar_subtitle".localized(for: language))
-                                .font(PaperFont.font(size: 13))
-                                .foregroundColor(secondaryAccentColor)
-                                .lineLimit(1)
-                        }
-                    } else if let next = nextDaghavar {
-                        Text("church_calendar_title".localized(for: language))
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-
-                        Text("\(next.feast.title(for: language)) • \(next.daysLeft) " + "days_left_format".localized(for: language))
-                            .font(PaperFont.font(size: 13))
-                            .foregroundColor(Paper.gold)
-                            .lineLimit(1)
-                    } else {
-                        Text("church_calendar_title".localized(for: language))
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-
-                        Text("church_calendar_subtitle".localized(for: language))
-                            .font(PaperFont.font(size: 13))
-                            .foregroundColor(secondaryAccentColor)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        let day = HomeFeastDay.at()
+        let today = day.title(for: language)
+        HomeSectionCard(
+            art: .calendar,
+            eyebrow: eyebrow(today),
+            title: "church_calendar_title".localized(for: language),
+            subtitle: subtitle(day, today: today),
+            status: status(today),
+            onOpen: onOpenCalendar
+        )
     }
 }
 
@@ -1661,64 +1405,16 @@ struct PremiumPromoBannerCardView: View {
                          : language.pick(hy: "Նարեկացին ֆոնում և անսահմանափակ AI", ru: "Нарекаци в фоне и безлимитный ИИ", en: "Background Narekatsi and unlimited AI")
     }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(isWide: true, rim: Paper.gold.opacity(0.45), onOpen: onOpenPaywall) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .premium, side: 52)),
-                title: titleText,
-                subtitle: subtitleText,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary,
-                isWide: true
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpenPaywall()
-        } label: {
-            HStack(spacing: 14) {
-                // Иконка
-                HomeArtTile(art: .premium)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(titleText)
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-
-                    Text(subtitleText)
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Image(systemName: isPremium ? "checkmark.seal" : "chevron.right")
-                    .font(.system(size: isPremium ? 16 : 13, weight: .semibold))
-                    .foregroundColor(isPremium ? Paper.gold : Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Paper.gold.opacity(0.45), lineWidth: 1)
-            )
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .premium,
+            title: titleText,
+            subtitle: subtitleText,
+            trailingSymbol: isPremium ? "checkmark.seal" : nil,
+            rim: Paper.gold.opacity(0.6),
+            isWide: true,
+            onOpen: onOpenPaywall
+        )
     }
 }
 

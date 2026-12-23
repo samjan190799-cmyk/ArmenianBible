@@ -96,69 +96,16 @@ struct CartoonsBannerCardView: View {
 
     private var stories: [CartoonStory] { CartoonCatalog.all }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
         let fresh = progress.newest(in: stories)
         let latest = stories.max(by: { $0.release < $1.release })
-        let shown = fresh ?? latest
-        return HomeTileButton(onOpen: onOpen) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: shown?.tile ?? .nativity, side: 52)),
-                eyebrow: kicker(isNew: fresh != nil),
-                title: CartoonCatalog.title(language),
-                subtitle: subtitle(fresh: fresh),
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryAccentColor
-            )
-        }
-    }
-
-    private var listBody: some View {
-        let fresh = progress.newest(in: stories)
-        let latest = stories.max(by: { $0.release < $1.release })
-        let shown = fresh ?? latest
-        return Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: shown?.tile ?? .nativity)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(kicker(isNew: fresh != nil))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .tracking(1.2)
-                    Text(CartoonCatalog.title(language))
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                    Text(subtitle(fresh: fresh))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(secondaryAccentColor)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .cartoon((fresh ?? latest)?.tile ?? .nativity),
+            eyebrow: kicker(isNew: fresh != nil),
+            title: CartoonCatalog.title(language),
+            subtitle: subtitle(fresh: fresh),
+            onOpen: onOpen
+        )
     }
 
     /// Над названием: «Новый мультфильм», пока самый новый не открывали, иначе сколько их всего

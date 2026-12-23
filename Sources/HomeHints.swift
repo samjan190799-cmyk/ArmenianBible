@@ -94,6 +94,7 @@ enum HabitLog {
 }
 
 // MARK: - Подсказка в шапке Главной
+/// Куда ведёт подсказка или ячейка полосы «Сегодня»
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
     case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, baptism, noah, assistant, recap, faithBasics
@@ -140,6 +141,7 @@ struct HomeHint: Identifiable, Equatable {
 /// Своё — то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым), и в каждом круге
 /// раздел, где он ещё не был. Если своего меньше трёх, новыми разделами круг добирается до трёх.
 /// Без подписки в каждом круге ещё и предложение Luys Premium.
+/// Чтение, молитва часа и календарь сюда не входят: они всегда видны на полосе «Сегодня» (HomeTodayStrip.swift).
 @MainActor
 enum HomeHintEngine {
     static let maxOwnHints = 3
@@ -225,41 +227,6 @@ enum HomeHintEngine {
                 caption: language.pick(hy: "Այսօրվա ընթերցումը", ru: "Чтение на сегодня", en: "Today's reading"),
                 title: day.target.title(for: language),
                 target: .readingPlans
-            ))
-        }
-
-        // Праздник сегодня
-        if let feast = ChurchCalendarService.shared.todayFeast(from: now) {
-            add(65, nil, HomeHint(
-                id: "feast", symbol: "calendar",
-                caption: language.pick(hy: "Այսօր տոն է", ru: "Сегодня праздник", en: "Feast today"),
-                title: feast.title(for: language),
-                target: .calendar
-            ))
-        }
-
-        // Место, где остановились в Библии
-        if let last = BibleManager.shared.readingProgress.lastLocation,
-           let book = ScriptureReferenceParser.book(id: last.bookId) {
-            let name = language.pick(hy: book.nameHy, ru: book.nameRu, en: book.nameEn)
-            add(50, .reading, HomeHint(
-                id: "reading", symbol: "book",
-                caption: language.pick(hy: "Շարունակել ընթերցումը", ru: "Продолжить чтение", en: "Continue reading"),
-                title: "\(name) \(last.chapter)",
-                target: .reading(bookId: last.bookId, chapter: last.chapter, verse: last.verse)
-            ))
-        }
-
-        // Молитва этого часа открыта и ещё не прочитана
-        let prayers = PrayerHoursStore.shared
-        prayers.refresh()
-        let hour = PrayerHour.current(at: now)
-        if prayers.isOpen(hour, at: now), !prayers.doneToday.contains(hour) {
-            add(used(.prayerHours) ? 45 : 30, .prayerHours, HomeHint(
-                id: "prayer_\(hour.rawValue)", symbol: "hands.sparkles",
-                caption: language.pick(hy: "Աղոթքի ժամն է", ru: "Время молитвы", en: "Time to pray"),
-                title: hour.title(for: language),
-                target: .prayerHours
             ))
         }
 
@@ -377,7 +344,6 @@ enum HomeHintEngine {
             add("star", language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"), .nativity)
             add("drop", language.pick(hy: "Տիրոջ մկրտությունը", ru: "Крещение Господне", en: "The Baptism of the Lord"), .baptism)
         }
-        add("hands.sparkles", language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)
         add("text.book.closed", language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"), .faithBasics)
         add("sailboat", language.pick(hy: "Նոյյան տապանը", ru: "Ноев ковчег", en: "Noah's Ark"), .noah)
         add("puzzlepiece.extension", language.pick(hy: "Հավաքեք համարը", ru: "Соберите стих", en: "Verse puzzle"), .puzzle)
@@ -389,9 +355,7 @@ enum HomeHintEngine {
         add("questionmark.circle", "quiz_title".localized(for: language), .quiz)
         add("book.closed", language.pick(hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran"), .manuscript)
         add("calendar.badge.clock", "reading_plans_title".localized(for: language), .readingPlans)
-        add("calendar", "church_calendar_title".localized(for: language), .calendar)
         add("sparkles", language.pick(hy: "Հարցրեք օգնականին", ru: "Спросите помощника", en: "Ask the assistant"), .assistant)
-        add("book", language.pick(hy: "Բացեք Աստվածաշունչը", ru: "Откройте Библию", en: "Open the Bible"), .bible)
         add("chart.bar", language.pick(hy: "Իմ ճանապարհը Luys-ի հետ", ru: "Мой путь с Luys", en: "My journey with Luys"), .recap)
         return result
     }

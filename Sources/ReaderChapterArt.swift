@@ -339,6 +339,7 @@ enum ReaderChapterArt {
     }
 
     // MARK: Детали
+    // Стебли, листья, витки и жемчуг рисуют ещё и окно со стихом на Главной (HomeVerseWindow.swift)
 
     private static func mirrored(_ context: GraphicsContext) -> GraphicsContext {
         var ctx = context
@@ -347,7 +348,7 @@ enum ReaderChapterArt {
         return ctx
     }
 
-    private static func arc(center: CGPoint, radius: CGFloat, from start: CGFloat, to end: CGFloat, steps: Int) -> [CGPoint] {
+    static func arc(center: CGPoint, radius: CGFloat, from start: CGFloat, to end: CGFloat, steps: Int) -> [CGPoint] {
         (0...steps).map { step -> CGPoint in
             let angle = start + (end - start) * CGFloat(step) / CGFloat(steps)
             return CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
@@ -368,18 +369,18 @@ enum ReaderChapterArt {
         return path
     }
 
-    private static func drawStem(_ path: Path, width: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawStem(_ path: Path, width: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
         ctx.stroke(path, with: gold.shading, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 
-    private static func drawLeaf(_ x: CGFloat, _ y: CGFloat, angle: CGFloat, length: CGFloat, width: CGFloat,
+    static func drawLeaf(_ x: CGFloat, _ y: CGFloat, angle: CGFloat, length: CGFloat, width: CGFloat,
                                  color: UInt32, gold: ManuscriptGold, in ctx: GraphicsContext) {
         ManuscriptRenderer.drawLeaf(at: CGPoint(x: x, y: y), angle: angle, length: length, width: width,
                                     color: ManuscriptRenderer.c(color), gold: gold, in: ctx)
     }
 
     /// Жемчуг вдоль ломаной через равные промежутки
-    private static func drawPearls(along points: [CGPoint], spacing: CGFloat, radius: CGFloat,
+    static func drawPearls(along points: [CGPoint], spacing: CGFloat, radius: CGFloat,
                                    palette: ManuscriptPalette, in ctx: GraphicsContext) {
         guard points.count > 1 else { return }
         // Путь от начала ломаной до каждой её точки
@@ -410,7 +411,7 @@ enum ReaderChapterArt {
     }
 
     /// Виток лозы: стебель закручивается к розетке, снаружи листья
-    private struct Scroll {
+    struct Scroll {
         let center: CGPoint
         let radius: CGFloat
         /// Угол, с которого виток начинается
@@ -426,7 +427,7 @@ enum ReaderChapterArt {
         let lineWidth: CGFloat
     }
 
-    private static func drawScroll(_ scroll: Scroll, leaves: [UInt32], disc: UInt32, gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawScroll(_ scroll: Scroll, leaves: [UInt32], disc: UInt32, gold: ManuscriptGold, in ctx: GraphicsContext) {
         let steps = 64
         let sweep: CGFloat = scroll.direction * scroll.turns * 2 * .pi
         // Листья наклонены от стебля по ходу витка

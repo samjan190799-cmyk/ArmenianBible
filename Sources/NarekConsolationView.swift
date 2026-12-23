@@ -537,73 +537,14 @@ struct NarekConsolationBannerCardView: View {
                     )
     }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpen) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .consolation, side: 52)),
-                eyebrow: eyebrowText,
-                title: titleText,
-                subtitle: subtitleText,
-                badge: subscription.isPremium ? nil : "PREMIUM",
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryAccentColor
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .consolation)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(eyebrowText)
-                            .font(PaperFont.font(size: 10, weight: .semibold))
-                            .foregroundColor(Paper.cinnabar)
-                            .tracking(1.2)
-                        if !subscription.isPremium {
-                            Text("PREMIUM")
-                                .font(PaperFont.font(size: 8, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                        }
-                    }
-                    Text(titleText)
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    Text(subtitleText)
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(secondaryAccentColor)
-                    .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .consolation,
+            eyebrow: eyebrowText,
+            title: titleText,
+            subtitle: subtitleText,
+            badge: subscription.isPremium ? nil : HomeCardBadge(text: "PREMIUM"),
+            onOpen: onOpen
+        )
     }
 }

@@ -499,16 +499,20 @@ struct VersePuzzleBannerCardView: View {
     @ObservedObject private var store = VersePuzzleStore.shared
     @ObservedObject private var subscription = SubscriptionManager.shared
 
-    private var subtitle: String {
+    /// Пройденные уровни и звёзды; пока их нет, ничего
+    private var status: String? {
         let done = store.completedLevels
-        if done > 0 {
-            let stars = store.totalStars
-            return language.pick(
-                hy: "Անցած՝ \(done) · ★ \(stars)",
-                ru: "Пройдено: \(done) · ★ \(stars)",
-                en: "Completed: \(done) · ★ \(stars)"
-            )
-        }
+        guard done > 0 else { return nil }
+        let stars = store.totalStars
+        return language.pick(
+            hy: "Անցած՝ \(done) · ★ \(stars)",
+            ru: "Пройдено: \(done) · ★ \(stars)",
+            en: "Completed: \(done) · ★ \(stars)"
+        )
+    }
+
+    private var subtitle: String {
+        if let status { return status }
         if subscription.isPremium {
             return language.pick(
                 hy: "Հարյուրավոր համարներ՝ պարզից բարդ",
@@ -524,14 +528,12 @@ struct VersePuzzleBannerCardView: View {
     }
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "puzzlepiece.extension.fill",
-            label: language.pick(hy: "ԽԱՂ՝ ՀԱՎԱՔԵՔ ՀԱՄԱՐԸ", ru: "ИГРА: СОБЕРИ СТИХ", en: "GAME: VERSE PUZZLE"),
-            labelColor: Paper.gold,
+        HomeSectionCard(
+            art: .puzzle,
+            eyebrow: language.pick(hy: "ԽԱՂ՝ ՀԱՎԱՔԵՔ ՀԱՄԱՐԸ", ru: "ИГРА: СОБЕРИ СТИХ", en: "GAME: VERSE PUZZLE"),
             title: language.pick(hy: "Հավաքեք համարը ըստ կարգի", ru: "Соберите стих по порядку", en: "Put the verse in order"),
             subtitle: subtitle,
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
+            status: status,
             onOpen: onOpen
         )
     }

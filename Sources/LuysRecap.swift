@@ -347,18 +347,15 @@ struct LuysRecapBannerCardView: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "rosette",
-            label: language.pick(hy: "ՁԵՐ ԱՄՓՈՓԸ", ru: "ВАШИ ИТОГИ", en: "YOUR RECAP"),
-            labelColor: Paper.terracotta,
+        HomeSectionCard(
+            art: .recap,
+            eyebrow: language.pick(hy: "ՁԵՐ ԱՄՓՈՓԸ", ru: "ВАШИ ИТОГИ", en: "YOUR RECAP"),
             title: language.pick(hy: "Իմ ճանապարհը Luys-ի հետ", ru: "Мой путь с Luys", en: "My journey with Luys"),
             subtitle: language.pick(
                 hy: "Ձեր վիճակագրությունը մեկ քարտով",
                 ru: "Ваша статистика одной карточкой",
                 en: "Your stats on one card"
             ),
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
             onOpen: onOpen
         )
     }

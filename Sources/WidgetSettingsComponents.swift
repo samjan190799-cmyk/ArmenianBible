@@ -117,78 +117,16 @@ struct BibleQuizCardView: View {
     let cardBorderColor: LinearGradient
     let primaryTextColor: Color
     let onStartQuiz: () -> Void
-    
-    @Environment(\.homeTileMode) private var tileMode
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onStartQuiz) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .quiz, side: 52)),
-                title: "quiz_title".localized(for: language),
-                subtitle: "quiz_card_subtitle".localized(for: language),
-                badge: bestScore > 0 ? "★ \(bestScore)" : nil,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onStartQuiz()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .quiz)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("quiz_title".localized(for: language))
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-
-                        Spacer()
-
-                        if bestScore > 0 {
-                            HStack(spacing: 3) {
-                                Image(systemName: "star.fill")
-                                    .font(.system(size: 9))
-                                    .foregroundColor(Paper.gold)
-                                Text("\(bestScore)")
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .overlay(
-                                Capsule().strokeBorder(Paper.gold.opacity(0.5), lineWidth: 0.8)
-                            )
-                        }
-                    }
-
-                    Text("quiz_card_subtitle".localized(for: language))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                }
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
-        .padding(.horizontal, 20)
+        HomeSectionCard(
+            art: .quiz,
+            eyebrow: language.capitals(language.pick(hy: "Ստուգեք ինքներդ ձեզ", ru: "Проверьте себя", en: "Test yourself")),
+            title: "quiz_title".localized(for: language),
+            subtitle: "quiz_card_subtitle".localized(for: language),
+            badge: bestScore > 0 ? HomeCardBadge(text: "\(bestScore)", symbol: "star.fill") : nil,
+            onOpen: onStartQuiz
+        )
     }
 }
 
@@ -484,113 +422,44 @@ struct ReadingPlanBannerCardView: View {
     let onOpenPlans: () -> Void
     
     @ObservedObject private var planManager = ReadingPlanManager.shared
-    
-    @Environment(\.homeTileMode) private var tileMode
+
+    /// Сколько дней подряд человек читает; пока серии нет, просто «Чтение на сегодня»
+    private var eyebrow: String {
+        let streak = planManager.currentStreak
+        let text = streak > 0
+            ? "\(streak) " + "streak_days_suffix".localized(for: language)
+            : language.pick(hy: "Այսօրվա ընթերցումը", ru: "Чтение на сегодня", en: "Today's reading")
+        return language.capitals(text)
+    }
+
+    /// День выбранного плана: «День 4: Нагорная проповедь»
+    private var dayText: String? {
+        guard let plan = planManager.activePlan, let day = planManager.nextIncompleteDay(for: plan.id) else { return nil }
+        return "\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))"
+    }
+
+    private var progress: HomeCardProgress? {
+        guard let plan = planManager.activePlan else { return nil }
+        return HomeCardProgress(
+            title: plan.title(for: language),
+            done: planManager.completedDaysCount(for: plan.id),
+            total: plan.daysCount,
+            fraction: planManager.progress(for: plan.id)
+        )
+    }
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileSubtitle: String {
-        if let plan = planManager.activePlan,
-           let day = planManager.nextIncompleteDay(for: plan.id) {
-            return "\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))"
-        }
-        return "reading_plan_card_hint".localized(for: language)
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpenPlans) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .plan, side: 52)),
-                title: "\(planManager.currentStreak) \("streak_days_suffix".localized(for: language))",
-                subtitle: tileSubtitle,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpenPlans()
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 14) {
-                    HomeArtTile(art: .plan)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(planManager.currentStreak) \("streak_days_suffix".localized(for: language))")
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-
-                        if let plan = planManager.activePlan,
-                           let day = planManager.nextIncompleteDay(for: plan.id) {
-                            Text("\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))")
-                                .font(PaperFont.font(size: 13))
-                                .foregroundColor(Paper.inkSecondary)
-                                .lineLimit(1)
-                        } else {
-                            Text("reading_plan_card_hint".localized(for: language))
-                                .font(PaperFont.font(size: 13))
-                                .foregroundColor(Paper.inkSecondary)
-                                .lineLimit(1)
-                        }
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.inkTertiary)
-                }
-
-                // Если есть активный план — показываем прогресс-бар
-                if let plan = planManager.activePlan {
-                    let progress = planManager.progress(for: plan.id)
-                    let completed = planManager.completedDaysCount(for: plan.id)
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(plan.title(for: language))
-                                .font(PaperFont.font(size: 12))
-                                .foregroundColor(Paper.inkSecondary)
-
-                            Spacer()
-
-                            Text("\(completed)/\(plan.daysCount)")
-                                .font(PaperFont.font(size: 12, weight: .medium))
-                                .foregroundColor(Paper.inkSecondary)
-                        }
-
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Paper.hairline)
-                                    .frame(height: 3)
-
-                                Capsule()
-                                    .fill(Paper.accentFill)
-                                    .frame(width: max(3, geo.size.width * CGFloat(progress)), height: 3)
-                            }
-                        }
-                        .frame(height: 3)
-                    }
-                    .padding(.top, 2)
-                }
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .readingPlan,
+            eyebrow: eyebrow,
+            title: "reading_plans_title".localized(for: language),
+            subtitle: dayText ?? "reading_plan_card_hint".localized(for: language),
+            status: dayText,
+            progress: progress,
+            onOpen: onOpenPlans
+        )
     }
 }
-
 
 // MARK: - Visible API Key Field (high contrast, show/hide button)
 struct VisibleApiKeyField: View {
