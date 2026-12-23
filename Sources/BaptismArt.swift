@@ -17,7 +17,8 @@ extension NativityPerson {
 }
 
 enum BaptismArm {
-    case rest, up, front, both
+    /// wide — обе руки подняты над головой (молитва)
+    case rest, up, front, both, wide
 }
 
 enum BaptismPainter {
@@ -159,6 +160,11 @@ enum BaptismPainter {
             // руки сложены перед собой
             NoahPainter.curve(&g, pt(0.06 * H, -0.66 * H), pt(0.16 * H, -0.58 * H), pt(0.22 * H, -0.62 * H), p.shade, 0.09 * H)
             NoahPainter.dot(&g, 0.24 * H, -0.62 * H, 0.04 * H, NP.skin)
+        case .wide:
+            NoahPainter.curve(&g, pt(0.05 * H, -0.70 * H), pt(0.22 * H, -0.78 * H), pt(0.26 * H, -1.04 * H), p.shade, 0.09 * H)
+            NoahPainter.dot(&g, 0.27 * H, -1.07 * H, 0.04 * H, NP.skin)
+            NoahPainter.curve(&g, pt(-0.05 * H, -0.70 * H), pt(-0.22 * H, -0.78 * H), pt(-0.24 * H, -1.04 * H), p.shade, 0.09 * H)
+            NoahPainter.dot(&g, -0.25 * H, -1.07 * H, 0.04 * H, NP.skin)
         }
 
         if let color = beard {
