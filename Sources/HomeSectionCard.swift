@@ -55,7 +55,7 @@ struct HomeSectionCard: View {
 
     var body: some View {
         if tileMode {
-            HomeTileButton(isWide: isWide, rim: rim, onOpen: onOpen) {
+            HomeTileButton(name: title, isWide: isWide, rim: rim, onOpen: onOpen) {
                 if isWide {
                     wideFace
                 } else {
@@ -71,7 +71,7 @@ struct HomeSectionCard: View {
                 .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
                 plusButton(plus)
             }
-            .modifier(HomeListSheet(rim: rim))
+            .modifier(HomeListSheet(name: title, rim: rim))
             // Поля листа вокруг кнопок тоже открывают раздел
             .contentShape(Rectangle())
             .onTapGesture(perform: onOpen)
@@ -82,7 +82,7 @@ struct HomeSectionCard: View {
                     row
                     trailing
                 }
-                .modifier(HomeListSheet(rim: rim))
+                .modifier(HomeListSheet(name: title, rim: rim))
             }
             .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
             .padding(.horizontal, 20)
@@ -282,6 +282,7 @@ struct HomeSectionCard: View {
 
 // MARK: - Лист карточки списка
 private struct HomeListSheet: ViewModifier {
+    let name: String
     let rim: Color?
 
     func body(content: Content) -> some View {
@@ -295,6 +296,7 @@ private struct HomeListSheet: ViewModifier {
                 RoundedRectangle(cornerRadius: HomeSectionCard.cornerRadius, style: .continuous)
                     .strokeBorder(rim ?? Color.clear, lineWidth: 1)
             )
+            .winterDrift(name)
     }
 }
 

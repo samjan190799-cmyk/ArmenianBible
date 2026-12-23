@@ -566,6 +566,17 @@ struct HomeView: View {
         }
     }
 
+    /// Поверх Главной открыто окно или выбрана другая вкладка: снег за ними замирает
+    private var isCovered: Bool {
+        let windows = [
+            isShowingSettings, isShowingPaywall, isShowingReadingPlans, isShowingQuiz, isShowingCalendar, isShowingSanctuary,
+            isShowingPomegranateSanctuary, isShowingWallpaperMaker, isShowingCodex, isShowingCartoons, isShowingConsolation,
+            isShowingSanctuaryMap, isShowingPuzzle, isShowingPrayerHours, isShowingRecap, isShowingFaithBasics,
+            isShowingPersonalPath, isShowingPhotoVerse, manuscriptLaunch != nil, playingCartoon != nil, shareItem != nil
+        ]
+        return manager.activeTabSelection != 0 || windows.contains(true)
+    }
+
     private var verseReference: some View {
         Text(manager.appLanguage.capitals(manager.currentVerse.reference))
             .font(PaperFont.font(size: 12.5, weight: .semibold))
@@ -577,6 +588,8 @@ struct HomeView: View {
         ZStack {
             // MARK: - Фон: тот же, что на всех экранах (SanctuaryAtmosphere.swift)
             SanctuaryBackground()
+            // В новогодние дни между фоном и карточками идёт снег (WinterSeason.swift)
+            WinterPageSnow()
 
             ScrollView(showsIndicators: false) {
                 // Все карточки Главной стоят с одним промежутком: он же в списке и в сетке плиток
@@ -634,6 +647,7 @@ struct HomeView: View {
             // Пока несут карточку раздела, палец не должен листать страницу (iOS 16 и новее)
             .scrollDisabled(isReorderingSections)
         }
+        .modifier(WinterMoodSource(isCovered: isCovered))
         .environment(\.locale, Locale(identifier: manager.appLanguage.localeCode))
         .modifier(CandleIslandPreviewHook())
         .onAppear {

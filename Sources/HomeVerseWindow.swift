@@ -225,6 +225,10 @@ struct HomeVerseWindow<Content: View>: View {
 
     var body: some View {
         card
+            // Еловые ветви на арке: только в новогодние дни (WinterSeason.swift)
+            .overlay(alignment: .top) {
+                WinterGarland()
+            }
             // Тень рисует ровная подложка, а не само окно: так она не пересчитывается вместе с фото
             .background(
                 HomeWindowCardShape()
@@ -250,7 +254,11 @@ struct HomeVerseWindow<Content: View>: View {
         }
         .backgroundPreferenceValue(HomeWindowTextKey.self) { anchor in
             GeometryReader { proxy in
-                HomeWindowPhoto(choice: choice, isClosed: true, textTop: anchor.map { proxy[$0].minY })
+                let textTop = anchor.map { proxy[$0].minY }
+                ZStack {
+                    HomeWindowPhoto(choice: choice, isClosed: true, textTop: textTop)
+                    WinterWindowView(isClosed: true, textTop: textTop)
+                }
             }
         }
         .overlay(HomeWindowFrame(isClosed: true).equatable())
@@ -262,6 +270,7 @@ struct HomeVerseWindow<Content: View>: View {
         VStack(spacing: 0) {
             HomeWindowPhotoLayout {
                 HomeWindowPhoto(choice: choice, isClosed: false)
+                WinterWindowView(isClosed: false)
                 HomeWindowFrame(isClosed: false).equatable()
             }
             content

@@ -44,6 +44,8 @@ extension HomeSection {
 /// Нажимаемая плитка с той же поверхностью, что у карточек списка. Квадратная, если не широкая.
 /// Что на ней стоит, рисует HomeSectionCard
 struct HomeTileButton<Face: View>: View {
+    /// Название раздела: по нему выбирается, где на плитке лежит снег (WinterViews.swift)
+    let name: String
     var isWide = false
     /// Рамка поверх поверхности (у подписки золотая)
     var rim: Color? = nil
@@ -52,7 +54,8 @@ struct HomeTileButton<Face: View>: View {
     /// Есть только внутри сетки плиток: пока плитку несут, нажатие не открывает раздел
     @Environment(\.homeTileTapGate) private var tapGate
 
-    init(isWide: Bool = false, rim: Color? = nil, onOpen: @escaping () -> Void, @ViewBuilder face: () -> Face) {
+    init(name: String, isWide: Bool = false, rim: Color? = nil, onOpen: @escaping () -> Void, @ViewBuilder face: () -> Face) {
+        self.name = name
         self.isWide = isWide
         self.rim = rim
         self.onOpen = onOpen
@@ -74,6 +77,7 @@ struct HomeTileButton<Face: View>: View {
                     RoundedRectangle(cornerRadius: HomeSectionCard.cornerRadius, style: .continuous)
                         .strokeBorder(rim ?? Color.clear, lineWidth: 1)
                 )
+                .winterDrift(name)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
         .aspectRatio(isWide ? nil : 1, contentMode: .fit)
