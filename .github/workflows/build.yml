@@ -17,9 +17,8 @@ permissions:
 jobs:
   build-and-deploy:
     name: Сборка и отправка в TestFlight
-    # С апреля 2027 Apple принимает только сборки с iOS 27 SDK (ITMS-90725).
-    # Xcode 27 у GitHub стоит на отдельной машине xcode-27
-    runs-on: xcode-27
+    # Разовая тестовая сборка на обычной машине: Mac с Xcode 27 GitHub не давал. Эту ветку в main не сливать
+    runs-on: macos-latest
     env:
       FOR_APPSTORE: ${{ github.event_name == 'workflow_dispatch' && inputs.appstore }}
 
@@ -33,12 +32,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Select Xcode 27.1
+      - name: Select Xcode 26
         run: |
-          # Версия закреплена: с SDK 27.1 приложение занимает весь экран iPhone Duo,
-          # а «самый новый» Xcode на машине может оказаться бетой, которую App Store не принимает
-          XCODE="/Applications/Xcode_27.1.app"
-          [ -d "$XCODE" ] || { echo "Нет $XCODE"; ls -d /Applications/Xcode*.app; exit 1; }
+          # Самый новый Xcode 26 на машине, кроме бет: их App Store не принимает
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -n "$XCODE" ] || { echo "Нет Xcode 26"; ls -d /Applications/Xcode*.app; exit 1; }
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
           echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
