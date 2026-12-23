@@ -10,6 +10,10 @@ struct ContentView: View {
     @State private var isShowingOnboarding = OnboardingState.shouldShow
     /// Экран подписки с бесплатной неделей, один раз после знакомства
     @State private var isShowingTrialOffer = false
+    /// Спросить Face ID при следующем входе в приложение: при запуске и после ухода в фон.
+    /// Само окно Face ID тоже делает приложение неактивным, и после «Отмены» оно возвращалось активным
+    /// и сразу спрашивало снова, так что выйти из окна было нельзя. Повтор теперь только по кнопке на замке
+    @State private var asksUnlockOnActive = true
 
     private var accentColor: Color {
         manager.accentTheme.color
@@ -58,6 +62,18 @@ struct ContentView: View {
                 NoahStoryView(
                     debugScene: UserDefaults.standard.object(forKey: "noah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "noah_scene"),
                     debugSecond: UserDefaults.standard.double(forKey: "noah_t")
+                )
+            } else if UserDefaults.standard.string(forKey: "openTab") == "jonah" {
+                // То же для «Ионы и кита»: -jonah_scene N -jonah_t СЕКУНДА
+                JonahStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "jonah_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "jonah_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "jonah_t")
+                )
+            } else if UserDefaults.standard.string(forKey: "openTab") == "david" {
+                // То же для «Давида и Голиафа»: -david_scene N -david_t СЕКУНДА
+                DavidStoryView(
+                    debugScene: UserDefaults.standard.object(forKey: "david_scene") == nil ? nil : UserDefaults.standard.integer(forKey: "david_scene"),
+                    debugSecond: UserDefaults.standard.double(forKey: "david_t")
                 )
             } else if UserDefaults.standard.string(forKey: "openTab") == "baptism" {
                 // То же для «Крещения Господня»: -baptism_scene N -baptism_t СЕКУНДА
@@ -206,10 +222,15 @@ struct ContentView: View {
         .onChange(of: scenePhase) { newPhase in
             if newPhase == .background {
                 manager.lockApp()
+                asksUnlockOnActive = true
             } else if newPhase == .active {
                 SubscriptionManager.shared.refreshEntitlements()
-                if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
-                    manager.authenticateWithBiometrics()
+                manager.reloadFavoritesFromSharedStore()
+                if asksUnlockOnActive {
+                    asksUnlockOnActive = false
+                    if manager.isBiometricLockEnabled && !manager.isAppUnlocked {
+                        manager.authenticateWithBiometrics()
+                    }
                 }
                 updateManager.checkForUpdates(language: manager.appLanguage)
                 CandleIslandManager.shared.sync(with: CandleManager.shared.activeCandles, language: manager.appLanguage)
@@ -914,6 +935,8 @@ struct HomeView: View {
         case .nativity: playingCartoon = NativityStory.story
         case .baptism: playingCartoon = BaptismStory.story
         case .noah: playingCartoon = NoahStory.story
+        case .jonah: playingCartoon = JonahStory.story
+        case .david: playingCartoon = DavidStory.story
         }
     }
 

@@ -346,9 +346,11 @@ final class QuizAIEngine {
             }
         }
         
-        // 4. Стратегия В: Если JSON оборван на полпути по токенам, пробуем закрыть массив
+        // 4. Стратегия В: Если JSON оборван на полпути по токенам, пробуем закрыть массив.
+        // Скобка «[» должна стоять раньше «}»: иначе диапазон вышел бы перевёрнутым и приложение упало бы
         if let firstBracket = cleaned.firstIndex(of: "["),
-           let lastBrace = cleaned.lastIndex(of: "}") {
+           let lastBrace = cleaned.lastIndex(of: "}"),
+           firstBracket < lastBrace {
             let truncated = String(cleaned[firstBracket...lastBrace]) + "\n]"
             if let arrayData = truncated.data(using: .utf8),
                let array = try? JSONSerialization.jsonObject(with: arrayData) as? [[String: Any]] {
