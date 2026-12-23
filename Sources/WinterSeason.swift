@@ -90,17 +90,34 @@ struct WinterMoodSource: ViewModifier {
 
     @AppStorage(WinterSeason.storageKey) private var isAllowed = true
     @ObservedObject private var note = WinterNoteWindow.shared
+    private let pile = WinterPile.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     func body(content: Content) -> some View {
+        let current = mood
         content
-            .environment(\.winterMood, mood)
+            .environment(\.winterMood, current)
+            // Пока Главная на экране и снег идёт, сугробы растут
+            .task(id: current.isMoving) {
+                if current.isMoving { await pile.fall() }
+            }
+            .background(barProbe(isOn: current.isOn))
             // Об экономии заряда система сообщает не с главного потока
             .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
                 isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
             }
+    }
+
+    /// Высота панели вкладок вместе с полоской жеста: снегу на ней нужно знать, где её верхний край
+    private func barProbe(isOn: Bool) -> some View {
+        GeometryReader { proxy in
+            let height = isOn ? proxy.safeAreaInsets.bottom : 0
+            Color.clear
+                .onAppear { pile.barHeight = height }
+                .onChange(of: height) { pile.barHeight = $0 }
+        }
     }
 
     private var mood: WinterMood {
