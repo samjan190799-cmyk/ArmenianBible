@@ -239,19 +239,22 @@ struct TogglePrayerCompletedWidgetIntent: AppIntent {
     static var description: LocalizedStringResource = "Marks today's prayer as completed directly from the widget."
     
     init() {}
-    
+
     func perform() async throws -> some IntentResult {
-        let defaults = AppGroupConstants.sharedDefaults
-        
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayStr = formatter.string(from: Date())
-        
-        let currentStatus = defaults.bool(forKey: "prayer_completed_\(todayStr)")
+        // Отметка хранится датой под тем же ключом, что читают галочка виджета (isPrayerDone) и приложение
+        // (checkPrayerCompletionStatus). Раньше кнопка писала другой ключ, и галочка так и не появлялась
+        let key = "daily_prayer_completed_date"
+        let doneToday = (AppGroupConstants.sharedDefaults.object(forKey: key) as? Date)
+            .map { Calendar.current.isDateInToday($0) } ?? false
         AppGroupConstants.syncToAll { defs in
-            defs.set(!currentStatus, forKey: "prayer_completed_\(todayStr)")
+            if doneToday {
+                defs.removeObject(forKey: key)
+            } else {
+                defs.set(Date(), forKey: key)
+            }
         }
-        
+        // Галочка есть и на экране блокировки (строчный и круглый виджеты): обновляем все
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
@@ -261,73 +264,82 @@ struct TogglePrayerCompletedWidgetIntent: AppIntent {
 struct ToggleFavoriteWidgetIntent: AppIntent {
     static var title: LocalizedStringResource = "Toggle Favorite"
     static var description: LocalizedStringResource = "Adds or removes the current widget verse from favorites."
-    
-    init() {}
-    
+
+    // Кнопка несёт тексты того стиха, что показан на виджете. Раньше стих искали по номеру (id) из общих настроек,
+    // но у цитат из встроенных списков номер новый при каждом запуске, и номер из приложения в виджете не находился:
+    // кнопка ничего не делала, а когда находился, в избранное попадала цитата экрана блокировки, а не показанная
+    @Parameter(title: "Text HY") var textHy: String
+    @Parameter(title: "Text HY Ararat") var textHyArarat: String
+    @Parameter(title: "Text RU") var textRu: String
+    @Parameter(title: "Text EN") var textEn: String
+    @Parameter(title: "Reference HY") var refHy: String
+    @Parameter(title: "Reference RU") var refRu: String
+    @Parameter(title: "Reference EN") var refEn: String
+
+    init() {
+        self.textHy = ""
+        self.textHyArarat = ""
+        self.textRu = ""
+        self.textEn = ""
+        self.refHy = ""
+        self.refRu = ""
+        self.refEn = ""
+    }
+
+    init(verse: BibleVerse) {
+        self.textHy = verse.textHy
+        self.textHyArarat = verse.textHyArarat
+        self.textRu = verse.textRu
+        self.textEn = verse.textEn
+        self.refHy = verse.refHy
+        self.refRu = verse.refRu
+        self.refEn = verse.refEn
+    }
+
     func perform() async throws -> some IntentResult {
+        let verse = BibleVerse(
+            textHy: textHy, textHyArarat: textHyArarat, textRu: textRu, textEn: textEn,
+            refHy: refHy, refRu: refRu, refEn: refEn
+        )
+        guard !verse.textHy.isEmpty || !verse.textRu.isEmpty else { return .result() }
+
+        // Список избранного. Если он есть, но не читается, ничего не записываем: иначе он сменился бы одним этим стихом
         let defaults = AppGroupConstants.sharedDefaults
-        
-        // 1. Получаем текущий ID стиха из виджета
-        var currentVerseIdStr = defaults.string(forKey: "currentLockScreenVerseId")
-        if currentVerseIdStr == nil {
-            currentVerseIdStr = defaults.string(forKey: "currentMediumVerseId")
-        }
-        if currentVerseIdStr == nil {
-            currentVerseIdStr = defaults.string(forKey: "currentSmallVerseId")
-        }
-        
-        guard let idStr = currentVerseIdStr, let verseId = UUID(uuidString: idStr) else {
-            return .result()
-        }
-        
-        // 2. Находим сам стих в базе (разбито на под-выражения для компилятора Swift)
-        var foundVerse: BibleVerse? = BibleVerse.database.first(where: { $0.id == verseId })
-        if foundVerse == nil { foundVerse = BibleVerse.shortPearls.first(where: { $0.id == verseId }) }
-        if foundVerse == nil { foundVerse = BibleVerse.shortNarekatsi.first(where: { $0.id == verseId }) }
-        if foundVerse == nil { foundVerse = BibleVerse.shortPsalms.first(where: { $0.id == verseId }) }
-        if foundVerse == nil { foundVerse = BibleVerse.shortWisdom.first(where: { $0.id == verseId }) }
-        if foundVerse == nil { foundVerse = BibleVerse.shortLove.first(where: { $0.id == verseId }) }
-        if foundVerse == nil { foundVerse = BibleVerse.shortFaith.first(where: { $0.id == verseId }) }
-        guard let verse = foundVerse else {
-            return .result()
-        }
-        
-        // 3. Загружаем сохраненный список избранного
         var favorites: [FavoriteItem] = []
-        if let savedData = defaults.data(forKey: "favorite_verses"),
-           let decoded = try? JSONDecoder().decode([FavoriteItem].self, from: savedData) {
+        if let savedData = defaults.data(forKey: "favorite_verses") {
+            guard let decoded = try? JSONDecoder().decode([FavoriteItem].self, from: savedData) else { return .result() }
             favorites = decoded
         }
-        
-        // 4. Добавляем или удаляем
-        if let index = favorites.firstIndex(where: { $0.id == verse.id }) {
-            favorites.remove(at: index)
+
+        if favorites.contains(where: { widgetFavoriteMatches($0, verse) }) {
+            favorites.removeAll { widgetFavoriteMatches($0, verse) }
         } else {
-            let newItem = FavoriteItem(
-                id: verse.id,
+            favorites.insert(FavoriteItem(
+                id: UUID(),
                 isDailyVerse: true,
-                bookId: nil,
-                chapter: nil,
-                verseNumber: nil,
                 textHy: verse.textHy,
+                textHyArarat: verse.textHyArarat,
                 textRu: verse.textRu,
                 textEn: verse.textEn,
                 refHy: verse.refHy,
                 refRu: verse.refRu,
                 refEn: verse.refEn
-            )
-            favorites.insert(newItem, at: 0)
+            ), at: 0)
         }
-        
-        // 5. Сохраняем обратно во все App Group контейнеры
+
         if let encoded = try? JSONEncoder().encode(favorites) {
             AppGroupConstants.syncToAll { defs in
                 defs.set(encoded, forKey: "favorite_verses")
             }
         }
-        
         return .result()
     }
+}
+
+/// Тот ли это стих в избранном: по тексту, как сравнивает приложение (BibleManager.isFavorite).
+/// Пустой текст не сравнивается, чтобы стих без перевода не совпал с любой записью без него
+func widgetFavoriteMatches(_ item: FavoriteItem, _ verse: BibleVerse) -> Bool {
+    (!verse.textHy.isEmpty && item.textHy == verse.textHy) || (!verse.textRu.isEmpty && item.textRu == verse.textRu)
 }
 
 // MARK: - Модель записи таймлайна (Timeline Entry)
@@ -721,7 +733,8 @@ struct BibleWidgetEntryView: View {
               let list = try? JSONDecoder().decode([FavoriteItem].self, from: data) else {
             return false
         }
-        return list.contains { $0.refHy == entry.verse.refHy || $0.textHy == entry.verse.textHy }
+        // Так же, как ищет кнопка ♥: по одной ссылке совпадали разные молитвы с общей ссылкой
+        return list.contains { widgetFavoriteMatches($0, entry.verse) }
     }
 
     /// Домашние размеры: крупная фраза на фоне вида («Кадр» или «Святилище»), кнопки в углу
@@ -744,7 +757,7 @@ struct BibleWidgetEntryView: View {
                         PosterGlassIcon(symbol: isPrayerDone ? "checkmark.circle.fill" : "hands.sparkles.fill", tint: isPrayerDone ? .green : tint, size: 34)
                     }
                     .buttonStyle(.plain)
-                    Button(intent: ToggleFavoriteWidgetIntent()) {
+                    Button(intent: ToggleFavoriteWidgetIntent(verse: entry.verse)) {
                         PosterGlassIcon(symbol: isFavorite ? "heart.fill" : "heart", tint: isFavorite ? .red : tint, size: 34)
                     }
                     .buttonStyle(.plain)
