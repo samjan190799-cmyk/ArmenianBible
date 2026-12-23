@@ -74,7 +74,7 @@ final class SubscriptionManager: ObservableObject {
     // Ограничитель бесплатных ИИ запросов (3 вопроса в день)
     private let kDailyAiDateKey = "daily_ai_last_date_key"
     private let kDailyAiCountKey = "daily_ai_usage_count_key"
-    private let maxFreeDailyAiQueries = 3
+    let maxFreeDailyAiQueries = 3
     
     private let kPremiumOverrideKey = "armenian_bible_is_premium_cached"
     private let kLegacyPremiumKey   = "arm_bible_premium_unlocked"   // ключ из v1.x

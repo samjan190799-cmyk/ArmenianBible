@@ -3,6 +3,8 @@ import SwiftUI
 // MARK: - FlowLayout для красивого выравнивания чипсов тегов
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Между рядами, если там промежуток другой
+    var lineSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let containerWidth = proposal.width ?? .infinity
@@ -14,7 +16,7 @@ struct FlowLayout: Layout {
             let size = subview.sizeThatFits(.unspecified)
             if currentX + size.width > containerWidth && currentX > 0 {
                 currentX = 0
-                currentY += lineHeight + spacing
+                currentY += lineHeight + (lineSpacing ?? spacing)
                 lineHeight = 0
             }
             currentX += size.width + spacing
@@ -33,7 +35,7 @@ struct FlowLayout: Layout {
             let size = subview.sizeThatFits(.unspecified)
             if currentX + size.width > bounds.maxX && currentX > bounds.minX {
                 currentX = bounds.minX
-                currentY += lineHeight + spacing
+                currentY += lineHeight + (lineSpacing ?? spacing)
                 lineHeight = 0
             }
             subview.place(at: CGPoint(x: currentX, y: currentY), proposal: .unspecified)

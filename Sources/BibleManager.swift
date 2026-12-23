@@ -826,6 +826,8 @@ class BibleManager: ObservableObject {
                 chapter: nil,
                 verseNumber: nil,
                 textHy: verse.textHy,
+                // Без этого в Избранном вместо текста, который человек сохранил, стоял бы другой перевод
+                textHyArarat: verse.textHyArarat,
                 textRu: verse.textRu,
                 textEn: verse.textEn,
                 refHy: verse.refHy,

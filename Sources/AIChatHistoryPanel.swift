@@ -2,13 +2,14 @@ import SwiftUI
 
 // MARK: - Боковая панель истории чатов
 // Выезжает слева поверх экрана ИИ-чата. Беседы сгруппированы по дням, закреплённые сверху; есть поиск по названиям
-// и вопросам, новый чат, переименование, закрепление и удаление (свайпом и через долгое нажатие).
+// и вопросам, новый чат, переименование, закрепление и удаление (свайпом и через долгое нажатие). Внизу вход в «Память».
 struct AIChatHistoryPanel: View {
     @ObservedObject var store: AIChatStore
     let language: AppLanguage
     let accentColor: Color
     let onNewChat: () -> Void
     let onSelect: (UUID) -> Void
+    let onOpenMemory: () -> Void
     let onClose: () -> Void
 
     @State private var query = ""
@@ -34,6 +35,7 @@ struct AIChatHistoryPanel: View {
             newChatButton
             searchField
             contentView
+            memoryRow
         }
         .background(Paper.page.ignoresSafeArea())
         .alert(t("ai_chat_rename_title"), isPresented: $isShowingRename) {
@@ -134,6 +136,39 @@ struct AIChatHistoryPanel: View {
         .padding(.bottom, 6)
     }
 
+    // MARK: - Память
+
+    /// Что помощник помнит о человеке и как с ним говорит
+    private var memoryRow: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Paper.hairline)
+                .frame(height: 1)
+            Button {
+                onOpenMemory()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "brain.head.profile")
+                        .font(.system(size: 17, weight: .regular))
+                        .foregroundColor(Paper.gold)
+                        .frame(width: 24)
+                    Text(t("ai_memory_title"))
+                        .font(PaperFont.font(size: 15, weight: .medium))
+                        .foregroundColor(Paper.ink)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Paper.inkTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 18)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PaperRowButtonStyle())
+        }
+    }
+
     // MARK: - Список бесед
 
     @ViewBuilder
@@ -201,7 +236,7 @@ struct AIChatHistoryPanel: View {
                     }
                 }
                 if !chat.preview.isEmpty {
-                    Text(chat.preview)
+                    Text(AIAnswerParser.plain(chat.preview))
                         .font(PaperFont.font(size: 12))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(2)

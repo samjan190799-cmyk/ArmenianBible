@@ -75,8 +75,11 @@ struct ReaderChapterHeader: View {
         ReaderOpeningArch(style: style, dark: colorScheme == .dark)
             .equatable()
             .overlay(
-                numeral(height: ReaderChapterArt.openingNumberY, artWidth: ReaderChapterArt.openingSize.width,
-                        size: 46, weight: .medium, color: Color(uiColor: ReaderInk.numeral))
+                ReaderArchNumeral(
+                    number: chapter, label: chapterLabel,
+                    height: ReaderChapterArt.openingNumberY, artWidth: ReaderChapterArt.openingSize.width,
+                    size: 46, weight: .medium, color: Color(uiColor: ReaderInk.numeral)
+                )
             )
             .frame(maxWidth: isShortScreen ? 400 : ReaderTypeMetrics.columnWidth + 30)
             .padding(.horizontal, 16)
@@ -94,26 +97,54 @@ struct ReaderChapterHeader: View {
     }
 
     private var compactArch: some View {
-        ReaderCompactArch(style: style, dark: colorScheme == .dark)
-            .equatable()
-            .overlay(
-                numeral(height: ReaderChapterArt.compactNumberY, artWidth: ReaderChapterArt.compactSize.width,
-                        size: chapter < 100 ? 29 : 22, weight: .semibold, color: ManuscriptPalette.color(ReaderInk.gilded))
-            )
+        ReaderNumberArch(chapter: chapter, chapterLabel: chapterLabel, style: style)
             .frame(maxWidth: isShortScreen ? 360 : 480)
             .padding(.horizontal, 24)
     }
+}
 
-    /// Номер главы внутри арки. Это настоящий текст, а не часть рисунка: его читает VoiceOver
-    private func numeral(height: CGFloat, artWidth: CGFloat, size: CGFloat, weight: UIFont.Weight, color: Color) -> some View {
+// MARK: - Малая арка с номером главы
+/// Открывает главу в чтении и стих в ответе помощника (AIVerseCard.swift)
+struct ReaderNumberArch: View {
+    let chapter: Int
+    let chapterLabel: String
+    let style: ReaderChapterStyle
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ReaderCompactArch(style: style, dark: colorScheme == .dark)
+            .equatable()
+            .overlay(
+                ReaderArchNumeral(
+                    number: chapter, label: chapterLabel,
+                    height: ReaderChapterArt.compactNumberY, artWidth: ReaderChapterArt.compactSize.width,
+                    size: chapter < 100 ? 29 : 22, weight: .semibold, color: ManuscriptPalette.color(ReaderInk.gilded)
+                )
+            )
+    }
+}
+
+/// Номер главы внутри арки. Это настоящий текст, а не часть рисунка: его читает VoiceOver
+private struct ReaderArchNumeral: View {
+    let number: Int
+    let label: String
+    /// Где стоит число и какой оно величины на рисунке шириной `artWidth`
+    let height: CGFloat
+    let artWidth: CGFloat
+    let size: CGFloat
+    let weight: UIFont.Weight
+    let color: Color
+
+    var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / artWidth
-            Text("\(chapter)")
+            Text("\(number)")
                 .font(PaperFont.font(size: max(1, size * scale), weight: weight))
                 .foregroundColor(color)
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityLabel(Text(chapterLabel))
+                .accessibilityLabel(Text(label))
                 .accessibilityAddTraits(.isHeader)
                 .position(x: geo.size.width / 2, y: height * scale)
         }

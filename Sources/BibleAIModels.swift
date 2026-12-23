@@ -24,7 +24,8 @@ enum ArmenianBibleEdition: String, CaseIterable, Identifiable, Codable {
 // MARK: - Ответ Библейского ИИ
 struct BibleAnswer {
     let answerText: String
-    let verse: BibleVerse?
+    /// Стихи ответа, главный первым (AIChatVerses.swift)
+    let verses: [BibleVerse]
     /// Что ответ просит сделать с памятью; nil, если ничего
     var memory: AIMemoryReply? = nil
 }
@@ -41,17 +42,26 @@ struct AIChatMessage: Identifiable, Codable, Equatable {
     let id: UUID
     let isUser: Bool
     let text: String
+    /// Стих, на котором построен ответ
     let verse: BibleVerse?
+    /// Остальные стихи, если их несколько («Ещё стихи»)
+    let moreVerses: [BibleVerse]?
     let timestamp: Date
     /// Что этот ответ изменил в памяти («Запомнено»)
     var memoryNote: AIMemoryNote?
 
-    init(id: UUID = UUID(), isUser: Bool, text: String, verse: BibleVerse? = nil, timestamp: Date = Date()) {
+    init(id: UUID = UUID(), isUser: Bool, text: String, verses: [BibleVerse] = [], timestamp: Date = Date()) {
         self.id = id
         self.isUser = isUser
         self.text = text
-        self.verse = verse
+        self.verse = verses.first
+        self.moreVerses = verses.count > 1 ? Array(verses.dropFirst()) : nil
         self.timestamp = timestamp
+    }
+
+    /// Все стихи ответа, главный первым; у ответов прежних версий с настоящим текстом из Библии
+    var verses: [BibleVerse] {
+        ([verse].compactMap { $0 } + (moreVerses ?? [])).map { AIChatVerses.shown($0) }
     }
 }
 

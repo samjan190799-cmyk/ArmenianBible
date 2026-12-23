@@ -273,18 +273,10 @@ private struct HomeTodayNiche: View {
     let pigment: (top: UInt32, bottom: UInt32)
 
     private static let size = CGSize(width: 34, height: 40)
-    private static let gilt = ManuscriptRenderer.c(0xF6E3B4)
 
     var body: some View {
         Canvas { context, size in
-            let niche = HomeNichePainter.arch(in: CGRect(origin: .zero, size: size), inset: 1.4)
-            let colors = [ManuscriptRenderer.c(pigment.top), ManuscriptRenderer.c(pigment.bottom)]
-            context.fill(niche, with: .linearGradient(
-                Gradient(colors: colors),
-                startPoint: .zero,
-                endPoint: CGPoint(x: 0, y: size.height)
-            ))
-            context.stroke(niche, with: HomeNichePainter.gold(size: size).shading, lineWidth: 1.4)
+            HomeNichePainter.drawSmall(pigment: pigment, size: size, rim: 1.4, in: context)
             if case .fish = icon {
                 drawFish(in: context)
             }
@@ -294,7 +286,7 @@ private struct HomeTodayNiche: View {
             if case .symbol(let name) = icon {
                 Image(systemName: name)
                     .font(.system(size: 14.5, weight: .regular))
-                    .foregroundColor(Self.gilt)
+                    .foregroundColor(HomeNichePainter.gilt)
                     .offset(y: 2)
             }
         }
@@ -314,7 +306,7 @@ private struct HomeTodayNiche: View {
         body.addLine(to: CGPoint(x: 17, y: 13.4))
         body.addCurve(to: CGPoint(x: 3, y: 12), control1: CGPoint(x: 12.5, y: 17.2), control2: CGPoint(x: 6.5, y: 16.7))
         body.closeSubpath()
-        ctx.stroke(body, with: .color(Self.gilt), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-        ctx.fill(Path(ellipseIn: ManuscriptRenderer.circle(CGPoint(x: 7.6, y: 11.3), 0.9)), with: .color(Self.gilt))
+        ctx.stroke(body, with: .color(HomeNichePainter.gilt), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        ctx.fill(Path(ellipseIn: ManuscriptRenderer.circle(CGPoint(x: 7.6, y: 11.3), 0.9)), with: .color(HomeNichePainter.gilt))
     }
 }

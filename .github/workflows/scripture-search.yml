@@ -2,6 +2,7 @@ name: Scripture Search
 
 # Настоящий Swift-код поиска по Библии (разбор ссылок «Ин 3:16», слова запроса, запросы к FTS5, подсветка, SQL по настоящей bible.db)
 # без приложения и без симулятора: Sources/ScriptureQueryParser.swift, BibleTextSearch.swift, BibleTextSearchEngine.swift.
+# Там же разбор ответов чата: AIAnswerParser.swift и QuotedVerseFinder.swift (стих, который назвал ИИ, находится в bible.db).
 # В TestFlight ничего не отправляет: пуш в feat/** и вручную.
 on:
   push:
@@ -11,6 +12,8 @@ on:
       - "Sources/BibleTextSearch.swift"
       - "Sources/BibleTextSearchEngine.swift"
       - "Sources/VerseTextCleaner.swift"
+      - "Sources/AIAnswerParser.swift"
+      - "Sources/QuotedVerseFinder.swift"
       - "Sources/bible.db"
       - "Tests/ScriptureSearchTests/**"
       - ".github/workflows/scripture-search.yml"
@@ -42,6 +45,8 @@ jobs:
             Sources/BibleTextSearch.swift \
             Sources/BibleTextSearchEngine.swift \
             Sources/VerseTextCleaner.swift \
+            Sources/AIAnswerParser.swift \
+            Sources/QuotedVerseFinder.swift \
             Tests/ScriptureSearchTests/main.swift \
             -o "$RUNNER_TEMP/scripture-search-tests"
 

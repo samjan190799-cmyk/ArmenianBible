@@ -129,18 +129,28 @@ enum HomeNichePainter {
         ManuscriptGold(palette: .roslin, sheen: CGPoint(x: 0, y: -0.4), span: CGSize(width: size.width * 1.1, height: size.height * 1.2))
     }
 
-    /// Краска ниши и рисунок в ней
-    static func drawInside(_ art: HomeNicheArt, in ctx: GraphicsContext) {
-        let niche = arch(in: CGRect(origin: .zero, size: field), inset: inset)
-        let colors = [ManuscriptRenderer.c(art.pigment.top), ManuscriptRenderer.c(art.pigment.bottom)]
+    /// Краска ниши
+    private static func drawGround(_ niche: Path, pigment: (top: UInt32, bottom: UInt32), height: CGFloat, in ctx: GraphicsContext) {
+        let colors = [ManuscriptRenderer.c(pigment.top), ManuscriptRenderer.c(pigment.bottom)]
         ctx.fill(niche, with: .linearGradient(
             Gradient(colors: colors),
             startPoint: CGPoint(x: 0, y: 0),
-            endPoint: CGPoint(x: 0, y: field.height)
+            endPoint: CGPoint(x: 0, y: height)
         ))
+    }
 
+    /// Закрашивает нишу и возвращает полотно, обрезанное по ней: рисунок не выйдет за свод
+    static func ground(pigment: (top: UInt32, bottom: UInt32), in ctx: GraphicsContext) -> GraphicsContext {
+        let niche = arch(in: CGRect(origin: .zero, size: field), inset: inset)
+        drawGround(niche, pigment: pigment, height: field.height, in: ctx)
         var inside = ctx
         inside.clip(to: niche)
+        return inside
+    }
+
+    /// Краска ниши и рисунок в ней
+    static func drawInside(_ art: HomeNicheArt, in ctx: GraphicsContext) {
+        let inside = ground(pigment: art.pigment, in: ctx)
         if let tile = art.tile {
             drawTile(tile, in: inside)
         }
@@ -183,6 +193,18 @@ enum HomeNichePainter {
         let metal = gold(size: field)
         ctx.stroke(niche, with: .color(ManuscriptRenderer.c(metal.palette.goldDark, 0.55)), lineWidth: 3.4)
         ctx.stroke(niche, with: metal.shading, lineWidth: 2.2)
+    }
+
+    // MARK: Маленькая ниша под значок
+
+    /// Золото значка на тёмной краске
+    static let gilt = ManuscriptRenderer.c(0xF6E3B4)
+
+    /// Ниша без рисунка: полоса «Сегодня» на Главной и темы в чате. `rim` — толщина ободка
+    static func drawSmall(pigment: (top: UInt32, bottom: UInt32), size: CGSize, rim: CGFloat, in ctx: GraphicsContext) {
+        let niche = arch(in: CGRect(origin: .zero, size: size), inset: rim)
+        drawGround(niche, pigment: pigment, height: size.height, in: ctx)
+        ctx.stroke(niche, with: gold(size: size).shading, lineWidth: rim)
     }
 }
 
