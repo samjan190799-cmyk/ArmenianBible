@@ -435,22 +435,11 @@ struct PaywallView: View {
                     }
                 }
                 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) {
-                        Text(plan.localizedTitle(for: language))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        
-                        if let badge = badgeText(for: plan) {
-                            Text(badge)
-                                .font(PaperFont.font(size: 10, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Paper.gold.opacity(0.18))
-                                .cornerRadius(8)
-                        }
-                    }
+                // «Скидка 50% • 7 дней бесплатно» рядом с названием помещается не на каждом телефоне.
+                // Тогда подпись целиком встаёт строкой ниже, а не рвётся посередине
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { planLabels(plan) }
+                    VStack(alignment: .leading, spacing: 5) { planLabels(plan) }
                 }
                 
                 Spacer()
@@ -482,6 +471,24 @@ struct PaywallView: View {
         .buttonStyle(ScaleButtonStyle())
     }
     
+    /// Название тарифа и подпись к нему: рядом или друг под другом, решает карточка
+    @ViewBuilder
+    private func planLabels(_ plan: SubscriptionPlan) -> some View {
+        Text(plan.localizedTitle(for: language))
+            .font(PaperFont.font(size: 16, weight: .semibold))
+            .foregroundColor(Paper.ink)
+
+        if let badge = badgeText(for: plan) {
+            Text(badge)
+                .font(PaperFont.font(size: 10, weight: .semibold))
+                .foregroundColor(Paper.gold)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Paper.gold.opacity(0.18))
+                .cornerRadius(8)
+        }
+    }
+
     /// «Экономия 17% · 7 дней бесплатно»: только то, что подтверждено настоящими ценами и правом на пробный период
     private func badgeText(for plan: SubscriptionPlan) -> String? {
         if plan == .lifetime {
