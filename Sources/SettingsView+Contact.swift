@@ -56,33 +56,24 @@ enum AuthorContact: String, CaseIterable, Identifiable {
     }
 }
 
-extension SettingsView {
-    /// Три кнопки в ряд сразу под подпиской: сюда пишут предложения и замечания
-    var contactAuthorSection: some View {
-        let language = selectedLanguage
-        return LuysGroup(
-            title: language.pick(hy: "Կապ հեղինակի հետ", ru: "Связаться с автором", en: "Contact the author"),
-            text: language.pick(
-                hy: "Գրեք առաջարկների, դիտողությունների կամ խնդիրների մասին. ես կարդում եմ ամեն նամակ։",
-                ru: "Пишите с предложениями, замечаниями или если что-то не работает — я читаю каждое сообщение.",
-                en: "Write with suggestions, complaints or if something doesn't work — I read every message."
-            ),
-            language: language
-        ) {
-            HStack(spacing: 0) {
-                ForEach(AuthorContact.allCases) { contact in
-                    contactButton(contact)
-                }
+/// Три кнопки мессенджеров в ряд: в «Настройках» и в помощи после отменённой покупки (PurchaseHelpView.swift)
+struct AuthorContactButtons: View {
+    var onOpen: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AuthorContact.allCases) { contact in
+                button(contact)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 14)
         }
+        .padding(.horizontal, 6)
     }
 
-    private func contactButton(_ contact: AuthorContact) -> some View {
+    private func button(_ contact: AuthorContact) -> some View {
         Button {
             Haptics.impact(.light)
             Funnel.track("feature_used", ["feature": "contact_" + contact.rawValue])
+            onOpen()
             if let url = contact.url {
                 UIApplication.shared.open(url)
             }
@@ -104,5 +95,24 @@ extension SettingsView {
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
         .accessibilityLabel(Text("\(contact.title), \(contact.handle)"))
+    }
+}
+
+extension SettingsView {
+    /// Три кнопки в ряд сразу под подпиской: сюда пишут предложения и замечания
+    var contactAuthorSection: some View {
+        let language = selectedLanguage
+        return LuysGroup(
+            title: language.pick(hy: "Կապ հեղինակի հետ", ru: "Связаться с автором", en: "Contact the author"),
+            text: language.pick(
+                hy: "Գրեք առաջարկների, դիտողությունների կամ խնդիրների մասին. ես կարդում եմ ամեն նամակ։",
+                ru: "Пишите с предложениями, замечаниями или если что-то не работает — я читаю каждое сообщение.",
+                en: "Write with suggestions, complaints or if something doesn't work — I read every message."
+            ),
+            language: language
+        ) {
+            AuthorContactButtons()
+                .padding(.vertical, 14)
+        }
     }
 }

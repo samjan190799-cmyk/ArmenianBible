@@ -1,6 +1,7 @@
 import Foundation
 import StoreKit
 import SwiftUI
+import UIKit
 import Combine
 import WidgetKit
 
@@ -306,10 +307,39 @@ final class SubscriptionManager: ObservableObject {
         Funnel.track("feature_used", ["feature": "buy_\(outcome)_\(bucket)"])
     }
 
+    /// Открывает окно оплаты Apple поверх экрана, на котором сейчас человек. С iOS 17 Apple просит для приложений на iPhone
+    /// указывать этот экран (purchase(confirmIn:)), вызов без него остаётся для iOS 16
+    private func openPurchaseWindow(for product: Product) async throws -> Product.PurchaseResult {
+        if #available(iOS 17.0, *), let scene = Self.sceneInUse {
+            return try await product.purchase(confirmIn: scene)
+        }
+        return try await product.purchase()
+    }
+
+    private static var sceneInUse: UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.session.role == .windowApplication }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    }
+
+    /// Есть ли у App Store действующая покупка именно этого товара
+    private func ownsProduct(_ productID: String) async -> Bool {
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let transaction) = result,
+               transaction.productID == productID,
+               transaction.revocationDate == nil {
+                return true
+            }
+        }
+        return false
+    }
+
     private func executePurchase(product: Product) async -> Bool {
+        let ownedBefore = await ownsProduct(product.id)
         let started = Date()
         do {
-            let result = try await product.purchase()
+            let result = try await openPurchaseWindow(for: product)
             let waited = Date().timeIntervalSince(started)
 
             switch result {
@@ -324,6 +354,17 @@ final class SubscriptionManager: ObservableObject {
                 return true
                 
             case .userCancelled:
+                // Разработчики жалуются Apple, что «отменено» иногда приходит и после оплаты, подтверждённой в банке.
+                // Поэтому сначала спрашиваем у App Store, не появилась ли покупка
+                let ownsNow = await ownsProduct(product.id)
+                if ownsNow && !ownedBefore {
+                    Self.trackPurchaseWait("ok", seconds: waited)
+                    clearDeveloperFreeMode()
+                    await updatePurchasedStatus()
+                    await refreshTrialEligibility()
+                    isPurchasing = false
+                    return true
+                }
                 Self.trackPurchaseWait("cancel", seconds: waited)
                 wasCancelled = true
                 isPurchasing = false

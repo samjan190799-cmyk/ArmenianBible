@@ -17,6 +17,16 @@ struct PaywallView: View {
     @State private var animateGlow: Bool = false
     /// Преимущество из списка, описание которого раскрыто нажатием
     @State private var expandedFeatureID: String? = nil
+    /// Лист «Что помешало?» после отменённой покупки (PurchaseHelpView.swift)
+    @State private var isAskingObstacle = false
+    /// Что сделать, когда этот лист уедет: пока он открыт, ни окно Apple, ни сообщение поверх него не показать
+    @State private var afterQuestion: AfterQuestion? = nil
+    /// Кнопку покупки на этом экране уже нажимали
+    @State private var hasTriedToBuy = false
+
+    private enum AfterQuestion {
+        case buyAgain, congratulate
+    }
 
     private var language: AppLanguage {
         bibleManager.appLanguage
@@ -153,6 +163,10 @@ struct PaywallView: View {
         .onDisappear {
             Funnel.track("paywall_closed", ["source": source, "secs": Funnel.secondsBucket(Date().timeIntervalSince(appearedAt))])
         }
+        .background(questionAnchor)
+        .onChange(of: subscriptionManager.isPremium) { isPremium in
+            if isPremium { welcomeLatePurchase() }
+        }
         .alert(isPresented: $showSuccessAlert) {
             Alert(
                 title: Text("alert_success_title".localized(for: language)),
@@ -181,11 +195,7 @@ struct PaywallView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "gift.fill")
                         .font(.system(size: 14))
-                    Text(language.pick(
-                        hy: "\(daysText(days)) անվճար",
-                        ru: "\(daysText(days)) бесплатно",
-                        en: "\(daysText(days)) free"
-                    ))
+                    Text(Self.freeDaysText(days, language: language))
                     .font(PaperFont.font(size: 16, weight: .semibold))
                 }
                 .foregroundColor(Paper.gold)
@@ -483,11 +493,7 @@ struct PaywallView: View {
             parts.append(language.pick(hy: "Խնայեք \(percent)%", ru: "Скидка \(percent)%", en: "Save \(percent)%"))
         }
         if let days = product(for: .yearly).flatMap({ subscriptionManager.trialDays(for: $0) }) {
-            parts.append(language.pick(
-                hy: "\(daysText(days)) անվճար",
-                ru: "\(daysText(days)) бесплатно",
-                en: "\(daysText(days)) free"
-            ))
+            parts.append(Self.freeDaysText(days, language: language))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " • ")
     }
@@ -503,7 +509,13 @@ struct PaywallView: View {
         Self.daysText(days, language: language)
     }
 
-    /// «7 дней», «3 дня», «1 день». Нужно и подсказке в шапке Главной (HomeHints.swift)
+    /// «7 дней бесплатно»: на экране подписки, на карточке Luys Premium и в подсказке на Главной
+    static func freeDaysText(_ days: Int, language: AppLanguage) -> String {
+        let period = daysText(days, language: language)
+        return language.pick(hy: "\(period) անվճար", ru: "\(period) бесплатно", en: "\(period) free")
+    }
+
+    /// «7 дней», «3 дня», «1 день». Нужно и новогоднему отсчёту на Главной (WinterSeason.swift)
     static func daysText(_ days: Int, language: AppLanguage) -> String {
         switch language {
         case .armenian:
@@ -533,6 +545,7 @@ struct PaywallView: View {
     
     private func executePurchase() {
         isPurchasing = true
+        hasTriedToBuy = true
         Funnel.track("purchase_started", ["plan": planCode(selectedPlan), "source": source])
         Task {
             let success = await subscriptionManager.purchase(plan: selectedPlan)
@@ -542,7 +555,9 @@ struct PaywallView: View {
             if success {
                 triggerHaptic(.success)
                 showSuccessAlert = true
-            } else if !subscriptionManager.wasCancelled {
+            } else if subscriptionManager.wasCancelled {
+                askWhatStopped()
+            } else {
                 triggerHaptic(.error)
                 let fallbackError: String = {
                     switch language {
@@ -557,6 +572,54 @@ struct PaywallView: View {
         }
     }
     
+    /// Лист «Что помешало?» висит на своём фоне: на самом экране уже есть сообщение об успехе
+    private var questionAnchor: some View {
+        Color.clear.sheet(isPresented: $isAskingObstacle, onDismiss: { finishQuestion() }) {
+            PurchaseHelpView(
+                language: language,
+                hasFreeDays: selectedTrialDays != nil,
+                monthlyPrice: selectedPlan == .monthly ? nil : product(for: .monthly)?.displayPrice,
+                onPickMonthly: { selectedPlan = .monthly },
+                onRetry: { afterQuestion = .buyAgain }
+            )
+            .preferredColorScheme(bibleManager.appearanceMode.colorScheme)
+            .presentationDetents([.height(580), .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// Окно Apple закрыли без покупки. Почему, оно не говорит, поэтому спрашиваем самого человека
+    private func askWhatStopped() {
+        guard PurchaseQuestion.isDue() else { return }
+        // Окно Apple ещё уезжает вниз
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            isAskingObstacle = true
+        }
+    }
+
+    /// Банк или семья могли подтвердить оплату уже после того, как окно Apple закрылось: подписка приходит сама
+    /// (Transaction.updates). Обычную покупку и восстановление здесь не трогаем, о них экран говорит сам
+    private func welcomeLatePurchase() {
+        guard hasTriedToBuy, !isPurchasing, !showSuccessAlert, !showErrorAlert else { return }
+        Funnel.track("purchase_result", ["result": "success", "plan": planCode(selectedPlan)])
+        if isAskingObstacle {
+            afterQuestion = .congratulate
+            isAskingObstacle = false
+        } else {
+            showSuccessAlert = true
+        }
+    }
+
+    private func finishQuestion() {
+        let next = afterQuestion
+        afterQuestion = nil
+        switch next {
+        case .some(.buyAgain): executePurchase()
+        case .some(.congratulate): showSuccessAlert = true
+        case .none: break
+        }
+    }
+
     private func executeRestore() {
         isPurchasing = true
         Task {
