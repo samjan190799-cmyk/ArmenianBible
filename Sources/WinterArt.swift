@@ -319,6 +319,8 @@ enum WinterArt {
         let seed: CGFloat
         /// Сначала здесь пусто: снег появляется, только когда его намело
         var isBare = false
+        /// Насколько он поднимается над краем: 1 на Главной, меньше там, где сверху тесно
+        var lift: CGFloat = 1
     }
 
     /// Снег на верхнем крае: сверху ровный, снизу волнистый, к концам сходит на нет.
@@ -350,7 +352,7 @@ enum WinterArt {
             let drop: CGFloat = ledge.hang * (wavy * (1 - 0.2 * pile) + sag * 0.9 * pile)
             let slope: CGFloat = sin(x * 0.043 + seed * 3) * sin(x * 0.019 + seed)
             let crust: CGFloat = 2.6 + 0.9 * sin(x * 0.07 + seed * 2)
-            let rise: CGFloat = crust + pile * (5.2 + 1.8 * slope)
+            let rise: CGFloat = ledge.lift * (crust + pile * (5.2 + 1.8 * slope))
             top.append(CGPoint(x: x, y: base - body * rise))
             low.append(CGPoint(x: x, y: base + body * drop))
         }
@@ -534,7 +536,7 @@ enum WinterArt {
     }
 
     /// Шесть лучей с зубцами
-    private static func crystalPath(at center: CGPoint, radius: CGFloat, angle: CGFloat) -> Path {
+    static func crystalPath(at center: CGPoint, radius: CGFloat, angle: CGFloat) -> Path {
         var path = Path()
         for ray in 0..<6 {
             let turn = angle + CGFloat(ray) * .pi / 3

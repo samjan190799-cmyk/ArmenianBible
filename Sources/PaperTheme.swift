@@ -183,11 +183,19 @@ enum PaperFont {
 /// цвета у неё свои для светлой и тёмной темы
 struct PaperSheetModifier: ViewModifier {
     var cornerRadius: CGFloat
+    /// В новогодние дни на верхнем крае лежит снег (WinterViews.swift). Если поверх листа рисуют ещё и рамку выбора,
+    /// снег ставят после неё, отдельно
+    var hasSnow: Bool
 
     func body(content: Content) -> some View {
-        content
+        let sheet = content
             .background(SanctuarySurface(cornerRadius: cornerRadius))
             .overlay(SanctuarySurfaceBorder(cornerRadius: cornerRadius))
+        if hasSnow {
+            sheet.winterDrift(cornerRadius: cornerRadius)
+        } else {
+            sheet
+        }
     }
 }
 
@@ -206,12 +214,13 @@ struct PaperFieldModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(stroke, lineWidth: 1)
             )
+            .winterDrift(cornerRadius: cornerRadius, lift: 0.55)
     }
 }
 
 extension View {
-    func paperSheet(cornerRadius: CGFloat = 18) -> some View {
-        modifier(PaperSheetModifier(cornerRadius: cornerRadius))
+    func paperSheet(cornerRadius: CGFloat = 18, hasSnow: Bool = true) -> some View {
+        modifier(PaperSheetModifier(cornerRadius: cornerRadius, hasSnow: hasSnow))
     }
     
     func paperField(cornerRadius: CGFloat = 12, stroke: Color = Paper.hairline) -> some View {

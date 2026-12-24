@@ -58,6 +58,7 @@ struct AIQuestionRow: View {
             .padding(.top, 11)
             .padding(.bottom, 12)
             .background(Self.shape.fill(Paper.fillMuted))
+            .winterDrift(cornerRadius: 20)
             .contentShape([.interaction, .contextMenuPreview], Self.shape)
             .contextMenu {
                 AICopyButton(language: language) { onCopy(text) }
@@ -201,6 +202,7 @@ struct AIFollowUpRow: View {
                         .padding(.horizontal, 15)
                         .frame(height: 40)
                         .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.5), lineWidth: 1.1))
+                        .winterDust(cornerRadius: 20)
                         .padding(.vertical, 2)
                         .contentShape(Rectangle())
                 }

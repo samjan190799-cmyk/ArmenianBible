@@ -1,8 +1,7 @@
 import SwiftUI
-import Combine
 
 // MARK: - Новогоднее оформление: когда показывать
-/// Каждый год с 15 декабря по 14 января на Главной идёт снег, а окно со стихом украшено еловыми ветвями.
+/// Каждый год с 15 декабря по 14 января во всём приложении идёт снег, а окно со стихом на Главной украшено еловыми ветвями.
 /// Приходит и уходит само. Кто не хочет, выключает в Настройках (страница «Внешний вид», строка видна только в эти дни).
 enum WinterSeason {
     /// Выключатель, сам по себе включён. Для снимков в App Store: -winter_decor_enabled NO
@@ -58,13 +57,14 @@ enum WinterSeason {
     }
 }
 
-// MARK: - Что из убранства показывать
+// MARK: - Окно со стихом в зимние дни
+/// Что видно на Главной: ветви, огоньки и снег за окном. Снег на остальных экранах решает сам (WinterWeather)
 struct WinterMood: Equatable {
     /// Дни подошли, и человек оформление не выключил
     var isOn = false
     /// Снег падает. Без движения (меньше движения в настройках iPhone, экономия заряда) остаются ветви и снег на карточках
     var isSnowing = false
-    /// Главной сейчас не видно: снег замирает и ждёт
+    /// Главной сейчас не видно: снег за окном и огоньки замирают и ждут
     var isPaused = false
 
     /// Кадры сменяются
@@ -76,55 +76,27 @@ private struct WinterMoodKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Задаёт Главная. На остальных экранах зимы нет: там читают и молятся
+    /// Задаёт Главная для своего окна со стихом
     var winterMood: WinterMood {
         get { self[WinterMoodKey.self] }
         set { self[WinterMoodKey.self] = newValue }
     }
 }
 
-/// Решает, есть ли сейчас зимнее убранство, и сообщает об этом всей Главной
+/// Сообщает окну на Главной, какая сейчас погода и видно ли его
 struct WinterMoodSource: ViewModifier {
     /// Поверх Главной открыт лист или выбрана другая вкладка
     let isCovered: Bool
 
-    @AppStorage(WinterSeason.storageKey) private var isAllowed = true
+    @ObservedObject private var weather = WinterWeather.shared
     @ObservedObject private var note = WinterNoteWindow.shared
-    private let pile = WinterPile.shared
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     func body(content: Content) -> some View {
-        let current = mood
-        content
-            .environment(\.winterMood, current)
-            // Пока Главная на экране и снег идёт, сугробы растут
-            .task(id: current.isMoving) {
-                if current.isMoving { await pile.fall() }
-            }
-            .background(barProbe(isOn: current.isOn))
-            // Об экономии заряда система сообщает не с главного потока
-            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
-                isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-            }
-    }
-
-    /// Высота панели вкладок вместе с полоской жеста: снегу на ней нужно знать, где её верхний край
-    private func barProbe(isOn: Bool) -> some View {
-        GeometryReader { proxy in
-            let height = isOn ? proxy.safeAreaInsets.bottom : 0
-            Color.clear
-                .onAppear { pile.barHeight = height }
-                .onChange(of: height) { pile.barHeight = $0 }
-        }
-    }
-
-    private var mood: WinterMood {
-        WinterMood(
-            isOn: isAllowed && WinterSeason.isAllowed && WinterSeason.isNow(),
-            isSnowing: !reduceMotion && !isSavingPower,
+        content.environment(\.winterMood, WinterMood(
+            isOn: weather.isOn,
+            isSnowing: weather.isSnowing,
             isPaused: isCovered || note.isShown || scenePhase != .active
-        )
+        ))
     }
 }

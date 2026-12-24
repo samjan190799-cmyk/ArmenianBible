@@ -291,7 +291,7 @@ private struct HomeListSheet: ViewModifier {
             .padding(.trailing, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 98)
-            .paperSheet(cornerRadius: HomeSectionCard.cornerRadius)
+            .paperSheet(cornerRadius: HomeSectionCard.cornerRadius, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: HomeSectionCard.cornerRadius, style: .continuous)
                     .strokeBorder(rim ?? Color.clear, lineWidth: 1)

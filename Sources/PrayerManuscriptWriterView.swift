@@ -272,6 +272,7 @@ struct PrayerManuscriptWriterView: View {
                     .padding(.vertical, 9)
                     .background(Capsule().fill(Color.white.opacity(isSelected ? 0.12 : 0.05)))
                     .overlay(Capsule().strokeBorder(isSelected ? Paper.gold.opacity(0.8) : Color.white.opacity(0.08), lineWidth: 1))
+                    .winterDust(cornerRadius: 15)
                 }
                 .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
                 .accessibilityLabel(Text(option.title(for: language)))
@@ -286,6 +287,7 @@ struct PrayerManuscriptWriterView: View {
                     .foregroundColor(Self.parchmentInk)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Color.white.opacity(0.08)))
+                    .winterCap()
             }
             .accessibilityLabel(Text(language.pick(hy: "Էջի հիմք", ru: "Основа листа", en: "Page surface")))
 
@@ -298,6 +300,7 @@ struct PrayerManuscriptWriterView: View {
                     .foregroundColor(Self.parchmentInk)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Color.white.opacity(0.08)))
+                    .winterCap()
             }
             .accessibilityLabel(Text(language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen")))
 
@@ -312,6 +315,7 @@ struct PrayerManuscriptWriterView: View {
                         .foregroundColor(Self.parchmentInk.opacity(0.75))
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(Color.white.opacity(0.08)))
+                        .winterCap()
                 }
                 .accessibilityLabel(Text(language.pick(hy: "Կանոնական աղոթք", ru: "Каноническая молитва", en: "Canonical prayer")))
             }
@@ -327,6 +331,7 @@ struct PrayerManuscriptWriterView: View {
                         .foregroundColor(Self.parchmentInk.opacity(0.75))
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(Color.white.opacity(0.08)))
+                        .winterCap()
                 }
                 .accessibilityLabel(Text(language.pick(hy: "Մաքրել", ru: "Очистить", en: "Clear")))
             }
@@ -353,6 +358,7 @@ struct PrayerManuscriptWriterView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Paper.gold))
+            .winterDrift(cornerRadius: 16)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
         .padding(.horizontal, 16)

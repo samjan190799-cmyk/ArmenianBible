@@ -68,7 +68,7 @@ struct QuizOptionCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(minHeight: 62)
-        .paperSheet(cornerRadius: 18)
+        .paperSheet(cornerRadius: 18, hasSnow: false)
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(tint.opacity(isMarked ? 0.12 : 0))
@@ -80,6 +80,7 @@ struct QuizOptionCard: View {
                 .opacity(isMarked ? 1 : 0)
                 .allowsHitTesting(false)
         )
+        .winterDrift(cornerRadius: 18)
         .opacity(look == .dimmed ? 0.6 : 1)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

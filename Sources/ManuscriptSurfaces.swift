@@ -469,6 +469,7 @@ struct ManuscriptSurfaceSheet: View {
                         }
                     }
                     .padding(.horizontal, 16)
+                    .padding(.top, 10)
                     .padding(.bottom, 24)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -529,11 +530,12 @@ struct ManuscriptSurfaceSheet: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .paperSheet(cornerRadius: 16)
+            .paperSheet(cornerRadius: 16, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(isSelected ? Paper.gold : Color.clear, lineWidth: 1.5)
             )
+            .winterDrift(cornerRadius: 16)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
     }

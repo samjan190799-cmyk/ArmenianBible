@@ -93,7 +93,7 @@ struct ContentView: View {
                     // Подложка под панелью (sacredTabBarFade) — на прокручиваемых вкладках с плавным переходом,
                     // на экранах с нижней панелью ввода и навигацией — без него, чтобы не затенять кнопки.
                     HomeView()
-                        .sacredTabBarFade()
+                        .sacredTabBarFade(tab: 0)
                         .tint(accentColor)
                         .tabItem {
                             Label("tab_home".localized(for: manager.appLanguage), systemImage: "house")
@@ -101,7 +101,7 @@ struct ContentView: View {
                         .tag(0)
                     
                     FavoritesView()
-                        .sacredTabBarFade()
+                        .sacredTabBarFade(tab: 1)
                         .tint(accentColor)
                         .tabItem {
                             Label("tab_favorites".localized(for: manager.appLanguage), systemImage: "heart")
@@ -109,7 +109,7 @@ struct ContentView: View {
                         .tag(1)
                     
                     AIGuideView()
-                        .sacredTabBarFade(reach: 0)
+                        .sacredTabBarFade(reach: 0, tab: 2)
                         .tint(accentColor)
                         .tabItem {
                             Label("tab_ai_guide".localized(for: manager.appLanguage), systemImage: "sparkles")
@@ -117,7 +117,7 @@ struct ContentView: View {
                         .tag(2)
                     
                     BibleReaderView()
-                        .sacredTabBarFade(reach: 0)
+                        .sacredTabBarFade(reach: 0, tab: 3)
                         .tint(accentColor)
                         .tabItem {
                             Label("tab_bible".localized(for: manager.appLanguage), systemImage: "book.pages")
@@ -126,7 +126,7 @@ struct ContentView: View {
                 }
                 .tint(tabSelectionColor)
                 // Снег, который намело на панель вкладок (WinterViews.swift)
-                .overlay { WinterBarSnow(isHome: manager.activeTabSelection == 0) }
+                .overlay { WinterBarSnow(tab: manager.activeTabSelection) }
                 .preferredColorScheme(manager.appearanceMode.colorScheme)
                 // Статистика: какие вкладки открывают (Funnel, анонимно)
                 .onChange(of: manager.activeTabSelection) { tab in
@@ -568,7 +568,7 @@ struct HomeView: View {
         }
     }
 
-    /// Поверх Главной открыто окно или выбрана другая вкладка: снег за ними замирает
+    /// Поверх Главной открыто окно или выбрана другая вкладка: снег за окном со стихом и огоньки замирают
     private var isCovered: Bool {
         let windows = [
             isShowingSettings, isShowingPaywall, isShowingReadingPlans, isShowingQuiz, isShowingCalendar, isShowingSanctuary,
@@ -590,8 +590,6 @@ struct HomeView: View {
         ZStack {
             // MARK: - Фон: тот же, что на всех экранах (SanctuaryAtmosphere.swift)
             SanctuaryBackground()
-            // В новогодние дни между фоном и карточками идёт снег (WinterSeason.swift)
-            WinterPageSnow()
 
             ScrollView(showsIndicators: false) {
                 // Все карточки Главной стоят с одним промежутком: он же в списке и в сетке плиток

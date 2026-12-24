@@ -445,6 +445,7 @@ struct ManuscriptStudioView: View {
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.white.opacity(isSelected ? 0.12 : 0.05)))
                     .overlay(Capsule().strokeBorder(isSelected ? Paper.gold.opacity(0.8) : Color.white.opacity(0.08), lineWidth: 1))
+                    .winterDust(cornerRadius: 16)
                 }
                 .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
             }
@@ -511,6 +512,7 @@ struct ManuscriptStudioView: View {
             .padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .winterDust(cornerRadius: 14)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
     }
@@ -742,6 +744,7 @@ struct ManuscriptStudioView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Capsule().fill(Self.parchmentInk))
+            .winterDust(cornerRadius: 17)
             .shadow(color: Color.black.opacity(0.35), radius: 8, y: 3)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
@@ -887,6 +890,7 @@ struct ManuscriptBarIcon: View {
             .foregroundColor(ManuscriptPalette.color(0xF2E8CF))
             .frame(width: 38, height: 38)
             .background(Circle().fill(Color.white.opacity(0.08)))
+            .winterCap()
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
@@ -1112,6 +1116,7 @@ struct ManuscriptLibraryView: View {
             .frame(width: 44, height: 44)
             .background(Circle().fill(SanctuaryPalette.surface))
             .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterCap()
             .contentShape(Circle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.9))

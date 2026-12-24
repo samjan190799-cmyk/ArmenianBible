@@ -288,6 +288,7 @@ struct LuysRoundIcon: View {
             .frame(width: 44, height: 44)
             .background(Circle().fill(SanctuaryPalette.surface))
             .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterCap()
             .contentShape(Circle())
     }
 }
@@ -399,6 +400,7 @@ private struct LuysButtonFace<Label: View>: View {
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 52 : 44)
             .background(Capsule().fill(fill))
             .overlay(Capsule().strokeBorder(rim, lineWidth: 1.1))
+            .winterCap()
             .contentShape(Capsule())
             .scaleEffect(isPressed ? 0.97 : 1)
             .opacity(isPressed ? 0.92 : 1)
@@ -513,6 +515,7 @@ struct LuysChip: View {
             .frame(height: 36)
             .background(Capsule().fill(isSelected ? tint.opacity(0.2) : SanctuaryPalette.surface))
             .overlay(Capsule().strokeBorder(isSelected ? tint.opacity(0.9) : SanctuaryPalette.border, lineWidth: isSelected ? 1.3 : 1))
+            .winterDust(cornerRadius: 18)
             // На виду 36 pt, а место под палец 44
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -860,6 +863,7 @@ struct LuysSearchField<Field: View>: View {
         .frame(minHeight: 46)
         .background(Capsule().fill(SanctuaryPalette.surface))
         .overlay(Capsule().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+        .winterCap()
     }
 }
 
@@ -880,6 +884,7 @@ extension View {
             .frame(minHeight: 50)
             .background(Capsule().fill(SanctuaryPalette.surface))
             .overlay(Capsule().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterCap()
     }
 }
 

@@ -1,18 +1,16 @@
 import SwiftUI
 import Combine
 
-// MARK: - Сколько снега намело на Главную
-/// Пока Главная открыта и снег идёт, его на карточках, ветвях, окне и панели вкладок становится всё больше: сначала
-/// быстро, потом медленнее. Ушли ненадолго, и сугробы на месте. За несколько часов они тают, и всё начинается с тонкого слоя.
-/// Рисует снег WinterArt.swift, на экран ставит WinterViews.swift.
+// MARK: - Сколько снега намело
+/// Пока приложение открыто и снег идёт, его на карточках, кнопках, ветвях и панели вкладок становится всё больше: сначала
+/// быстро, потом медленнее. Закрыли ненадолго, и сугробы на месте. За несколько часов они тают, и всё начинается с тонкого слоя.
+/// Когда идёт снег, решает WinterWeather (WinterSky.swift), рисует его WinterArt.swift, на экран ставит WinterViews.swift.
 @MainActor
 final class WinterPile: ObservableObject {
     static let shared = WinterPile()
 
     /// 0 — лежит только первый снег, 1 — больше не бывает
     @Published private(set) var depth: CGFloat
-    /// Сколько внизу экрана занимает панель вкладок: сообщает Главная
-    @Published var barHeight: CGFloat = 0
 
     /// За сколько секунд снегопада наметает половину
     private static let half: Double = 45
@@ -49,7 +47,7 @@ final class WinterPile: ObservableObject {
         max(0, seconds) * pow(0.5, max(0, pause) / thaw)
     }
 
-    /// Снег идёт, пока задачу не отменят: выбрали другую вкладку, открыли лист поверх Главной или вышли из приложения
+    /// Снег идёт, пока задачу не отменят: вышли из приложения, открылась новогодняя записка или снег выключили
     func fall() async {
         seconds = Self.remains(of: seconds, after: Date().timeIntervalSince(lastFall))
         depth = Self.depth(after: seconds)

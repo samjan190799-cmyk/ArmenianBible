@@ -365,6 +365,7 @@ private struct NarekPlayerCard: View {
                     .animation(PaperMotion.animation(PaperMotion.press), value: audioPlayer.isPlaying)
                     .frame(width: 66, height: 66)
                     .background(Circle().fill(Paper.buttonFill))
+                    .winterCap()
                     .contentShape(Circle())
             }
             .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.90))
@@ -522,6 +523,7 @@ private struct NarekPlayerChip: View {
         .frame(height: 36)
         .background(Capsule().fill(isActive ? Paper.gold.opacity(0.2) : Paper.fillSubtle))
         .overlay(Capsule().strokeBorder(isActive ? Paper.gold.opacity(0.9) : SanctuaryPalette.border, lineWidth: isActive ? 1.3 : 1))
+        .winterDust(cornerRadius: 18)
         .contentShape(Capsule())
     }
 }

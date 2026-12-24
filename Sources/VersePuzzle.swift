@@ -1121,6 +1121,7 @@ private struct PuzzleLevelArch: View {
     var body: some View {
         VStack(spacing: 6) {
             LuysNumberArch(text: "\(level)", look: look, width: 50)
+                .winterCap()
             HStack(spacing: 2) {
                 ForEach(1...3, id: \.self) { index in
                     Image(systemName: index <= stars ? "star.fill" : "star")
@@ -1363,6 +1364,7 @@ struct VersePuzzlePlayView: View {
             .frame(minHeight: 40)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: 1))
+            .winterDust(cornerRadius: 12)
             .contentShape(Rectangle())
     }
 

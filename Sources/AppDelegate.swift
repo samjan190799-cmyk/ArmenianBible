@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         AppLockWindow.shared.start()
         // Новогодняя записка после полуночи на 1 января встаёт первой, под замком (WinterNoteWindow.swift)
         WinterNoteWindow.shared.start()
+        // Снег в новогодние дни: на всех экранах сразу (WinterSky.swift)
+        WinterWeather.shared.start()
         return true
     }
 

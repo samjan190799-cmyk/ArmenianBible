@@ -72,7 +72,7 @@ struct HomeTileButton<Face: View>: View {
                         .padding(.top, 17)
                         .padding(.trailing, 14)
                 }
-                .paperSheet(cornerRadius: HomeSectionCard.cornerRadius)
+                .paperSheet(cornerRadius: HomeSectionCard.cornerRadius, hasSnow: false)
                 .overlay(
                     RoundedRectangle(cornerRadius: HomeSectionCard.cornerRadius, style: .continuous)
                         .strokeBorder(rim ?? Color.clear, lineWidth: 1)
