@@ -82,6 +82,7 @@ struct BibleChapterReaderView: View {
         }
         .onDisappear {
             manager.cancelReadingDew()
+            manager.offerReviewAfterReading()
         }
         // Остался на главе заметное время — это место остановки (стих из ссылки сохраняется, если открывали по ссылке)
         .task(id: currentChapterIndex) {

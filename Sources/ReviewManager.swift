@@ -20,6 +20,7 @@ public final class ReviewManager: ObservableObject {
     private let kActionCounterKey = "review_positive_action_counter"
     private let kLastRequestedDateKey = "review_last_requested_date"
     private let kHasRatedKey = "review_has_rated_app"
+    private let kReaderAskedDateKey = "review_reader_asked_date"
     
     @Published public var isShowingReviewSheet: Bool = false
     
@@ -83,6 +84,20 @@ public final class ReviewManager: ObservableObject {
         }
     }
     
+    // MARK: - Просьба к тем, кто читает Библию
+    /// Человек читает уже не первый день и только что закрыл книгу. Спрашивает сама Apple, своим окном: звёзды ставятся одним
+    /// нажатием, без выхода из приложения. Показать его или нет, решает она: не чаще трёх раз в год, а в TestFlight никогда
+    func askReader(days: Int, chapters: Int) {
+        guard days >= 3, chapters >= 5, canPromptNow, !isShowingReviewSheet else { return }
+        if let asked = UserDefaults.standard.object(forKey: kReaderAskedDateKey) as? Date,
+           (Calendar.current.dateComponents([.day], from: asked, to: Date()).day ?? 0) < 120 {
+            return
+        }
+        UserDefaults.standard.set(Date(), forKey: kReaderAskedDateKey)
+        Funnel.track("feature_used", ["feature": "review_ask_reader"])
+        requestSystemReview()
+    }
+
     // MARK: - Открытие формы отзыва в App Store
     public func openAppStoreReviewDirectly() {
         UserDefaults.standard.set(true, forKey: kHasRatedKey)

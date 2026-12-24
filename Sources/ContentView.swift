@@ -164,16 +164,8 @@ struct ContentView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
                     .zIndex(999)
             }
-            
-            // 🚨 Окно обязательного принудительного обновления приложения
-            if updateManager.isForceUpdateRequired {
-                ForceUpdateOverlayView()
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                    .zIndex(1000)
-            }
         }
         .animation(.easeInOut(duration: 0.25), value: manager.isAppUnlocked)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: updateManager.isForceUpdateRequired)
         .fullScreenCover(isPresented: $isShowingOnboarding, onDismiss: { offerTrialAfterOnboarding() }) {
             OnboardingView()
         }

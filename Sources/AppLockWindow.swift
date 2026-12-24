@@ -56,13 +56,11 @@ final class AppLockWindow {
             .store(in: &subscriptions)
     }
 
-    /// Окно, поверх которого приложение показывает свои листы и алерты. Обычно это ключевое окно,
-    /// но пока стоит замок, ключевой он сам: показать надо под ним.
+    /// Окно, поверх которого приложение показывает свои листы и алерты. Обычно это ключевое окно, но замок, экран обновления
+    /// и новогодняя записка, пока стоят, бывают ключевыми сами: показать надо под ними.
     static func contentWindow(in scene: UIWindowScene?) -> UIWindow? {
-        guard let scene else { return nil }
-        let key = scene.windows.first(where: { $0.isKeyWindow })
-        guard let lock = shared.lockWindow, key === lock else { return key }
-        return shared.appWindow(in: scene)
+        guard let scene, let key = scene.windows.first(where: { $0.isKeyWindow }) else { return nil }
+        return key.windowLevel == .normal ? key : shared.appWindow(in: scene)
     }
 
     private func appWindow(in scene: UIWindowScene) -> UIWindow? {
@@ -132,7 +130,7 @@ final class AppLockWindow {
         return window
     }
 
-    private static var interfaceStyle: UIUserInterfaceStyle {
+    static var interfaceStyle: UIUserInterfaceStyle {
         switch BibleManager.shared.appearanceMode {
         case .system: return .unspecified
         case .light: return .light

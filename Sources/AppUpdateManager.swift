@@ -28,9 +28,16 @@ struct AppVersionConfig: Codable, Sendable {
     }
 }
 
+/// Версия, которая сейчас лежит в App Store, и с какой iOS она ставится
+struct AppStoreRelease: Sendable {
+    let version: String
+    let minimumSystem: String
+}
+
 // MARK: - Менеджер Принудительного Обновления (Force Update Manager)
-/// Управляет проверкой наличия критических обновлений в App Store
-/// и удаленным управлением блокировкой устаревших версий.
+/// Обязательное обновление включается без новой сборки: файлом версий на сайте (`min_version`). Каждый, кто войдёт
+/// с версией старше, увидит экран, с которого можно только обновиться (AppUpdateWindow.swift). Экран появляется, только если
+/// App Store уже отдаёт нужную версию и на этот iPhone она встанет: иначе человек остался бы перед закрытым приложением.
 @MainActor
 final class AppUpdateManager: ObservableObject {
     static let shared = AppUpdateManager()
@@ -41,11 +48,12 @@ final class AppUpdateManager: ObservableObject {
     /// URL удаленного конфигуратора версий на GitHub Pages
     private let remoteConfigURL = URL(string: "https://samjan190799-cmyk.github.io/armenianbible-version.json")!
     
-    /// Флаг обязательного блокирующего обновления
-    @Published var isForceUpdateRequired: Bool = false
+    /// Без обновления дальше нельзя: экран обновления стоит поверх всего приложения
+    @Published private(set) var isForceUpdateRequired: Bool = false
     
-    /// Доступная версия в App Store
-    @Published var availableVersion: String = ""
+    /// Какие версии называет экран обновления: установленная и та, что лежит в App Store
+    @Published private(set) var installedVersion: String = ""
+    @Published private(set) var availableVersion: String = ""
 
     /// В App Store вышла версия новее, но обновление не обязательно: показывается закрываемое окно с «Позже»
     @Published var isSoftUpdateSuggested: Bool = false
@@ -86,7 +94,8 @@ final class AppUpdateManager: ObservableObject {
     
     // MARK: - Проверка обновлений
     func checkForUpdates(language: AppLanguage = .armenian) {
-        // В TestFlight, на симуляторе или при локальной отладке блокирующий экран никогда не показывается
+        // В TestFlight, на симуляторе или при локальной отладке экран сам никогда не показывается. Открытый кнопкой
+        // тестовой сборки закрывается, когда в приложение вернулись
         if isTestFlightOrDebug {
             isForceUpdateRequired = false
             return
@@ -99,37 +108,82 @@ final class AppUpdateManager: ObservableObject {
             guard let self = self else { return }
             defer { self.isChecking = false }
             
-            // 1. Попытка получить удаленный конфиг с GitHub Pages
-            let remoteConfig = await self.fetchRemoteConfig()
+            // Файл на сайте говорит, до какой версии обязаны обновиться все, App Store — что в нём лежит на самом деле
+            async let remoteConfig = self.fetchRemoteConfig()
+            async let storeRelease = self.fetchStoreRelease()
+            let config = await remoteConfig
+            let store = await storeRelease
             
-            if let config = remoteConfig {
-                let isOlderThanMin = AppUpdateManager.isVersion(self.currentVersion, olderThan: config.minVersion)
-                let isOlderThanLatest = AppUpdateManager.isVersion(self.currentVersion, olderThan: config.latestVersion)
-                let isForce = config.forceUpdate && isOlderThanLatest
-                
-                if isOlderThanMin || isForce {
-                    self.availableVersion = config.latestVersion
-                    self.configureLocalizedTexts(config: config, language: language)
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        self.isForceUpdateRequired = true
+            if let config {
+                if let needed = self.requiredVersion(in: config) {
+                    // App Store не ответил: ни закрывать приложение наугад, ни открывать закрытое нельзя
+                    guard let store else { return }
+                    if self.isInstallable(store), !AppUpdateManager.isVersion(store.version, olderThan: needed) {
+                        self.installedVersion = self.currentVersion
+                        self.availableVersion = store.version
+                        self.configureLocalizedTexts(config: config, language: language)
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                            self.isForceUpdateRequired = true
+                        }
+                        return
                     }
-                    return
                 }
+                // Обновляться не обязательно, обязательность сняли, или обновиться пока не на что
+                self.isForceUpdateRequired = false
             }
             
-            // 2. Фолбек: проверка через официальный iTunes Lookup API.
             // Блокировать приложение, потому что в магазине «просто есть версия новее», нельзя: после каждого выпуска
             // все остальные оказывались запертыми без кнопки «позже», включая подписчиков, а при повышении минимальной iOS
-            // старые устройства запирались бы навсегда. Блокирует только minVersion или forceUpdate из своего JSON (выше),
-            // здесь — обычное предложение обновиться, которое можно закрыть.
-            if let storeVersion = await self.fetchAppStoreVersion(),
-               AppUpdateManager.isVersion(self.currentVersion, olderThan: storeVersion) {
-                self.availableVersion = storeVersion
-                if self.shouldSuggest(version: storeVersion) {
+            // старые устройства запирались бы навсегда. Блокирует только файл на сайте (выше), здесь — обычное предложение
+            // обновиться, которое можно закрыть.
+            if !self.isForceUpdateRequired, let store, self.isInstallable(store),
+               AppUpdateManager.isVersion(self.currentVersion, olderThan: store.version) {
+                self.availableVersion = store.version
+                if self.shouldSuggest(version: store.version) {
                     self.isSoftUpdateSuggested = true
                 }
             }
         }
+    }
+    
+    /// До какой версии обязан обновиться этот человек. nil, если ни до какой
+    private func requiredVersion(in config: AppVersionConfig) -> String? {
+        if config.forceUpdate, AppUpdateManager.isVersion(currentVersion, olderThan: config.latestVersion) {
+            return config.latestVersion
+        }
+        return AppUpdateManager.isVersion(currentVersion, olderThan: config.minVersion) ? config.minVersion : nil
+    }
+    
+    /// Версия из App Store встанет на это устройство
+    private func isInstallable(_ release: AppStoreRelease) -> Bool {
+        !AppUpdateManager.isVersion(UIDevice.current.systemVersion, olderThan: release.minimumSystem)
+    }
+    
+    // MARK: - Показ в тестовой сборке
+    /// Тот же экран, что увидят люди, когда обновление сделают обязательным. «Текущая» версия на нём та, что сейчас у людей
+    /// из App Store, а «новая» та, что установлена здесь. Открывает его только кнопка в Настройках, поэтому его можно закрыть
+    func showPreview(language: AppLanguage) {
+        guard SubscriptionManager.devToolsAvailable, !isChecking else { return }
+        isChecking = true
+        Task { [weak self] in
+            guard let self = self else { return }
+            defer { self.isChecking = false }
+            async let remoteConfig = self.fetchRemoteConfig()
+            async let storeRelease = self.fetchStoreRelease()
+            let config = await remoteConfig
+            let store = await storeRelease
+            if let config {
+                self.configureLocalizedTexts(config: config, language: language)
+            }
+            self.installedVersion = store?.version ?? self.currentVersion
+            self.availableVersion = self.currentVersion
+            self.isForceUpdateRequired = true
+        }
+    }
+    
+    func closePreview() {
+        guard SubscriptionManager.devToolsAvailable else { return }
+        isForceUpdateRequired = false
     }
     
     // MARK: - Загрузка удаленного конфига
@@ -150,7 +204,7 @@ final class AppUpdateManager: ObservableObject {
     }
     
     // MARK: - Запрос версии в iTunes Lookup API
-    private func fetchAppStoreVersion() async -> String? {
+    private func fetchStoreRelease() async -> AppStoreRelease? {
         guard let url = URL(string: "https://itunes.apple.com/lookup?bundleId=com.samvel.armenianbible") else {
             return nil
         }
@@ -169,7 +223,7 @@ final class AppUpdateManager: ObservableObject {
                let results = json["results"] as? [[String: Any]],
                let first = results.first,
                let version = first["version"] as? String {
-                return version
+                return AppStoreRelease(version: version, minimumSystem: first["minimumOsVersion"] as? String ?? "0")
             }
         } catch {
             return nil
@@ -189,20 +243,6 @@ final class AppUpdateManager: ObservableObject {
         case .english:
             self.updateTitle = config.titleEn ?? "Update Required"
             self.updateMessage = config.messageEn ?? "A new version of Luys is available on the App Store. Please update to continue using the app."
-        }
-    }
-    
-    private func configureDefaultTexts(newVersion: String, language: AppLanguage) {
-        switch language {
-        case .armenian:
-            self.updateTitle = "Պարտադիր թարմացում"
-            self.updateMessage = "Հասանելի է Luys հավելվածի նոր \(newVersion) տարբերակը: Խնդրում ենք թարմացնել App Store-ից:"
-        case .russian:
-            self.updateTitle = "Требуется обновление"
-            self.updateMessage = "Вышла новая версия Luys \(newVersion) с важными исправлениями. Обновите приложение в App Store, чтобы продолжить."
-        case .english:
-            self.updateTitle = "Update Required"
-            self.updateMessage = "A new version \(newVersion) of Luys is available with important updates. Please update on the App Store to continue."
         }
     }
     
@@ -256,19 +296,27 @@ struct ForceUpdateOverlayView: View {
                 
                 // Сравнение версий
                 HStack(spacing: 18) {
-                    version(currentVersionLabel, updateManager.currentVersion, color: Paper.ink)
+                    version(currentVersionLabel, updateManager.installedVersion, color: Paper.ink)
                     Image(systemName: "arrow.right")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(Paper.gold)
                         .accessibilityHidden(true)
-                    version(newVersionLabel, updateManager.availableVersion.isEmpty ? "2.4+" : updateManager.availableVersion, color: Paper.gold)
+                    version(newVersionLabel, updateManager.availableVersion, color: Paper.gold)
                 }
                 
                 // Главная обязательная кнопка «Обновить в App Store»
-                Button(updateButtonText) {
-                    updateManager.openAppStore()
+                VStack(spacing: 10) {
+                    Button(updateButtonText) {
+                        updateManager.openAppStore()
+                    }
+                    .buttonStyle(LuysButtonStyle())
+                    if SubscriptionManager.devToolsAvailable {
+                        Button("Закрыть (только в тестовой сборке)") {
+                            updateManager.closePreview()
+                        }
+                        .buttonStyle(LuysButtonStyle(kind: .secondary))
+                    }
                 }
-                .buttonStyle(LuysButtonStyle())
                 .padding(.top, 4)
             }
             .padding(24)
