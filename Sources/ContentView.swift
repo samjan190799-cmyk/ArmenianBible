@@ -1173,6 +1173,7 @@ struct HomeView: View {
                 cardBorderColor: cardBorderColor,
                 primaryTextColor: primaryTextColor,
                 isPremium: subscriptionManager.isPremium,
+                trialDays: subscriptionManager.yearlyTrialDays,
                 onOpenPaywall: {
                     triggerHaptic(.soft)
                     isShowingPaywall = true
@@ -1391,6 +1392,8 @@ struct PremiumPromoBannerCardView: View {
     let cardBorderColor: LinearGradient
     let primaryTextColor: Color
     let isPremium: Bool
+    /// Бесплатные дни, если App Store даёт их этому человеку
+    let trialDays: Int?
     let onOpenPaywall: () -> Void
     
     private var titleText: String {
@@ -1408,6 +1411,7 @@ struct PremiumPromoBannerCardView: View {
             art: .premium,
             title: titleText,
             subtitle: subtitleText,
+            note: isPremium ? nil : trialDays.map { PaywallView.freeDaysText($0, language: language) },
             trailingSymbol: isPremium ? "checkmark.seal" : nil,
             rim: Paper.gold.opacity(0.6),
             isWide: true,

@@ -269,6 +269,13 @@ struct HomeSectionCard: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
+                if let note {
+                    Text(note)
+                        .font(PaperFont.font(size: 12, weight: .semibold))
+                        .foregroundColor(Paper.gold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

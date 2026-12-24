@@ -172,10 +172,9 @@ enum HomeHintEngine {
         let subscription = SubscriptionManager.shared
         guard !subscription.isPremium else { return nil }
         if let days = subscription.yearlyTrialDays {
-            let period = PaywallView.daysText(days, language: language)
             return HomeHint(
                 id: "premium", symbol: "gift.fill", caption: "Luys Premium",
-                title: language.pick(hy: "\(period) անվճար", ru: "\(period) бесплатно", en: "\(period) free"),
+                title: PaywallView.freeDaysText(days, language: language),
                 target: .premium
             )
         }

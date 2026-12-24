@@ -9,10 +9,31 @@ const FUNNEL = [
   ['Нажали «Купить»', 'purchase_started', ''],
   ['Купили', 'purchase_result', 'result=success']
 ];
+// Откуда открыт экран подписки: слова из PaywallView(source:) в приложении
 const LABELS = {
-  ai: 'ИИ-помощник', ai_limit: 'Лимит вопросов', narek_audio: 'Аудио Нарека', consolation: 'Нарек утешает', candle: 'Свеча',
-  map: 'Карта святынь', quiz: 'Викторина', wallpaper: 'Обои', wallpaper_auto: 'Автообои', settings: 'Настройки', home: 'Главный экран',
-  manuscript_pen: 'Перо рукописи', manuscript_surface: 'Основа рукописи', widget: 'Виджеты', unknown: 'Не указано'
+  onboarding: 'Сам, сразу после знакомства', path_day1: 'Сам, после первого дня пути', home_header: 'Подсказка в шапке Главной',
+  ai: 'ИИ-помощник', ai_limit: 'Лимит вопросов', ai_memory: 'Память ИИ', ai_explanation: 'Толкование', narek_audio: 'Аудио Нарека',
+  consolation: 'Нарек утешает', candle: 'Свеча', map: 'Карта святынь', quiz: 'Викторина', quiz_result: 'Итог викторины',
+  puzzle: 'Собери стих', puzzle_ai: 'Собери стих, ИИ-уровни', path: 'Личный путь', wallpaper: 'Обои', wallpaper_auto: 'Автообои',
+  settings: 'Настройки', home: 'Главный экран', manuscript_pen: 'Перо рукописи', manuscript_surface: 'Основа рукописи',
+  manuscript_video: 'Видео рукописи', codex_pdf: 'Кодекс в PDF', nativity_end: 'Конец мультфильма «Рождество»',
+  noah_end: 'Конец мультфильма «Ноев ковчег»', baptism_end: 'Конец мультфильма «Крещение»', jonah_end: 'Конец мультфильма «Иона»',
+  david_end: 'Конец мультфильма «Давид»', widget: 'Виджеты', unknown: 'Не указано'
+};
+const PLANS = { yearly: 'Год', monthly: 'Месяц', lifetime: 'Навсегда' };
+const BUY_RESULTS = {
+  success: 'Купили', cancelled: 'Окно Apple закрыто без покупки', failed: 'Ошибка или ждёт одобрения', unavailable: 'Тариф не загрузился'
+};
+const LOOKED = { lt5: 'до 5 секунд', s5_15: '5–15 секунд', s15_60: '15–60 секунд', s60p: 'дольше минуты' };
+const TRIAL = { yes: 'Да', no: 'Нет', unknown: 'Цены ещё не пришли' };
+// Окно оплаты Apple (слова «buy_cancel_0_2s» и подобные шлёт приложение с версии 4.3.24, см. SubscriptionManager.swift)
+const BUY_WINDOW = { ok: 'Купили', cancel: 'Закрыто без покупки', pending: 'Ждёт одобрения', error: 'Ошибка', other: 'Другое' };
+const BUY_WAIT = { '0_2s': 'до 2 секунд', '2_5s': '2–5 секунд', '5_15s': '5–15 секунд', '15s_plus': 'дольше 15 секунд' };
+// Вопрос «Что помешало?» после отменённой покупки и помощь под ним (тоже с версии 4.3.24, см. PurchaseHelpView.swift)
+const BUY_WHY = {
+  why_shown: 'Увидели вопрос', why_card: 'Нет карты', why_price: 'Дорого', why_look: 'Просто смотрели', why_broke: 'Не сработало',
+  why_closed: 'Закрыли без ответа', help_card: 'Нажали «Добавить карту»', help_month: 'Выбрали месяц', help_retry: 'Попробовали ещё раз',
+  help_author: 'Решили написать автору'
 };
 // Исходы запросов к ИИ, которые считает сам сервер (см. index.js, ai_server и ai_attempt)
 const AI_RESULTS = {
@@ -79,6 +100,19 @@ function countryLabel(code) {
 function section(title) {
   app.appendChild(h('h2', title));
 }
+// Блок «заголовок и таблица»; без данных не рисуется
+function block(title, first, rows) {
+  if (!rows.length) return;
+  section(title);
+  app.appendChild(table([first, 'Людей', 'Раз'], rows));
+}
+// Строки только из тех слов feature_used, что подходят под образец. Подпись собирает label
+function wordRows(events, pattern, label) {
+  return dimRows(events, 'feature_used', 'feature').flatMap(([word, people, times]) => {
+    const parts = pattern.exec(word);
+    return parts ? [[label(parts), people, times]] : [];
+  });
+}
 
 function render(data) {
   app.textContent = '';
@@ -115,9 +149,18 @@ function render(data) {
 
   section('Откуда открывали подписку');
   app.appendChild(table(['Откуда', 'Людей', 'Раз'], dimRows(ev, 'paywall_shown', 'source', LABELS)));
+  block('Сколько смотрели экран подписки', 'Время', dimRows(ev, 'paywall_closed', 'secs', LOOKED));
+  block('Предлагалась ли бесплатная неделя', 'Ответ', dimRows(ev, 'paywall_shown', 'trial', TRIAL));
+
+  block('Кто нажал «Купить»: откуда пришёл', 'Откуда', dimRows(ev, 'purchase_started', 'source', LABELS));
+  block('Кто нажал «Купить»: какой тариф', 'Тариф', dimRows(ev, 'purchase_started', 'plan', PLANS));
 
   section('Итог покупок');
-  app.appendChild(table(['Итог', 'Людей', 'Раз'], dimRows(ev, 'purchase_result', 'result')));
+  app.appendChild(table(['Итог', 'Людей', 'Раз'], dimRows(ev, 'purchase_result', 'result', BUY_RESULTS)));
+  // Закрылось быстрее двух секунд: человек не успел бы прочитать цену, окно закрылось само
+  block('Окно оплаты Apple: чем кончилось и через сколько', 'Итог', wordRows(ev,
+    /^buy_(ok|cancel|pending|error|other)_(0_2s|2_5s|5_15s|15s_plus)$/, (word) => BUY_WINDOW[word[1]] + ', ' + BUY_WAIT[word[2]]));
+  block('Что помешало купить', 'Ответ', wordRows(ev, /^buy_((?:why|help)_[a-z]+)$/, (word) => BUY_WHY[word[1]] || word[0]));
   const restore = dimRows(ev, 'restore_result', 'result');
   if (restore.length) {
     section('Восстановление покупок');

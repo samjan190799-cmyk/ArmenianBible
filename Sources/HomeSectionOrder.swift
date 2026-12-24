@@ -27,8 +27,18 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Порядок по умолчанию (как карточки шли на экране до перестановки)
-    static var defaultOrder: [String] { allCases.map { $0.rawValue } }
+    /// Порядок по умолчанию: разделы идут как в списке выше, а Luys Premium поднята к верхним. Внизу, семнадцатой по счёту,
+    /// до неё почти никто не доходил. У кого подписка уже есть, она последняя: предлагать ему нечего.
+    /// Перед широкой плиткой ряды полные: два по две на iPhone, два по три на iPad
+    @MainActor
+    static var defaultOrder: [String] {
+        let others = allCases.filter { $0 != .premium }
+        let raised = UIDevice.current.userInterfaceIdiom == .pad ? 6 : 4
+        let place = SubscriptionManager.shared.isPremium ? others.count : raised
+        var order = others
+        order.insert(.premium, at: min(place, order.count))
+        return order.map { $0.rawValue }
+    }
 }
 
 // MARK: - Логика порядка (чистые функции на строках: удобно проверять отдельно)
