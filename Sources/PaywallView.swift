@@ -436,13 +436,15 @@ struct PaywallView: View {
                 }
                 
                 // «Скидка 50% • 7 дней бесплатно» рядом с названием помещается не на каждом телефоне.
-                // Тогда подпись целиком встаёт строкой ниже, а не рвётся посередине
+                // Тогда подпись встаёт строкой ниже, а где и там тесно (узкий экран, длинная цена),
+                // делится на две строки по точке: сама она рвалась между «7» и «дней»
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { planLabels(plan) }
                     VStack(alignment: .leading, spacing: 5) { planLabels(plan) }
+                    VStack(alignment: .leading, spacing: 5) { planLabels(plan, separator: "\n") }
                 }
                 
-                Spacer()
+                Spacer(minLength: 0)
                 
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(displayPrice(for: plan))
@@ -473,12 +475,12 @@ struct PaywallView: View {
     
     /// Название тарифа и подпись к нему: рядом или друг под другом, решает карточка
     @ViewBuilder
-    private func planLabels(_ plan: SubscriptionPlan) -> some View {
+    private func planLabels(_ plan: SubscriptionPlan, separator: String = " • ") -> some View {
         Text(plan.localizedTitle(for: language))
             .font(PaperFont.font(size: 16, weight: .semibold))
             .foregroundColor(Paper.ink)
 
-        if let badge = badgeText(for: plan) {
+        if let badge = badgeText(for: plan, separator: separator) {
             Text(badge)
                 .font(PaperFont.font(size: 10, weight: .semibold))
                 .foregroundColor(Paper.gold)
@@ -490,7 +492,7 @@ struct PaywallView: View {
     }
 
     /// «Экономия 17% · 7 дней бесплатно»: только то, что подтверждено настоящими ценами и правом на пробный период
-    private func badgeText(for plan: SubscriptionPlan) -> String? {
+    private func badgeText(for plan: SubscriptionPlan, separator: String) -> String? {
         if plan == .lifetime {
             return language.pick(hy: "Մեկ վճարում", ru: "Один раз", en: "Pay once")
         }
@@ -502,7 +504,7 @@ struct PaywallView: View {
         if let days = product(for: .yearly).flatMap({ subscriptionManager.trialDays(for: $0) }) {
             parts.append(Self.freeDaysText(days, language: language))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
+        return parts.isEmpty ? nil : parts.joined(separator: separator)
     }
 
     /// Цена годовой подписки в пересчёте на месяц: так её легче сравнить с месячной
