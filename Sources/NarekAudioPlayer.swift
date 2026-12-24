@@ -824,7 +824,8 @@ class NarekAudioPlayer: NSObject, ObservableObject {
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? playbackRate : 0.0
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
 
-        if let artImage = UIImage(named: "AppIcon") ?? UIImage(systemName: "book.pages.fill") {
+        // Картинка логотипа, а не сам значок приложения: на праздники главный значок меняется (project.yml)
+        if let artImage = UIImage(named: "AppIcon-Light") ?? UIImage(systemName: "book.pages.fill") {
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: CGSize(width: 300, height: 300)) { _ in artImage }
         }
 
