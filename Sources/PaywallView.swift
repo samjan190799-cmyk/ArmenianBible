@@ -17,17 +17,19 @@ struct PaywallView: View {
     @State private var animateGlow: Bool = false
     /// Преимущество из списка, описание которого раскрыто нажатием
     @State private var expandedFeatureID: String? = nil
+    /// Лист «Что помешало?» после отменённой покупки (PurchaseHelpView.swift)
+    @State private var isAskingObstacle = false
+    /// Что сделать, когда этот лист уедет: пока он открыт, ни окно Apple, ни сообщение поверх него не показать
+    @State private var afterQuestion: AfterQuestion? = nil
+    /// Кнопку покупки на этом экране уже нажимали
+    @State private var hasTriedToBuy = false
+
+    private enum AfterQuestion {
+        case buyAgain, congratulate
+    }
 
     private var language: AppLanguage {
         bibleManager.appLanguage
-    }
-    
-    private var accentColor: Color {
-        bibleManager.accentTheme.color
-    }
-    
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
     }
     
     /// Откуда открыт экран: попадает в воронку, чтобы видеть, какие замки приводят к подписке
@@ -140,19 +142,9 @@ struct PaywallView: View {
             }
             
             // MARK: - Всегда фиксированная кнопка закрытия (Apple HIG / 2.1.0 App Completeness)
-            Button {
-                triggerHaptic(.light)
+            LuysRoundButton(symbol: "xmark", label: language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")) {
                 dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Paper.inkSecondary, Paper.fillMuted)
-                    .background(Circle().fill(Paper.page.opacity(0.9)))
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Paper.hairline, lineWidth: 1))
             }
-            .frame(width: 44, height: 44)
             .padding(.top, 14)
             .padding(.leading, 16)
             .zIndex(999)
@@ -171,6 +163,10 @@ struct PaywallView: View {
         .onDisappear {
             Funnel.track("paywall_closed", ["source": source, "secs": Funnel.secondsBucket(Date().timeIntervalSince(appearedAt))])
         }
+        .background(questionAnchor)
+        .onChange(of: subscriptionManager.isPremium) { isPremium in
+            if isPremium { welcomeLatePurchase() }
+        }
         .alert(isPresented: $showSuccessAlert) {
             Alert(
                 title: Text("alert_success_title".localized(for: language)),
@@ -187,18 +183,8 @@ struct PaywallView: View {
     // MARK: - Заголовок и Золотой Венец
     private var header: some View {
         VStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(Paper.gold.opacity(0.10))
-                    .frame(width: 56, height: 56)
-                    .overlay(
-                        Circle().stroke(Paper.gold.opacity(0.4), lineWidth: 1.5)
-                    )
-
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 26))
-                    .foregroundColor(Paper.gold)
-            }
+            HomeNiche(art: .premium, width: 62)
+                .padding(.bottom, 4)
 
             Text(headerTitle)
                 .font(PaperFont.font(size: 24, weight: .semibold))
@@ -209,11 +195,7 @@ struct PaywallView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "gift.fill")
                         .font(.system(size: 14))
-                    Text(language.pick(
-                        hy: "\(daysText(days)) անվճար",
-                        ru: "\(daysText(days)) бесплатно",
-                        en: "\(daysText(days)) free"
-                    ))
+                    Text(Self.freeDaysText(days, language: language))
                     .font(PaperFont.font(size: 16, weight: .semibold))
                 }
                 .foregroundColor(Paper.gold)
@@ -242,13 +224,14 @@ struct PaywallView: View {
     }
 
     private func highlightCard(_ feature: Feature) -> some View {
-        featureRow(icon: feature.icon, iconColor: feature.color, title: feature.title, subtitle: feature.subtitle)
+        featureRow(feature)
             .padding(16)
-            .paperSheet(cornerRadius: 18)
+            .paperSheet(cornerRadius: 18, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Paper.gold.opacity(0.6), lineWidth: 1)
             )
+            .winterDrift(cornerRadius: 18)
             .padding(.horizontal, 20)
     }
 
@@ -320,25 +303,10 @@ struct PaywallView: View {
                 triggerHaptic(.medium)
                 executePurchase()
             } label: {
-                HStack(spacing: 10) {
-                    if isPurchasing {
-                        ProgressView().tint(Paper.onAccent)
-                    } else {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(ctaButtonTitle)
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                    }
-                }
-                .foregroundColor(Paper.onAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(Paper.accentFill)
-                .cornerRadius(18)
-                .shadow(color: Paper.shadow, radius: 12, y: 4)
+                LuysButtonLabel(title: ctaButtonTitle, isBusy: isPurchasing)
             }
+            .buttonStyle(LuysButtonStyle())
             .disabled(isPurchasing)
-            .buttonStyle(ScaleButtonStyle())
 
             Text(trialDisclaimer)
                 .font(PaperFont.font(size: 11))
@@ -424,25 +392,17 @@ struct PaywallView: View {
             .foregroundColor(Paper.inkSecondary)
     }
 
-    private func featureRow(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
+    private func featureRow(_ feature: Feature) -> some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 38, height: 38)
-                
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(iconColor)
-            }
-            
+            LuysIconNiche(symbol: feature.icon.replacingOccurrences(of: ".fill", with: ""), pigment: feature.pigment, width: 40)
+
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(PaperFont.font(size: 14, weight: .semibold))
+                Text(feature.title)
+                    .font(PaperFont.font(size: 16, weight: .semibold))
                     .foregroundColor(Paper.ink)
 
-                Text(subtitle)
-                    .font(PaperFont.font(size: 12))
+                Text(feature.subtitle)
+                    .font(PaperFont.font(size: 13.5))
                     .foregroundColor(Paper.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -475,22 +435,11 @@ struct PaywallView: View {
                     }
                 }
                 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) {
-                        Text(plan.localizedTitle(for: language))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        
-                        if let badge = badgeText(for: plan) {
-                            Text(badge)
-                                .font(PaperFont.font(size: 10, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Paper.gold.opacity(0.18))
-                                .cornerRadius(8)
-                        }
-                    }
+                // «Скидка 50% • 7 дней бесплатно» рядом с названием помещается не на каждом телефоне.
+                // Тогда подпись целиком встаёт строкой ниже, а не рвётся посередине
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { planLabels(plan) }
+                    VStack(alignment: .leading, spacing: 5) { planLabels(plan) }
                 }
                 
                 Spacer()
@@ -517,10 +466,29 @@ struct PaywallView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(isSelected ? Paper.gold : Paper.hairline, lineWidth: isSelected ? 1.5 : 1)
             )
+            .winterDrift(cornerRadius: 16)
         }
         .buttonStyle(ScaleButtonStyle())
     }
     
+    /// Название тарифа и подпись к нему: рядом или друг под другом, решает карточка
+    @ViewBuilder
+    private func planLabels(_ plan: SubscriptionPlan) -> some View {
+        Text(plan.localizedTitle(for: language))
+            .font(PaperFont.font(size: 16, weight: .semibold))
+            .foregroundColor(Paper.ink)
+
+        if let badge = badgeText(for: plan) {
+            Text(badge)
+                .font(PaperFont.font(size: 10, weight: .semibold))
+                .foregroundColor(Paper.gold)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Paper.gold.opacity(0.18))
+                .cornerRadius(8)
+        }
+    }
+
     /// «Экономия 17% · 7 дней бесплатно»: только то, что подтверждено настоящими ценами и правом на пробный период
     private func badgeText(for plan: SubscriptionPlan) -> String? {
         if plan == .lifetime {
@@ -532,11 +500,7 @@ struct PaywallView: View {
             parts.append(language.pick(hy: "Խնայեք \(percent)%", ru: "Скидка \(percent)%", en: "Save \(percent)%"))
         }
         if let days = product(for: .yearly).flatMap({ subscriptionManager.trialDays(for: $0) }) {
-            parts.append(language.pick(
-                hy: "\(daysText(days)) անվճար",
-                ru: "\(daysText(days)) бесплатно",
-                en: "\(daysText(days)) free"
-            ))
+            parts.append(Self.freeDaysText(days, language: language))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " • ")
     }
@@ -552,7 +516,13 @@ struct PaywallView: View {
         Self.daysText(days, language: language)
     }
 
-    /// «7 дней», «3 дня», «1 день». Нужно и подсказке в шапке Главной (HomeHints.swift)
+    /// «7 дней бесплатно»: на экране подписки, на карточке Luys Premium и в подсказке на Главной
+    static func freeDaysText(_ days: Int, language: AppLanguage) -> String {
+        let period = daysText(days, language: language)
+        return language.pick(hy: "\(period) անվճար", ru: "\(period) бесплатно", en: "\(period) free")
+    }
+
+    /// «7 дней», «3 дня», «1 день». Нужно и новогоднему отсчёту на Главной (WinterSeason.swift)
     static func daysText(_ days: Int, language: AppLanguage) -> String {
         switch language {
         case .armenian:
@@ -582,6 +552,7 @@ struct PaywallView: View {
     
     private func executePurchase() {
         isPurchasing = true
+        hasTriedToBuy = true
         Funnel.track("purchase_started", ["plan": planCode(selectedPlan), "source": source])
         Task {
             let success = await subscriptionManager.purchase(plan: selectedPlan)
@@ -591,7 +562,9 @@ struct PaywallView: View {
             if success {
                 triggerHaptic(.success)
                 showSuccessAlert = true
-            } else if !subscriptionManager.wasCancelled {
+            } else if subscriptionManager.wasCancelled {
+                askWhatStopped()
+            } else {
                 triggerHaptic(.error)
                 let fallbackError: String = {
                     switch language {
@@ -606,6 +579,54 @@ struct PaywallView: View {
         }
     }
     
+    /// Лист «Что помешало?» висит на своём фоне: на самом экране уже есть сообщение об успехе
+    private var questionAnchor: some View {
+        Color.clear.sheet(isPresented: $isAskingObstacle, onDismiss: { finishQuestion() }) {
+            PurchaseHelpView(
+                language: language,
+                hasFreeDays: selectedTrialDays != nil,
+                monthlyPrice: selectedPlan == .monthly ? nil : product(for: .monthly)?.displayPrice,
+                onPickMonthly: { selectedPlan = .monthly },
+                onRetry: { afterQuestion = .buyAgain }
+            )
+            .preferredColorScheme(bibleManager.appearanceMode.colorScheme)
+            .presentationDetents([.height(580), .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// Окно Apple закрыли без покупки. Почему, оно не говорит, поэтому спрашиваем самого человека
+    private func askWhatStopped() {
+        guard PurchaseQuestion.isDue() else { return }
+        // Окно Apple ещё уезжает вниз
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            isAskingObstacle = true
+        }
+    }
+
+    /// Банк или семья могли подтвердить оплату уже после того, как окно Apple закрылось: подписка приходит сама
+    /// (Transaction.updates). Обычную покупку и восстановление здесь не трогаем, о них экран говорит сам
+    private func welcomeLatePurchase() {
+        guard hasTriedToBuy, !isPurchasing, !showSuccessAlert, !showErrorAlert else { return }
+        Funnel.track("purchase_result", ["result": "success", "plan": planCode(selectedPlan)])
+        if isAskingObstacle {
+            afterQuestion = .congratulate
+            isAskingObstacle = false
+        } else {
+            showSuccessAlert = true
+        }
+    }
+
+    private func finishQuestion() {
+        let next = afterQuestion
+        afterQuestion = nil
+        switch next {
+        case .some(.buyAgain): executePurchase()
+        case .some(.congratulate): showSuccessAlert = true
+        case .none: break
+        }
+    }
+
     private func executeRestore() {
         isPurchasing = true
         Task {
@@ -665,6 +686,18 @@ struct PaywallView: View {
         let color: Color
         let title: String
         let subtitle: String
+
+        /// Краска ниши, когда преимущество стоит отдельной карточкой над тарифами
+        var pigment: LuysPigment {
+            switch id {
+            case "candles": return .garnet
+            case "map": return .moss
+            case "ai", "mission": return .plum
+            case "manuscript", "path": return .amber
+            case "widgets": return .clay
+            default: return .lapis
+            }
+        }
     }
 
     /// Список повторяет то, что на самом деле закрыто подпиской: добавляя платную функцию, добавляйте её и сюда

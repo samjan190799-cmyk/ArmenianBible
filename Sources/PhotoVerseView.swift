@@ -40,14 +40,16 @@ struct PhotoVerseView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             PaperBackground()
 
             VStack(spacing: 0) {
-                header
+                LuysSheetBar(title: phase == .ready ? title : "", language: language) {
+                    dismiss()
+                }
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
+                    VStack(spacing: 22) {
                         switch phase {
                         case .empty, .failed:
                             introContent
@@ -58,17 +60,20 @@ struct PhotoVerseView: View {
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 20)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
-            }
-
-            if let toast {
-                toastView(toast)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if phase != .loading {
+                        LuysBottomBar {
+                            mainButton
+                        }
+                    }
+                }
             }
         }
+        .luysToast(toast, bottom: 96)
         .onChange(of: pickerItem) { item in
             guard let item else { return }
             load(item)
@@ -86,232 +91,163 @@ struct PhotoVerseView: View {
         language.pick(hy: "Տող լուսանկարից", ru: "Стих по фото", en: "Verse from a photo")
     }
 
-    private var header: some View {
-        HStack {
+    /// Сначала выбрать снимок, потом поделиться готовой открыткой
+    @ViewBuilder
+    private var mainButton: some View {
+        if phase == .ready {
             Button {
-                Haptics.impact(.light)
-                dismiss()
+                share()
             } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
+                LuysButtonLabel(
+                    title: language.pick(hy: "Կիսվել քարտով", ru: "Поделиться карточкой", en: "Share the card"),
+                    symbol: "square.and.arrow.up"
+                )
             }
-            .buttonStyle(ScaleButtonStyle())
-
-            Spacer()
-
-            Text(title)
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
+            .buttonStyle(LuysButtonStyle())
+        } else {
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                LuysButtonLabel(
+                    title: language.pick(hy: "Ընտրել լուսանկար", ru: "Выбрать фото", en: "Choose a photo"),
+                    symbol: "photo"
+                )
+            }
+            .buttonStyle(LuysButtonStyle())
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
     }
 
     // MARK: Выбор фото
     private var introContent: some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 12) {
-                Image(systemName: phase == .failed ? "exclamationmark.triangle" : "photo.on.rectangle")
-                    .font(.system(size: 34))
-                    .foregroundColor(Paper.gold)
-
-                Text(phase == .failed
-                     ? language.pick(hy: "Չհաջողվեց բացել լուսանկարը", ru: "Не удалось открыть это фото", en: "Couldn't open this photo")
-                     : language.pick(hy: "Ընտրեք լուսանկար", ru: "Выберите фото", en: "Choose a photo"))
-                    .font(PaperFont.font(size: 17, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .multilineTextAlignment(.center)
-
-                Text(language.pick(
+        VStack(spacing: 22) {
+            LuysScreenHeader(
+                art: .photoVerse,
+                title: title,
+                subtitle: language.pick(
                     hy: "Կընտրենք տող՝ ըստ նկարում եղածի՝ լեռներ, երկինք, ճանապարհ, մարդիկ",
                     ru: "Подберём стих под то, что на снимке: горы, небо, дорога, люди",
                     en: "We'll find a verse that fits what's in the picture: mountains, sky, a road, people"
-                ))
-                .font(PaperFont.font(size: 13))
-                .foregroundColor(Paper.inkSecondary)
-                .multilineTextAlignment(.center)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 22)
-            .padding(.top, 12)
+                ),
+                language: language,
+                nicheWidth: 150
+            )
 
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                actionLabel(
-                    language.pick(hy: "Ընտրել լուսանկար", ru: "Выбрать фото", en: "Choose a photo"),
-                    symbol: "photo",
-                    prominent: true
-                )
+            if phase == .failed {
+                Text(language.pick(hy: "Չհաջողվեց բացել լուսանկարը", ru: "Не удалось открыть это фото", en: "Couldn't open this photo"))
+                    .font(PaperFont.font(size: 15.5, weight: .medium))
+                    .foregroundColor(Paper.cinnabar)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(ScaleButtonStyle())
 
             privacyNote
         }
+        .padding(.top, 28)
     }
 
     private var loadingContent: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             ProgressView()
-                .progressViewStyle(.circular)
                 .tint(Paper.gold)
             Text(language.pick(hy: "Դիտում եմ լուսանկարը…", ru: "Смотрю на фото…", en: "Looking at the photo…"))
-                .font(PaperFont.font(size: 15))
+                .font(PaperFont.font(size: 16))
                 .foregroundColor(Paper.inkSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 80)
+        .padding(.vertical, 140)
     }
 
     // MARK: Готовая открытка
     private var readyContent: some View {
-        VStack(spacing: 16) {
-            if let card {
-                Image(uiImage: card)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .shadow(color: Paper.shadow, radius: 14, y: 6)
-                    .accessibilityLabel(Text(currentText + " " + currentReference))
-            }
+        VStack(spacing: 20) {
+            VStack(spacing: 12) {
+                if let card {
+                    Image(uiImage: card)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .shadow(color: Paper.shadow, radius: 14, y: 6)
+                        .accessibilityLabel(Text(currentText + " " + currentReference))
+                }
 
-            themeChips
-
-            Button {
-                share()
-            } label: {
-                actionLabel(
-                    language.pick(hy: "Կիսվել քարտով", ru: "Поделиться карточкой", en: "Share the card"),
-                    symbol: "square.and.arrow.up.fill",
-                    prominent: true
-                )
+                if !themes.isEmpty {
+                    Text(themesLine)
+                        .font(PaperFont.font(size: 14.5))
+                        .foregroundColor(Paper.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .buttonStyle(ScaleButtonStyle())
 
             HStack(spacing: 12) {
                 if verses.count > 1 {
                     Button {
                         nextVerse()
                     } label: {
-                        actionLabel(
-                            language.pick(hy: "Այլ տող", ru: "Другой стих", en: "Another verse"),
+                        LuysButtonLabel(
+                            title: language.pick(hy: "Այլ տող", ru: "Другой стих", en: "Another verse"),
                             symbol: "arrow.triangle.2.circlepath"
                         )
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    .buttonStyle(LuysButtonStyle(kind: .secondary))
                 }
 
                 Button {
                     save()
                 } label: {
-                    actionLabel(
-                        language.pick(hy: "Պահպանել", ru: "Сохранить", en: "Save"),
+                    LuysButtonLabel(
+                        title: language.pick(hy: "Պահպանել", ru: "Сохранить", en: "Save"),
                         symbol: "square.and.arrow.down"
                     )
                 }
-                .buttonStyle(ScaleButtonStyle())
+                .buttonStyle(LuysButtonStyle(kind: .secondary))
             }
 
-            Button {
-                askGuide()
-            } label: {
-                actionLabel(
-                    language.pick(
+            LuysGroup(language: language) {
+                Button {
+                    askGuide()
+                } label: {
+                    LuysRow(title: language.pick(
                         hy: "Հարցնել Օգնականին այս տողի մասին",
                         ru: "Спросить Проводника про этот стих",
                         en: "Ask the AI Guide about this verse"
-                    ),
-                    symbol: "sparkles"
-                )
-            }
-            .buttonStyle(ScaleButtonStyle())
+                    )) {
+                        LuysIconNiche(symbol: "sparkles", pigment: .plum)
+                    }
+                }
+                .buttonStyle(PaperRowButtonStyle())
 
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                Text(language.pick(hy: "Ընտրել այլ լուսանկար", ru: "Выбрать другое фото", en: "Choose another photo"))
-                    .font(PaperFont.font(size: 14, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                LuysDivider(inset: 67)
+
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    LuysRow(title: language.pick(hy: "Ընտրել այլ լուսանկար", ru: "Выбрать другое фото", en: "Choose another photo")) {
+                        LuysIconNiche(symbol: "photo", pigment: .lapis)
+                    }
+                }
+                .buttonStyle(PaperRowButtonStyle())
             }
 
             privacyNote
         }
-    }
-
-    private var themeChips: some View {
-        VStack(spacing: 8) {
-            Text(language.pick(hy: "Լուսանկարում", ru: "На фото", en: "In the photo"))
-                .font(PaperFont.font(size: 12, weight: .semibold))
-                .foregroundColor(Paper.inkSecondary)
-                .tracking(0.6)
-
-            HStack(spacing: 8) {
-                ForEach(themes) { theme in
-                    Text(theme.title(language))
-                        .font(PaperFont.font(size: 14, weight: .medium))
-                        .foregroundColor(Paper.ink)
-                        .lineLimit(1)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .paperField(cornerRadius: 14)
-                }
-            }
-        }
-    }
-
-    private var privacyNote: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 11))
-            Text(language.pick(
-                hy: "Ճանաչումը կատարվում է հեռախոսում։ Լուսանկարը ոչ մի տեղ չի ուղարկվում։",
-                ru: "Распознавание идёт на телефоне. Фото никуда не отправляется.",
-                en: "Recognition happens on your phone. The photo is never uploaded."
-            ))
-            .font(PaperFont.font(size: 12))
-            .multilineTextAlignment(.leading)
-        }
-        .foregroundColor(Paper.inkSecondary)
         .padding(.top, 4)
     }
 
-    /// Кнопка: главная (залитая) или обычная (в рамке)
-    @ViewBuilder
-    private func actionLabel(_ text: String, symbol: String, prominent: Bool = false) -> some View {
-        let content = HStack(spacing: 8) {
-            Image(systemName: symbol)
-            Text(text)
-                .font(PaperFont.font(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundColor(prominent ? Paper.onAccent : Paper.ink)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 15)
-
-        if prominent {
-            content
-                .background(Paper.accentFill)
-                .cornerRadius(16)
-        } else {
-            content
-                .paperField(cornerRadius: 16)
-        }
+    /// «На фото: горы, небо»
+    private var themesLine: String {
+        language.pick(hy: "Լուսանկարում՝ ", ru: "На фото: ", en: "In the photo: ")
+            + themes.map { $0.title(language).lowercased() }.joined(separator: ", ")
     }
 
-    private func toastView(_ text: String) -> some View {
-        Text(text)
-            .font(PaperFont.font(size: 14, weight: .medium))
-            .foregroundColor(Paper.onAccent)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Capsule().fill(Paper.accentFill))
-            .padding(.bottom, 24)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+    private var privacyNote: some View {
+        Text(language.pick(
+            hy: "Ճանաչումը կատարվում է հեռախոսում։ Լուսանկարը ոչ մի տեղ չի ուղարկվում։",
+            ru: "Распознавание идёт на телефоне. Фото никуда не отправляется.",
+            en: "Recognition happens on your phone. The photo is never uploaded."
+        ))
+        .font(PaperFont.font(size: 13))
+        .foregroundColor(Paper.inkSecondary)
+        .lineSpacing(AIChatText.spacing(13, line: 1.4, language: language))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 10)
     }
 
     // MARK: Действия
@@ -443,18 +379,15 @@ struct PhotoVerseBannerCardView: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "photo.on.rectangle",
-            label: language.pick(hy: "ԼՈՒՍԱՆԿԱՐ", ru: "ФОТО", en: "PHOTO"),
-            labelColor: Paper.gold,
+        HomeSectionCard(
+            art: .photoVerse,
+            eyebrow: language.pick(hy: "ԼՈՒՍԱՆԿԱՐ", ru: "ФОТО", en: "PHOTO"),
             title: language.pick(hy: "Տող լուսանկարից", ru: "Стих по фото", en: "Verse from a photo"),
             subtitle: language.pick(
                 hy: "Ընտրեք լուսանկար և ստացեք քարտ աստվածաշնչյան տողով",
                 ru: "Выберите снимок, получите открытку со стихом",
                 en: "Pick a photo, get a verse card"
             ),
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
             onOpen: onOpen
         )
     }

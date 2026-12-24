@@ -115,7 +115,6 @@
 "ai_models_switched" = "%@: теперь используется %@";
 "ai_models_key_rejected" = "%@: ключ не принят. Проверьте его выше";
 "ai_models_none_worked" = "%@: ни одна модель не отвечает с вашим ключом";
-"standby_preview_title" = "Интерактивный предпросмотр виджетов";
 
 /* Tabs */
 "tab_home" = "Главная";
@@ -127,7 +126,6 @@
 "ai_guide_subtitle" = "Задайте любой вопрос о жизни, вере или испытаниях — ИИ найдет ответ и приведет стих из Священного Писания.";
 "ai_placeholder_prompt" = "Напишите ваш вопрос...";
 "button_ask_ai" = "Спросить ИИ";
-"suggested_questions_title" = "Частые вопросы:";
 "ai_searching_answer" = "ИИ ищет ответ в Священном Писании...";
 "q_fear" = "Как справиться со страхом?";
 "q_forgive" = "Как научиться прощать?";
@@ -154,9 +152,7 @@
 "tab_bible" = "Библия";
 "testament_old" = "Ветхий Завет";
 "testament_new" = "Новый Завет";
-"chapters_count_label" = "глав";
 "search_placeholder" = "Слова из стиха или ссылка (Ин 3:16)";
-"search_cancel" = "Отмена";
 "search_title" = "Поиск по Библии";
 "search_loading" = "Поиск...";
 "search_no_results" = "Ничего не найдено";
@@ -191,7 +187,6 @@
 /* Favorites Tab */
 "tab_favorites" = "Избранное";
 "favorites_title" = "Избранные цитаты";
-"favorites_count_format" = "сохранённых цитат";
 "favorites_empty_title" = "Избранных цитат пока нет";
 "favorites_empty_subtitle" = "Нажимайте на сердечко у любой цитаты, чтобы сохранить её в этот раздел.";
 "favorites_search_placeholder" = "Поиск по избранному...";
@@ -204,12 +199,10 @@
 "quiz_title" = "Викторина по Библии";
 "quiz_card_subtitle" = "Проверьте знания Священного Писания в увлекательном тесте.";
 "quiz_button_start" = "Начать викторину";
-"quiz_start_title" = "Библейская Викторина";
 "quiz_start_subtitle" = "Выберите категорию вопросов и проверьте глубину ваших знаний.";
 "quiz_best_score" = "Ваш лучший результат";
 "quiz_select_category" = "Категория вопросов:";
 "quiz_questions_count" = "Количество вопросов в раунде:";
-"quiz_count_suffix" = "вопросов";
 "quiz_mode_title" = "Режим викторины:";
 "quiz_mode_ai" = "ИИ-генерация";
 "quiz_mode_classic" = "Классика (Офлайн)";
@@ -238,9 +231,9 @@
 "quiz_diff_medium" = "Средний";
 "quiz_diff_hard" = "Сложный";
 "quiz_next_question" = "Следующий вопрос";
-"quiz_result_expert" = "Отличный результат! 🏆";
-"quiz_result_good" = "Хороший результат! 👍";
-"quiz_result_try_again" = "Продолжайте изучать Библию! 📖";
+"quiz_result_expert" = "Отличный результат!";
+"quiz_result_good" = "Хороший результат!";
+"quiz_result_try_again" = "Продолжайте изучать Библию!";
 "quiz_result_subtitle" = "Продолжайте исследовать Священное Писание каждый день!";
 "quiz_button_play_again" = "Сыграть снова";
 "quiz_read_in_bible" = "Читать в Библии";
@@ -249,7 +242,6 @@
 
 /* Achievements & Badges */
 "achievements_title" = "Награды и Значки";
-"achievements_btn" = "наград";
 "your_rank" = "Ваш духовный ранг:";
 "unlocked_count" = "открыто";
 "unlocked_status" = "Открыто";
@@ -310,8 +302,6 @@
 "button_pause_audio" = "Пауза";
 "narek_tab_text" = "Текст";
 "narek_tab_audio" = "Аудиозапись";
-"narek_playlist_title" = "📻 Все 95 Глав (Плейлист)";
-"narek_prayers_count" = "95 глав";
 "narek_loading_audio" = "• Загрузка аудио...";
 "narek_saved_position_format" = "Сохраненная позиция: %@ (Глава %d)";
 "narek_continue_format" = "Продолжить: %@ (Глава %d)";
@@ -323,9 +313,7 @@
 "alert_amen" = "Аминь";
 
 /* Notes & Tags */
-"notes_title" = "Заметки и Выделения";
 "notes_tab_all" = "Все";
-"notes_tab_favorites" = "Избранное";
 "notes_tab_notes" = "Заметки";
 "notes_tab_highlights" = "Маркеры";
 "add_note_placeholder" = "Добавьте личную мысль или духовное размышление...";
@@ -334,7 +322,6 @@
 "save_note_button" = "Сохранить";
 "note_saved_toast" = "Заметка сохранена";
 "note_deleted_toast" = "Заметка удалена";
-"all_tags_filter" = "Все теги";
 "no_notes_found" = "В этом разделе пока нет записей";
 
 /* Interactive Widgets */
@@ -347,7 +334,7 @@
 "toast_prayer_undone" = "Отметка молитвы снята";
 
 /* Church Calendar & Feasts */
-"church_calendar_title" = "Церковный Календарь";
+"church_calendar_title" = "Церковный календарь";
 "church_calendar_subtitle" = "Праздники и посты Армянской Церкви";
 "export_calendar_btn" = "Закачать в календарь";
 "today_badge" = "СЕГОДНЯ";
@@ -358,12 +345,8 @@
 "church_fast_disclaimer" = "Постные дни составлены по опубликованным источникам Армянской Церкви и не сверены с официальным календарём. Отмечены только дни, в которых источники сходятся, поэтому день без отметки тоже может быть постным. Практика в приходах различается — сверяйтесь с календарём вашего прихода.";
 "church_readings_disclaimer" = "Чтения праздников даны для ознакомления; в вашем приходе они могут отличаться.";
 "prayer_title" = "Праздничная молитва";
-"expand_details" = "Подробнее";
-"collapse_details" = "Скрыть";
 "sort_approaching" = "Ближайшие";
 "sort_chronological" = "По календарю";
-"feast_meaning_btn" = "Смысл праздника";
-"feast_meaning_title" = "Смысл и традиции праздника";
 "feast_meaning_section_event" = "Что мы празднуем";
 "feast_meaning_section_spiritual" = "Духовный смысл для каждого";
 "feast_meaning_section_traditions" = "Церковные обычаи и традиции";
@@ -376,7 +359,6 @@
 
 
 /* Lock Screen & Widget Settings */
-"lockscreen_widget_section_title" = "Виджеты Рабочего стола и Блокировки";
 "lockscreen_widget_section_desc" = "Настройте язык, перевод и стиль стихов для Рабочего стола и экрана блокировки:";
 "armenian_translation_title" = "Армянский перевод Библии";
 "edition_ararat_title" = "Арарат (Восточноарм.)";
@@ -398,10 +380,7 @@
 "day_label" = "День";
 "read_today_button" = "Читать сегодня";
 "view_plan_button" = "Весь план";
-"all_categories" = "Все";
 "days_suffix" = "дней";
-"completed_label" = "выполнено";
-"progress_label" = "Прогресс";
 "start_plan_button" = "Начать этот план";
 "abandon_plan_button" = "Остановить план";
 "reading_schedule_header" = "График чтения по дням";

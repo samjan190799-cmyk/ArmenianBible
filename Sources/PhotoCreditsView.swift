@@ -56,85 +56,79 @@ struct PhotoCreditsView: View {
     }
 
     var body: some View {
-        ZStack {
-            PaperBackground()
+        VStack(spacing: 0) {
+            LuysSheetBar(title: t("photo_credits_title"), language: manager.appLanguage) {
+                dismiss()
+            }
 
-            VStack(spacing: 0) {
-                headerView
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    noteText(t("photo_credits_intro"))
 
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        noteText(t("photo_credits_intro"))
-
+                    VStack(spacing: 0) {
                         ForEach(PhotoCredits.attributed) { credit in
                             creditRow(credit)
+                            if credit.id != PhotoCredits.attributed.last?.id {
+                                LuysDivider(inset: 16)
+                            }
                         }
-
-                        noteText(t("photo_credits_others"))
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                    .padding(.bottom, 24)
-                }
-            }
-            .frame(maxWidth: 680)
-        }
-        .preferredColorScheme(manager.appearanceMode.colorScheme)
-    }
+                    .paperSheet(cornerRadius: 20)
 
-    private var headerView: some View {
-        HStack(spacing: 12) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                    .padding(9)
-                    .background(Paper.sheet)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Paper.ink.opacity(0.08), lineWidth: 1))
+                    noteText(t("photo_credits_others"))
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 28)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(ScaleButtonStyle())
-            .accessibilityLabel(Text(t("close_button")))
-            Text(t("photo_credits_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 10)
+        .background(PaperBackground())
+        .preferredColorScheme(manager.appearanceMode.colorScheme)
     }
 
     private func noteText(_ text: String) -> some View {
         Text(text)
-            .font(PaperFont.font(size: 12))
+            .font(PaperFont.font(size: 13.5))
             .foregroundColor(Paper.inkSecondary)
+            .lineSpacing(AIChatText.spacing(13.5, line: 1.4, language: manager.appLanguage))
             .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
     }
 
     private func creditRow(_ credit: PhotoCredit) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(credit.title)
-                .font(PaperFont.font(size: 14, weight: .semibold))
+                .font(PaperFont.font(size: 16, weight: .medium))
                 .foregroundColor(Paper.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Text("\(credit.author) · \(credit.license)")
-                .font(PaperFont.font(size: 12))
+                .font(PaperFont.font(size: 13.5))
                 .foregroundColor(Paper.inkSecondary)
-            HStack(spacing: 16) {
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 22) {
                 if let url = URL(string: credit.sourceLink) {
-                    Link(t("photo_credits_source"), destination: url)
+                    creditLink(t("photo_credits_source"), url)
                 }
                 if let url = URL(string: credit.licenseLink) {
-                    Link(t("photo_credits_license"), destination: url)
+                    creditLink(t("photo_credits_license"), url)
                 }
             }
-            .font(PaperFont.font(size: 12, weight: .semibold))
-            .tint(manager.accentTheme.color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .paperSheet(cornerRadius: 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    private func creditLink(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            Text(title)
+                .font(PaperFont.font(size: 14, weight: .semibold))
+                .foregroundColor(Paper.gold)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
+        }
     }
 }

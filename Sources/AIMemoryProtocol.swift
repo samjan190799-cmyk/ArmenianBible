@@ -118,7 +118,7 @@ enum AIMemoryProtocol {
 
     static func request(items: [AIMemoryItem], isEnabled: Bool, canUseFacts: Bool, languageName: String) -> AIMemoryRequest {
         guard isEnabled else {
-            let text = "Chat memory is switched off by this person. Do not add memory lines. If they ask you to remember something or to talk differently from now on, say that memory is off and can be switched on with the memory button at the top of the chat."
+            let text = "Chat memory is switched off by this person. Do not add memory lines. If they ask you to remember something or to talk differently from now on, say that memory is off and can be switched on under Memory, at the bottom of the chat history (the clock button at the top of the chat)."
             return AIMemoryRequest(system: text, numbered: [:], isEnabled: false, canUseFacts: canUseFacts, hasRules: false)
         }
 

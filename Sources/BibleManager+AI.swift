@@ -196,6 +196,12 @@ extension BibleManager {
     }
     
     // MARK: - Парсинг и локализация ошибок ИИ
+    /// Нет сети или ответ не пришёл вовремя (коды ошибок URLSession отрицательные)
+    static let offlineCodes: Set<Int> = [
+        NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut,
+        NSURLErrorDataNotAllowed, NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost
+    ]
+
     func getFriendlyErrorMessage(for provider: AIProvider, statusCode: Int, rawMessage: String) -> String {
         // Ошибки серверного ИИ уже написаны для человека
         if rawMessage.hasPrefix(AIProxy.messagePrefix) {
@@ -239,9 +245,8 @@ extension BibleManager {
             }
         }
         
-        // 4. Нет сети или ответ не пришёл вовремя (коды ошибок URLSession отрицательные)
-        let offlineCodes = [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut, NSURLErrorDataNotAllowed, NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost]
-        if offlineCodes.contains(statusCode) {
+        // 4. Нет сети или ответ не пришёл вовремя
+        if Self.offlineCodes.contains(statusCode) {
             switch appLanguage {
             case .armenian:
                 return "Կապ չկա կամ ԱԲ-ն ժամանակին չպատասխանեց: Ստուգեք ինտերնետը և կրկին փորձեք:"
@@ -269,74 +274,60 @@ extension BibleManager {
     }
     
     // MARK: - Духовный ответчик ИИ по Библии
+    /// `task` — точное задание к готовому вопросу («Молитва об этом»), на экране его не видно (AIChatRequests.swift).
     /// `history` — прошлые реплики этой же беседы (без нового вопроса): ИИ видит их как контекст.
     /// `pastContext` — найденное на телефоне в других беседах (AIChatRecall.swift), пусто, если не прикладываем
-    func askBibleAI(question: String, history: [AIChatMessage] = [], pastContext: String = "", completion: @escaping (Result<BibleAnswer, Error>) -> Void) {
-        let toneGuidance = aiTheologicalTone.promptGuidance(for: appLanguage)
-        let contextBlock = BibleManager.conversationContext(from: history, language: appLanguage)
+    func askBibleAI(question: String, task: AIChatTask? = nil, history: [AIChatMessage] = [], pastContext: String = "", completion: @escaping (Result<BibleAnswer, Error>) -> Void) {
+        let language = appLanguage
+        let toneGuidance = aiTheologicalTone.promptGuidance(for: language)
         // Указания и память человека уходят отдельно, в поле system (см. AIMemoryProtocol.swift)
         let languageName: String
-        switch appLanguage {
+        switch language {
         case .armenian: languageName = "Armenian"
         case .russian: languageName = "Russian"
         case .english: languageName = "English"
         }
         let memory = AIMemoryStore.shared.request(canUseFacts: SubscriptionManager.premiumSnapshot, languageName: languageName)
-        // Человек сам задал, как отвечать: просьбу отвечать подробно убираем, чтобы она не спорила с его указанием
-        let prompt: String
-        switch appLanguage {
+        // Человек сам задал, как отвечать, или в задании уже есть длина: просьбу отвечать подробно убираем, чтобы они не спорили
+        let isDetailed = !memory.hasRules && task == nil
+        let request: String
+        switch language {
         case .armenian:
-            let detail = memory.hasRules ? "" : "մանրամասն, "
-            prompt = "Դու Աստվածաշնչի փորձագետ և հոգևոր առաջնորդ ես: Օգտատերը հարցնում է. «\(question)»: \(toneGuidance) Տուր \(detail)իմաստուն և մխիթարական պատասխան հայերեն լեզվով՝ հիմնված Սուրբ Գրքի վրա: Պատասխանի վերջում անպայման բեր մեկ հիմնական աստվածաշնչյան տող հետևյալ ճշգրիտ ֆորմատով՝\nVERSE_START\n[Տեքստ] | [Հղում]\nVERSE_END"
+            let detail = isDetailed ? "մանրամասն, " : ""
+            request = "Դու Աստվածաշնչի փորձագետ և հոգևոր առաջնորդ ես: Օգտատերը հարցնում է. «\(question)»: \(toneGuidance) Տուր \(detail)իմաստուն և մխիթարական պատասխան հայերեն լեզվով՝ հիմնված Սուրբ Գրքի վրա:"
         case .russian:
-            let detail = memory.hasRules ? "" : "подробный, "
-            prompt = "Ты эксперт по Библии и духовный наставник. Пользователь спрашивает: «\(question)». \(toneGuidance) Дай \(detail)мудрый и поддерживающий ответ на русском языке, основанный на Священном Писании. В самом конце ответа обязательно приведи один ключевой библейский стих в следующем точном формате:\nVERSE_START\n[Текст стиха] | [Ссылка на стих]\nVERSE_END"
+            let detail = isDetailed ? "подробный, " : ""
+            request = "Ты эксперт по Библии и духовный наставник. Пользователь спрашивает: «\(question)». \(toneGuidance) Дай \(detail)мудрый и поддерживающий ответ на русском языке, основанный на Священном Писании."
         case .english:
-            let detail = memory.hasRules ? "" : "detailed, "
-            prompt = "You are a Bible expert and spiritual guide. The user asks: \"\(question)\". \(toneGuidance) Provide a \(detail)wise, and comforting answer in English based on the Holy Scriptures. At the very end of your response, include one key Bible verse in the following exact format:\nVERSE_START\n[Verse Text] | [Reference]\nVERSE_END"
+            let detail = isDetailed ? "detailed, " : ""
+            request = "You are a Bible expert and spiritual guide. The user asks: \"\(question)\". \(toneGuidance) Provide a \(detail)wise, and comforting answer in English based on the Holy Scriptures."
         }
+        let format = Self.answerFormat(languageName: languageName, verseCount: task?.verseCount ?? 1)
+        let prompt = [request, task?.text, format].compactMap { $0 }.joined(separator: "\n\n")
+        // Сервер принимает до 8000 знаков на весь запрос: длинному вопросу уступают место прошлые реплики
+        let room = 7800 - prompt.utf16.count - pastContext.utf16.count
+        let contextBlock = Self.conversationContext(from: history, language: language, limit: min(2400, room))
 
-        generateTextFromAI(prompt: pastContext + contextBlock + prompt, systemPrompt: memory.system, task: .chat) { [weak self] result in
-            guard let self = self else { return }
+        generateTextFromAI(prompt: pastContext + contextBlock + prompt, systemPrompt: memory.system, task: .chat) { result in
             switch result {
             case .success(let rawText):
-                // Сначала убираем служебный блок памяти, потом разбираем стих
+                // Сначала убираем служебный блок памяти, потом отделяем стихи от объяснения
                 let (fullText, commands) = AIMemoryProtocol.extract(from: rawText)
-                var answerText = fullText
-                var verse: BibleVerse? = nil
-
-                if let startRange = fullText.range(of: "VERSE_START"),
-                   let endRange = fullText.range(of: "VERSE_END") {
-
-                    answerText = String(fullText[..<startRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let verseContent = String(fullText[startRange.upperBound..<endRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    
-                    let components = verseContent.components(separatedBy: "|")
-                    if components.count >= 2 {
-                        let vText = components[0].trimmingCharacters(in: .whitespacesAndNewlines)
-                        let vRef = components[1].trimmingCharacters(in: .whitespacesAndNewlines)
-                        verse = BibleVerse(
-                            textHy: self.appLanguage == .armenian ? vText : "",
-                            textRu: self.appLanguage == .russian ? vText : "",
-                            textEn: self.appLanguage == .english ? vText : "",
-                            refHy: self.appLanguage == .armenian ? vRef : "",
-                            refRu: self.appLanguage == .russian ? vRef : "",
-                            refEn: self.appLanguage == .english ? vRef : ""
-                        )
-                    }
-                }
+                let (text, quotes) = AIAnswerParser.split(fullText)
                 var reply: AIMemoryReply? = nil
                 if memory.isEnabled && !commands.isEmpty {
                     reply = AIMemoryReply(commands: commands, numbered: memory.numbered, canUseFacts: memory.canUseFacts)
                 }
-                // Модель могла ответить одним служебным блоком: пустую карточку не показываем
-                if answerText.isEmpty && verse == nil {
-                    answerText = "ai_memory_ok".localized(for: self.appLanguage)
+                Task { @MainActor in
+                    // Стихи ищутся в Библии приложения: это чтение базы, на главном потоке ему не место
+                    let verses = await Task.detached(priority: .userInitiated) {
+                        AIChatVerses.verses(for: quotes, language: language)
+                    }.value
+                    // Модель могла ответить одним служебным блоком: пустой ответ не показываем
+                    let answerText = text.isEmpty && verses.isEmpty ? "ai_memory_ok".localized(for: language) : text
+                    completion(.success(BibleAnswer(answerText: answerText, verses: verses, memory: reply)))
                 }
-                DispatchQueue.main.async {
-                    completion(.success(BibleAnswer(answerText: answerText, verse: verse, memory: reply)))
-                }
-                
+
             case .failure(let error):
                 DispatchQueue.main.async {
                     completion(.failure(error))
@@ -344,13 +335,25 @@ extension BibleManager {
             }
         }
     }
-    
-    /// Последние реплики беседы одним блоком перед вопросом. Лимиты держат запрос в пределах сервера
-    /// (до 8000 знаков на весь запрос): не больше шести реплик, ответы обрезаются, общий объём до 2400 знаков.
-    static func conversationContext(from history: [AIChatMessage], language: AppLanguage) -> String {
-        let recent = history.suffix(6)
-        guard !recent.isEmpty else { return "" }
 
+    /// Стих идёт первым: на нём строится объяснение, и человек начинает читать с Писания. Английская подпись нужна, чтобы найти стих
+    /// в Библии приложения: в ней псалмы пронумерованы по-английски, а ИИ на других языках путает два счёта (QuotedVerseFinder.swift)
+    private static func answerFormat(languageName: String, verseCount: Int) -> String {
+        let opening = verseCount == 1
+            ? "Start with one key Bible verse the answer is built on: one line between the markers, with three parts separated by \"|\""
+            : "Start with the \(verseCount) Bible verses: \(verseCount) lines between the markers, one verse per line, each line with three parts separated by \"|\""
+        return """
+        Answer format. \(opening): the full text of the verse in \(languageName), its reference in \(languageName), the same reference in English with English Bible numbering (it matters for the Psalms):
+        \(AIAnswerParser.startMarker)
+        [verse text] | [reference] | [for example: Psalms 46:1]
+        \(AIAnswerParser.endMarker)
+        Then write the answer itself in \(languageName). Do not repeat the verses there and never mention the markers. Leave the verse out only if there is nothing to answer, for example the person just says thank you or asks you to remember something.
+        """
+    }
+
+    /// Последние реплики беседы одним блоком перед вопросом: не больше шести, ответы обрезаются, весь блок не длиннее `limit`.
+    /// Не помещаются все — остаются самые свежие
+    static func conversationContext(from history: [AIChatMessage], language: AppLanguage, limit: Int) -> String {
         let userLabel: String
         let guideLabel: String
         let header: String
@@ -370,20 +373,25 @@ extension BibleManager {
         }
 
         var lines: [String] = []
-        for message in recent {
+        for message in history.suffix(6) {
             var text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let limit = message.isUser ? 400 : 500
-            if text.count > limit {
-                text = String(text.prefix(limit)) + "…"
+            let longest = message.isUser ? 400 : 500
+            if text.count > longest {
+                text = String(text.prefix(longest)) + "…"
+            }
+            // Какие стихи уже показаны: без этого «Ещё стихи» принёс бы те же самые
+            let places = message.verses.map { $0.reference(for: language) }.filter { !$0.isEmpty }
+            if !places.isEmpty {
+                text = "[\(places.joined(separator: "; "))] \(text)"
             }
             lines.append("\(message.isUser ? userLabel : guideLabel): \(text)")
         }
 
-        var total = lines.reduce(0) { $0 + $1.count }
-        while total > 2400, lines.count > 1 {
-            total -= lines.removeFirst().count
+        var total = lines.reduce(0) { $0 + $1.utf16.count }
+        while total > limit, !lines.isEmpty {
+            total -= lines.removeFirst().utf16.count
         }
-        return header + "\n" + lines.joined(separator: "\n") + "\n\n"
+        return lines.isEmpty ? "" : header + "\n" + lines.joined(separator: "\n") + "\n\n"
     }
 
     // MARK: - Управление богословским тоном ИИ
@@ -481,10 +489,6 @@ extension BibleManager {
         }
         defaults.set(highlightedVerses, forKey: "highlighted_verses_map")
         defaults.synchronize()
-    }
-    
-    var allAnnotations: [VerseAnnotation] {
-        annotations.values.sorted { $0.updatedAt > $1.updatedAt }
     }
     
     func setHighlight(

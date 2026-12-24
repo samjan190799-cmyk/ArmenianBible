@@ -2,13 +2,13 @@ import SwiftUI
 
 // MARK: - Боковая панель истории чатов
 // Выезжает слева поверх экрана ИИ-чата. Беседы сгруппированы по дням, закреплённые сверху; есть поиск по названиям
-// и вопросам, новый чат, переименование, закрепление и удаление (свайпом и через долгое нажатие).
+// и вопросам, новый чат, переименование, закрепление и удаление (свайпом и через долгое нажатие). Внизу вход в «Память».
 struct AIChatHistoryPanel: View {
     @ObservedObject var store: AIChatStore
     let language: AppLanguage
-    let accentColor: Color
     let onNewChat: () -> Void
     let onSelect: (UUID) -> Void
+    let onOpenMemory: () -> Void
     let onClose: () -> Void
 
     @State private var query = ""
@@ -30,10 +30,13 @@ struct AIChatHistoryPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            headerView
+            LuysSheetBar(title: t("ai_history_title"), language: language) {
+                onClose()
+            }
             newChatButton
             searchField
             contentView
+            memoryRow
         }
         .background(Paper.page.ignoresSafeArea())
         .alert(t("ai_chat_rename_title"), isPresented: $isShowingRename) {
@@ -59,79 +62,44 @@ struct AIChatHistoryPanel: View {
         }
     }
 
-    // MARK: - Шапка, новый чат, поиск
-
-    private var headerView: some View {
-        HStack(spacing: 12) {
-            Button {
-                onClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-                    .padding(9)
-                    .background(Paper.sheet)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Paper.ink.opacity(0.08), lineWidth: 1))
-            }
-            .buttonStyle(ScaleButtonStyle())
-            .accessibilityLabel(Text(t("alert_cancel_button")))
-            Text(t("ai_history_title"))
-                .font(PaperFont.font(size: 20, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
-    }
+    // MARK: - Новый чат и поиск
 
     private var newChatButton: some View {
         Button {
             onNewChat()
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                Text(t("ai_new_chat"))
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                Spacer()
-            }
-            .foregroundColor(Paper.onAccent)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(Paper.accentFill)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            LuysButtonLabel(title: t("ai_new_chat"), symbol: "square.and.pencil")
         }
-        .buttonStyle(ScaleButtonStyle())
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
+        .buttonStyle(LuysButtonStyle())
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(Paper.inkSecondary)
-            TextField(t("ai_history_search"), text: $query)
-                .font(PaperFont.font(size: 14))
-                .foregroundColor(Paper.ink)
+        LuysSearchField(text: $query, language: language) {
+            TextField("", text: $query, prompt: Text.fieldPrompt(t("ai_history_search")))
                 .autocorrectionDisabled()
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(Paper.inkSecondary.opacity(0.6))
-                }
-                .buttonStyle(.plain)
-            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .paperField(cornerRadius: 12)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.bottom, 6)
+    }
+
+    // MARK: - Память
+
+    /// Что помощник помнит о человеке и как с ним говорит
+    private var memoryRow: some View {
+        VStack(spacing: 0) {
+            LuysDivider()
+            Button {
+                onOpenMemory()
+            } label: {
+                LuysRow(title: t("ai_memory_title")) {
+                    LuysIconNiche(symbol: "brain.head.profile", pigment: .plum)
+                }
+            }
+            .buttonStyle(PaperRowButtonStyle())
+        }
     }
 
     // MARK: - Список бесед
@@ -151,10 +119,9 @@ struct AIChatHistoryPanel: View {
                             row(chat)
                         }
                     } header: {
-                        Text(section.title)
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                            .foregroundColor(Paper.inkSecondary)
+                        LuysSectionTitle(text: section.title, language: language)
                             .textCase(nil)
+                            .padding(.vertical, 4)
                     }
                 }
             }
@@ -168,9 +135,11 @@ struct AIChatHistoryPanel: View {
         VStack {
             Spacer()
             Text(text)
-                .font(PaperFont.font(size: 13))
+                .font(PaperFont.font(size: 15.5))
                 .foregroundColor(Paper.inkSecondary)
+                .lineSpacing(AIChatText.spacing(15.5, line: 1.42, language: language))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 28)
             Spacer()
             Spacer()
@@ -187,11 +156,11 @@ struct AIChatHistoryPanel: View {
                 HStack(spacing: 6) {
                     if chat.isPinned {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundColor(Paper.gold)
                     }
                     Text(chat.title)
-                        .font(PaperFont.font(size: 14, weight: .semibold))
+                        .font(PaperFont.font(size: 16, weight: .medium))
                         .foregroundColor(Paper.ink)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -201,22 +170,22 @@ struct AIChatHistoryPanel: View {
                     }
                 }
                 if !chat.preview.isEmpty {
-                    Text(chat.preview)
-                        .font(PaperFont.font(size: 12))
+                    Text(AIAnswerParser.plain(chat.preview))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
                 Text(relativeTime(chat.updatedAt))
-                    .font(PaperFont.font(size: 10))
-                    .foregroundColor(Paper.inkSecondary.opacity(0.8))
+                    .font(PaperFont.font(size: 12.5))
+                    .foregroundColor(Paper.inkTertiary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isCurrent ? accentColor.opacity(0.12) : Color.clear)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isCurrent ? Paper.gold.opacity(0.14) : Color.clear)
             )
             .contentShape(Rectangle())
         }

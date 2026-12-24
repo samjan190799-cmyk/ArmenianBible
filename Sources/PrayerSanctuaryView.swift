@@ -7,26 +7,11 @@ struct PrayerSanctuaryView: View {
     @ObservedObject private var candleManager = CandleManager.shared
     @ObservedObject private var manager = BibleManager.shared
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     
     @State private var isShowingLightSheet: Bool = false
     @State private var selectedCandleForPrayer: PrayerCandle? = nil
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
 
-    /// Заливка кнопки «Зажечь свечу»: в светлой теме медовый градиент, в тёмной — старое золото
-    private var lightCandleFill: AnyShapeStyle {
-        guard colorScheme == .light else { return AnyShapeStyle(Paper.goldFill) }
-        return AnyShapeStyle(
-            LinearGradient(
-                colors: [Color(red: 0.85, green: 0.72, blue: 0.45), Color(red: 0.77, green: 0.60, blue: 0.31)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
-    }
+    private var language: AppLanguage { manager.appLanguage }
 
     init() {}
 
@@ -42,116 +27,69 @@ struct PrayerSanctuaryView: View {
                 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {
-                        // MARK: - Хачкар и вступление
-                        VStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(Paper.gold.opacity(0.12))
-                                    .frame(width: 72, height: 72)
-                                
-                                Image(appSymbol: "cross.fill", size: 32)
-                                    .font(.system(size: 32, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                            }
-                            .padding(.top, 10)
-                            
-                            Text(titleText)
-                                .font(PaperFont.font(size: 22, weight: .semibold))
-                                .foregroundColor(Paper.ink)
-                                .multilineTextAlignment(.center)
-                            
-                            Text(subtitleText)
-                                .font(PaperFont.font(size: 13, weight: .medium))
-                                .foregroundColor(Paper.inkSecondary)
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(4)
-                                .padding(.horizontal, 24)
-                        }
-                        
-                        // MARK: - Большая кнопка «Зажечь свечу»
+                        LuysScreenHeader(art: .candles, title: titleText, subtitle: subtitleText, language: language)
+                            .padding(.top, 4)
+
                         Button {
                             triggerHaptic(.soft)
                             isShowingLightSheet = true
                         } label: {
-                            HStack(spacing: 12) {
-                                FlickeringCandleFlame(baseColor: Paper.gold, iconSize: 22, showsAura: false)
-                                
-                                Text(lightCandleButtonText)
-                                    .font(PaperFont.font(size: 16, weight: .semibold))
-                                    .foregroundColor(Paper.onGold)
-                                
-                                Spacer()
-                                
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundColor(Paper.onGold.opacity(0.7))
-                            }
-                            .padding(16)
-                            .background(lightCandleFill)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paper.gold.opacity(0.55), lineWidth: 1))
-                            .shadow(color: Paper.shadow, radius: 12, y: 5)
+                            LuysButtonLabel(title: lightCandleButtonText, symbol: "flame")
                         }
-                        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
-                        .padding(.horizontal, 20)
-                        
-                        // MARK: - Подсвечник (Храмовые свечи)
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text(activeCandlesTitle)
-                                    .font(PaperFont.font(size: 14, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                                
-                                Spacer()
-                                
-                                Text("\(candleManager.activeCandles.count)")
-                                    .font(PaperFont.font(size: 12, weight: .semibold).monospacedDigit())
-                                    .foregroundColor(Paper.ink)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Paper.fillMuted)
-                                    .clipShape(Capsule())
-                            }
-                            .padding(.horizontal, 24)
-                            
+                        .buttonStyle(LuysButtonStyle())
+
+                        // Подсвечник
+                        VStack(spacing: 12) {
+                            LuysSectionTitle(
+                                text: activeCandlesTitle,
+                                language: language,
+                                note: candleManager.activeCandles.isEmpty ? nil : "\(candleManager.activeCandles.count)"
+                            )
+                            .padding(.horizontal, 6)
+
                             if candleManager.activeCandles.isEmpty {
-                                emptyCandlesPlaceholder
+                                Text(emptyCandlesText)
+                                    .font(PaperFont.font(size: 15))
+                                    .foregroundColor(Paper.inkSecondary)
+                                    .lineSpacing(AIChatText.spacing(15, line: 1.45, language: language))
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(22)
+                                    .frame(maxWidth: .infinity)
+                                    .paperSheet(cornerRadius: 20)
                             } else {
-                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                                     ForEach(candleManager.activeCandles) { candle in
                                         let isSelected = candleManager.selectedWidgetCandleId == candle.id.uuidString
-                                        CandleStandCellView(candle: candle, language: manager.appLanguage, isSelectedForWidget: isSelected) {
+                                        CandleStandCellView(candle: candle, language: language, isSelectedForWidget: isSelected) {
                                             triggerHaptic(.light)
                                             selectedCandleForPrayer = candle
                                         }
                                     }
                                 }
-                                .padding(.horizontal, 20)
                             }
                         }
-                        .padding(.top, 10)
-                        
+
                         // Духовная записка
                         Text(spiritualNoteText)
-                            .font(PaperFont.font(size: 11, weight: .medium))
+                            .font(PaperFont.font(size: 12.5))
                             .foregroundColor(Paper.inkSecondary)
+                            .lineSpacing(AIChatText.spacing(12.5, line: 1.42, language: language))
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 30)
-                            .padding(.bottom, 24)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 12)
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
+                LuysCloseItem(language: language) {
+                    triggerHaptic(.light)
+                    dismiss()
                 }
             }
             .sheet(isPresented: $isShowingLightSheet) {
@@ -184,33 +122,12 @@ struct PrayerSanctuaryView: View {
         }
     }
     
-    // MARK: - Плейсхолдер пустого притвора
-    private var emptyCandlesPlaceholder: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "flame")
-                .font(.system(size: 32))
-                .foregroundColor(Paper.gold.opacity(0.5))
-                .padding(.top, 16)
-            
-            Text(emptyCandlesText)
-                .font(PaperFont.font(size: 13, weight: .medium))
-                .foregroundColor(Paper.inkSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-                .padding(.bottom, 16)
-        }
-        .frame(maxWidth: .infinity)
-        .background(Paper.fillSubtle)
-        .cornerRadius(18)
-        .padding(.horizontal, 20)
-    }
-    
     // MARK: - Локализованные тексты
     private var titleText: String {
         switch manager.appLanguage {
-        case .armenian: return "Տաճարային Մոմավառություն"
-        case .russian: return "Храмовая Молитва и Свечи"
-        case .english: return "Sacred Sanctuary & Vigil"
+        case .armenian: return "Տաճարային մոմավառություն"
+        case .russian: return "Храмовая молитва и свечи"
+        case .english: return "Sanctuary and candles"
         }
     }
     
@@ -224,7 +141,7 @@ struct PrayerSanctuaryView: View {
     
     private var lightCandleButtonText: String {
         switch manager.appLanguage {
-        case .armenian: return "Վառել Մոմ Աղոթքով"
+        case .armenian: return "Վառել մոմ աղոթքով"
         case .russian: return "Зажечь свечу с молитвой"
         case .english: return "Light a Prayer Candle"
         }
@@ -232,9 +149,9 @@ struct PrayerSanctuaryView: View {
     
     private var activeCandlesTitle: String {
         switch manager.appLanguage {
-        case .armenian: return "ՎԱՌՎՈՂ ՄՈՄԵՐԸ"
-        case .russian: return "ГОРЯЩИЕ СВЕЧИ В ПРИТВОРЕ"
-        case .english: return "BURNING CANDLES IN SANCTUARY"
+        case .armenian: return "Վառվող մոմերը"
+        case .russian: return "Горящие свечи в притворе"
+        case .english: return "Burning candles"
         }
     }
     
@@ -267,101 +184,78 @@ struct CandleStandCellView: View {
     let onTap: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Подложка ячейки: в светлой теме лист, как у остальных карточек
-    private var standFill: Color {
-        if isSelectedForWidget { return Paper.fillMuted }
-        return colorScheme == .light ? SanctuaryPalette.surface : Paper.fillSubtle
-    }
-
     var body: some View {
         Button {
             onTap()
         } label: {
-            ZStack(alignment: .top) {
-                VStack(spacing: 8) {
-                    // Свеча в тёмной нише: живое пламя, таящий воск, латунный подсвечник
-                    RealisticArmenianCandleView(
-                        tier: candle.tier,
-                        burnProgress: candle.burnProgress(),
-                        isLit: candle.isLit,
-                        randomSeed: Double(abs(candle.id.hashValue % 100_000))
-                    )
-                    .frame(height: 150)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(colorScheme == .light ? Paper.goldFill.opacity(0.7) : Paper.gold.opacity(isSelectedForWidget ? 0.6 : 0.25), lineWidth: 1)
-                    )
-                    .padding(.top, 8)
-                    .padding(.horizontal, 8)
-                    
-                    // Имя близкого или название намерения
-                    Text(candle.personName.isEmpty ? candle.intention.title(for: language) : candle.personName)
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                    
-                    // Духовное намерение с иконкой
-                    HStack(spacing: 4) {
-                        Image(appSymbol: candle.intention.icon, size: 9)
-                            .font(.system(size: 9))
+            VStack(spacing: 0) {
+                // Свеча в тёмной нише: живое пламя, таящий воск, латунный подсвечник
+                RealisticArmenianCandleView(
+                    tier: candle.tier,
+                    burnProgress: candle.burnProgress(),
+                    isLit: candle.isLit,
+                    randomSeed: Double(abs(candle.id.hashValue % 100_000))
+                )
+                .frame(height: 158)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Paper.goldFill.opacity(colorScheme == .light ? 0.7 : 0.35), lineWidth: 1)
+                )
+                .padding(8)
+
+                // Имя близкого или название намерения
+                Text(candle.personName.isEmpty ? candle.intention.title(for: language) : candle.personName)
+                    .font(PaperFont.font(size: 15, weight: .semibold))
+                    .foregroundColor(Paper.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                if !candle.personName.isEmpty {
+                    HStack(spacing: 5) {
+                        Image(appSymbol: candle.intention.icon, size: 11)
+                            .font(.system(size: 11))
                         Text(candle.intention.title(for: language))
-                            .font(PaperFont.font(size: 10, weight: .medium))
+                            .font(PaperFont.font(size: 12.5))
                     }
                     .foregroundColor(Paper.gold)
                     .lineLimit(1)
-                    
-                    // Бейдж «На виджете» (если выбрана)
-                    if isSelectedForWidget {
-                        HStack(spacing: 3) {
-                            Image(systemName: "apps.iphone")
-                                .font(.system(size: 8, weight: .semibold))
-                            Text(language == .armenian ? "ՎԻՋԵԹՈՒՄ" : (language == .russian ? "НА ВИДЖЕТЕ" : "ON WIDGET"))
-                                .font(PaperFont.font(size: 8, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.gold)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(Paper.gold.opacity(0.35))
-                        .clipShape(Capsule())
-                    }
-                    
-                    // Оставшееся время горения и бейдж
-                    HStack(spacing: 4) {
-                        if candle.tier == .rewarded {
-                            Image(systemName: "play.rectangle")
-                                .font(.system(size: 8))
-                        }
-                        Text(candle.remainingTimeText(for: language))
-                            .font(PaperFont.font(size: 9, weight: .semibold).monospacedDigit())
-                    }
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 2)
+                }
+
+                Text(candle.remainingTimeText(for: language))
+                    .font(PaperFont.font(size: 12.5).monospacedDigit())
                     .foregroundColor(Paper.inkSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Paper.fillSubtle)
-                    .clipShape(Capsule())
-                    .padding(.bottom, 8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 3)
+
+                if isSelectedForWidget {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text(language.pick(hy: "Վիջեթում", ru: "На виджете", en: "On widget"))
+                            .font(PaperFont.font(size: 12, weight: .medium))
+                    }
+                    .foregroundColor(Paper.gold)
+                    .padding(.top, 5)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .background(standFill)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .applyIf(isSelectedForWidget) { view in
-                view.overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paper.gold.opacity(0.55), lineWidth: 1))
-            }
-            .applyIf(!isSelectedForWidget) { view in
-                view.overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(
-                            candle.tier == .generous ? Paper.gold.opacity(0.35) : (colorScheme == .light ? Paper.hairline : Paper.fillMuted),
-                            lineWidth: 1.0
-                        )
-                )
-            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .contentShape(Rectangle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
+        .paperSheet(cornerRadius: 20, hasSnow: false)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(isSelectedForWidget ? Paper.gold.opacity(0.7) : Color.clear, lineWidth: 1.2)
+                .allowsHitTesting(false)
+        )
+        .winterDrift(cornerRadius: 20)
     }
 }
 
@@ -392,87 +286,55 @@ struct LightCandleFormSheetView: View {
                 PaperBackground()
                 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 22) {
-                        // 1. Выбор духовного намерения
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(intentionSectionTitle)
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                            
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    VStack(spacing: 26) {
+                        // Духовное намерение
+                        VStack(spacing: 8) {
+                            LuysSectionTitle(text: intentionSectionTitle, language: language)
+                                .padding(.horizontal, 6)
+                            FlowLayout(spacing: 8, lineSpacing: 0) {
                                 ForEach(CandleIntention.allCases) { intent in
-                                    Button {
-                                        triggerHaptic(.light)
+                                    LuysChip(title: intent.title(for: language), symbol: intent.icon, isSelected: selectedIntention == intent) {
                                         selectedIntention = intent
                                         customPrayer = intent.defaultPrayer(for: language)
-                                    } label: {
-                                        HStack(spacing: 8) {
-                                            Image(appSymbol: intent.icon, size: 13)
-                                                .font(.system(size: 13, weight: .semibold))
-                                            Text(intent.title(for: language))
-                                                .font(PaperFont.font(size: 12, weight: .semibold))
-                                                .lineLimit(1)
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 12)
-                                        .padding(.horizontal, 8)
-                                        .background(selectedIntention == intent ? Paper.gold.opacity(0.2) : Paper.fillMuted)
-                                        .foregroundColor(selectedIntention == intent ? Paper.gold : Paper.ink)
-                                        .cornerRadius(12)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 12)
-                                                .stroke(selectedIntention == intent ? Paper.gold : Paper.fillMuted, lineWidth: 1.2)
-                                        )
                                     }
-                                    .buttonStyle(ScaleButtonStyle())
                                 }
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
+                        .padding(.top, 10)
                         
-                        // 2. Имя близкого человека
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(nameSectionTitle)
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                            
-                            TextField(namePlaceholder, text: $personName)
-                                .font(PaperFont.font(size: 15))
+                        // Имя близкого человека
+                        VStack(spacing: 12) {
+                            LuysSectionTitle(text: nameSectionTitle, language: language)
+                                .padding(.horizontal, 6)
+                            TextField("", text: $personName, prompt: Text.fieldPrompt(namePlaceholder))
+                                .font(PaperFont.font(size: 16))
                                 .foregroundColor(Paper.ink)
-                                .padding(14)
-                                .background(Paper.fillSubtle)
-                                .cornerRadius(12)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Paper.hairline, lineWidth: 1)
-                                )
+                                .submitLabel(.done)
+                                .padding(16)
+                                .paperSheet(cornerRadius: 20)
                         }
-                        .padding(.horizontal, 20)
                         
-                        // 3. Выбор свечи
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(tierSectionTitle)
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                            
-                            VStack(spacing: 10) {
-                                // Бесплатная ежедневная свеча
+                        // Свеча: дар дня или на 24 часа с Premium
+                        VStack(spacing: 12) {
+                            LuysSectionTitle(text: tierSectionTitle, language: language)
+                                .padding(.horizontal, 6)
+                            VStack(spacing: 0) {
                                 if !candleManager.hasUsedDailyFreeCandle {
-                                    candleTierRow(tier: .freeDaily, badge: dailyFreeBadgeText)
+                                    candleTierRow(tier: .freeDaily)
+                                    LuysDivider(inset: 50)
                                 }
-                                // Молитвенная свеча на 24 часа: Premium
-                                candleTierRow(tier: .rewarded, badge: rewardedBadgeText)
+                                candleTierRow(tier: .rewarded)
                             }
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .paperSheet(cornerRadius: 20)
                         }
-                        .padding(.horizontal, 20)
                         
-                        // 4. Приватность: показывать ли начало молитвы без разблокировки
+                        // Приватность: показывать ли начало молитвы без разблокировки
                         CandleLockPrayerRow(language: language)
-                            .padding(.horizontal, 20)
+                            .paperSheet(cornerRadius: 20)
                         
-                        // 5. Кнопка совершения молитвы и возжжения
-                        VStack(spacing: 8) {
+                        // Кнопка совершения молитвы и возжжения
+                        VStack(spacing: 10) {
                             Button {
                                 // Молитва пишется на пергаменте; свеча зажигается кнопкой на листе.
                                 // Свеча сверх дара дня только с Premium: без него открываем подписку
@@ -484,50 +346,32 @@ struct LightCandleFormSheetView: View {
                                 triggerHaptic(.soft)
                                 isShowingWriter = true
                             } label: {
-                                HStack(spacing: 10) {
-                                    if candleManager.isPurchasing {
-                                        ProgressView()
-                                            .tint(Paper.onGold)
-                                        Text(loadingText)
-                                            .font(PaperFont.font(size: 15, weight: .semibold))
-                                            .foregroundColor(Paper.onGold)
-                                    } else {
-                                        Image(systemName: "pencil.and.outline")
-                                            .font(.system(size: 18, weight: .semibold))
-                                            .foregroundColor(Paper.onGold)
-                                        Text(continueToPrayerTitle)
-                                            .font(PaperFont.font(size: 16, weight: .semibold))
-                                            .foregroundColor(Paper.onGold)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(Paper.goldFill)
-                                .cornerRadius(16)
-                                .shadow(color: Paper.shadow, radius: 10, y: 4)
+                                LuysButtonLabel(
+                                    title: candleManager.isPurchasing ? loadingText : continueToPrayerTitle,
+                                    symbol: "pencil.and.outline",
+                                    isBusy: candleManager.isPurchasing
+                                )
                             }
+                            .buttonStyle(LuysButtonStyle())
                             .disabled(candleManager.isPurchasing)
-                            .buttonStyle(ScaleButtonStyle())
                             
                             // Сообщение об ошибке
                             if let error = candleManager.errorMessage {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(Paper.gold)
-                                    Text(error)
-                                        .font(PaperFont.font(size: 12, weight: .medium))
-                                        .foregroundColor(Paper.gold)
-                                        .multilineTextAlignment(.center)
-                                }
-                                .padding(.top, 4)
-                                .transition(.opacity)
+                                Text(error)
+                                    .font(PaperFont.font(size: 13.5))
+                                    .foregroundColor(Paper.cinnabar)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 
                 // Оверлей благословения при успешном зажжении
                 if isShowingSuccessAnimation {
@@ -589,15 +433,9 @@ struct LightCandleFormSheetView: View {
                 )
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
+                LuysCloseItem(language: language) {
+                    triggerHaptic(.light)
+                    dismiss()
                 }
             }
             .onAppear {
@@ -621,52 +459,42 @@ struct LightCandleFormSheetView: View {
         }
     }
     
-    @ViewBuilder
-    private func candleTierRow(tier: CandleTier, badge: String) -> some View {
-        Button {
+    private func candleTierRow(tier: CandleTier) -> some View {
+        let isSelected = selectedTier == tier
+        return Button {
             triggerHaptic(.light)
             selectedTier = tier
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: selectedTier == tier ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(selectedTier == tier ? Paper.gold : Paper.inkTertiary)
-                    .font(.system(size: 18, weight: .semibold))
+            HStack(spacing: 14) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20))
+                    .foregroundColor(isSelected ? Paper.gold : Paper.inkTertiary)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tier.title(for: language))
-                        .font(PaperFont.font(size: 14, weight: .semibold))
+                        .font(PaperFont.font(size: 16, weight: .medium))
                         .foregroundColor(Paper.ink)
-                    
-                    if tier == .rewarded && SubscriptionManager.shared.isPremium {
-                        Text(language == .armenian ? "PRO • 24 ԺԱՄ" : (language == .russian ? "PRO • 24 ЧАСА" : "PRO • 24 HOURS"))
-                            .font(PaperFont.font(size: 10, weight: .semibold).monospacedDigit())
-                            .foregroundColor(Paper.moss)
-                    } else {
-                        Text(badge)
-                            .font(PaperFont.font(size: 10, weight: .semibold).monospacedDigit())
-                            .foregroundColor(Paper.gold)
-                    }
+                    Text(tier == .rewarded ? rewardedCaption : dailyFreeCaption)
+                        .font(PaperFont.font(size: 13))
+                        .foregroundColor(Paper.inkSecondary)
                 }
-                
-                Spacer()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 
                 Text(tier.priceDisplay(for: language))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Paper.fillSubtle)
-                    .cornerRadius(8)
+                    .font(PaperFont.font(size: 14, weight: .semibold))
+                    .foregroundColor(Paper.gold)
+                    .fixedSize()
             }
-            .padding(14)
-            .background(selectedTier == tier ? Paper.gold.opacity(0.12) : Paper.fillMuted)
-            .cornerRadius(14)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(selectedTier == tier ? Paper.gold : Paper.fillMuted, lineWidth: 1.2)
-            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 62)
+            .background(isSelected ? Paper.goldFill.opacity(0.12) : Color.clear)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
     
     // Локализации формы
@@ -679,16 +507,16 @@ struct LightCandleFormSheetView: View {
     }
     private var intentionSectionTitle: String {
         switch language {
-        case .armenian: return "1. ԸՆՏՐԵՔ ԱՂՈԹՔԻ ՆՊԱՏԱԿԸ"
-        case .russian: return "1. ВЫБЕРИТЕ НАМЕРЕНИЕ МОЛИТВЫ"
-        case .english: return "1. SELECT PRAYER INTENTION"
+        case .armenian: return "Ընտրեք աղոթքի նպատակը"
+        case .russian: return "Выберите намерение молитвы"
+        case .english: return "Select prayer intention"
         }
     }
     private var nameSectionTitle: String {
         switch language {
-        case .armenian: return "2. ՀԱՐԱԶԱՏԻ ԱՆՈՒՆԸ (ԿԱՄ ԱՆՈՒՆՆԵՐԸ)"
-        case .russian: return "2. ИМЯ БЛИЗКОГО ЧЕЛОВЕКА (ИЛИ СЕМЬИ)"
-        case .english: return "2. NAME OF LOVED ONE (OR FAMILY)"
+        case .armenian: return "Հարազատի անունը (կամ անունները)"
+        case .russian: return "Имя близкого человека (или семьи)"
+        case .english: return "Name of loved one (or family)"
         }
     }
     /// Строка над молитвой на листе: намерение и, если есть, имя
@@ -757,10 +585,6 @@ struct LightCandleFormSheetView: View {
         }
     }
 
-    private var writeOnVellumTitle: String {
-        language == .armenian ? "Գրել մագաղաթի վրա" : (language == .russian ? "Написать на пергаменте" : "Write on vellum")
-    }
-
     private var namePlaceholder: String {
         switch language {
         case .armenian: return "Օրինակ՝ Աննա, Արամ, ընտանիք..."
@@ -770,31 +594,16 @@ struct LightCandleFormSheetView: View {
     }
     private var tierSectionTitle: String {
         switch language {
-        case .armenian: return "3. ԸՆՏՐԵՔ ՄՈՄԸ"
-        case .russian: return "3. ВЫБЕРИТЕ СВЕЧУ"
-        case .english: return "3. SELECT CANDLE"
+        case .armenian: return "Ընտրեք մոմը"
+        case .russian: return "Выберите свечу"
+        case .english: return "Select candle"
         }
     }
-    private var prayerSectionTitle: String {
-        switch language {
-        case .armenian: return "4. ԱՂՈԹՔԸ"
-        case .russian: return "4. СЛОВА МОЛИТВЫ"
-        case .english: return "4. PRAYER WORDS"
-        }
+    private var dailyFreeCaption: String {
+        language.pick(hy: "Օրվա պարգև, վառվում է 12 ժամ", ru: "Дар дня, горит 12 часов", en: "Daily gift, burns 12 hours")
     }
-    private var dailyFreeBadgeText: String {
-        switch language {
-        case .armenian: return "ՕՐՎԱ ՊԱՐԳԵՎ • 12 ԺԱՄ"
-        case .russian: return "ДАР ДНЯ • 12 ЧАСОВ"
-        case .english: return "DAILY GIFT • 12 HOURS"
-        }
-    }
-    private var rewardedBadgeText: String {
-        switch language {
-        case .armenian: return "PREMIUM • 24 ԺԱՄ"
-        case .russian: return "PREMIUM • 24 ЧАСА"
-        case .english: return "PREMIUM • 24 HOURS"
-        }
+    private var rewardedCaption: String {
+        language.pick(hy: "Վառվում է 24 ժամ", ru: "Горит 24 часа", en: "Burns 24 hours")
     }
     private var loadingText: String {
         switch language {
@@ -828,7 +637,7 @@ struct LightCandleFormSheetView: View {
     }
     private var successTitle: String {
         switch language {
-        case .armenian: return "Մոմը Վառվեց"
+        case .armenian: return "Մոմը վառվեց"
         case .russian: return "Свеча возжена"
         case .english: return "Candle is Lit"
         }
@@ -840,30 +649,6 @@ struct LightCandleFormSheetView: View {
         case .english: return "Your prayer is lifted to God. May the Lord bless and protect you and your loved ones!"
         }
     }
-    private var canonicalPrayerButtonTitle: String {
-        switch language {
-        case .armenian: return "Կանոնական"
-        case .russian: return "Каноническая"
-        case .english: return "Canonical"
-        }
-    }
-    
-    private var prayerPlaceholderText: String {
-        switch language {
-        case .armenian: return "Գրեք Ձեր սրտի աղոթքը, խնդրանքը կամ շնորհակալությունը..."
-        case .russian: return "Напишите здесь молитву, прошение или благодарность от всего сердца..."
-        case .english: return "Write your personal prayer, petition, or gratitude from the heart..."
-        }
-    }
-    
-    private var prayerHintText: String {
-        switch language {
-        case .armenian: return "Կարող եք ազատ խմբագրել կամ գրել սեփական աղոթքը"
-        case .russian: return "Вы можете написать свою молитву или отредактировать текст"
-        case .english: return "You can freely write or edit your own prayer"
-        }
-    }
-    
     private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         Haptics.impact(style)
     }
@@ -930,16 +715,29 @@ struct CandleDetailPrayerSheetView: View {
                         .padding(.top, 12)
                         .animation(.easeInOut(duration: isSimulatingMelting ? selectedDuration : 0.25), value: currentBurnProgress)
                         
-                        Text(candle.personName.isEmpty ? candle.intention.title(for: language) : candle.personName)
-                            .font(PaperFont.font(size: 22, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                        
-                        HStack(spacing: 6) {
-                            Image(appSymbol: candle.intention.icon, size: 13)
-                            Text(candle.intention.title(for: language))
+                        VStack(spacing: 6) {
+                            Text(candle.personName.isEmpty ? candle.intention.title(for: language) : candle.personName)
+                                .font(PaperFont.font(size: 26, weight: .semibold))
+                                .foregroundColor(Paper.ink)
+                                .multilineTextAlignment(.center)
+                                .accessibilityAddTraits(.isHeader)
+
+                            if !candle.personName.isEmpty {
+                                HStack(spacing: 6) {
+                                    Image(appSymbol: candle.intention.icon, size: 14)
+                                        .font(.system(size: 14))
+                                    Text(candle.intention.title(for: language))
+                                        .font(PaperFont.font(size: 15, weight: .medium))
+                                }
+                                .foregroundColor(Paper.gold)
+                            }
+
+                            Text(burningTimeRemainingText)
+                                .font(PaperFont.font(size: 14).monospacedDigit())
+                                .foregroundColor(Paper.inkSecondary)
+                                .multilineTextAlignment(.center)
                         }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.gold)
+                        .padding(.horizontal, 24)
                         
                         // Панель таяния свечи
                         if !isPrayerMode {
@@ -948,19 +746,16 @@ struct CandleDetailPrayerSheetView: View {
                         
                         if let prayer = shownPrayer {
                             Text(prayer)
-                                .font(PaperFont.font(size: isPrayerMode ? 18 : 15, weight: .medium))
+                                .font(PaperFont.font(size: isPrayerMode ? 18.5 : 17, weight: .medium))
                                 .foregroundColor(Paper.ink)
                                 .multilineTextAlignment(.center)
-                                .lineSpacing(6)
-                                .padding(18)
-                                .background(Paper.fillSubtle)
-                                .cornerRadius(16)
-                                .padding(.horizontal, 24)
+                                .lineSpacing(AIChatText.spacing(isPrayerMode ? 18.5 : 17, line: 1.5, language: language))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(20)
+                                .frame(maxWidth: .infinity)
+                                .paperSheet(cornerRadius: 20)
+                                .padding(.horizontal, 20)
                         }
-                        
-                        Text(burningTimeRemainingText)
-                            .font(PaperFont.font(size: 12, weight: .semibold).monospacedDigit())
-                            .foregroundColor(Paper.inkSecondary)
                         
                         if !isPrayerMode {
                             placementButtons
@@ -971,17 +766,9 @@ struct CandleDetailPrayerSheetView: View {
                             close()
                         } label: {
                             Text(language.pick(hy: "Ամէն", ru: "Аминь", en: "Amen"))
-                                .font(PaperFont.font(size: 16, weight: .semibold))
-                                .foregroundColor(Paper.onGold)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(
-                                    Paper.goldFill
-                                )
-                                .cornerRadius(14)
                         }
-                        .buttonStyle(ScaleButtonStyle())
-                        .padding(.horizontal, 24)
+                        .buttonStyle(LuysButtonStyle())
+                        .padding(.horizontal, 20)
                         .padding(.top, 6)
                         .padding(.bottom, 24)
                     }
@@ -989,189 +776,104 @@ struct CandleDetailPrayerSheetView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button { close() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                }
+                LuysCloseItem(language: language) { close() }
             }
         }
     }
     
     /// Панель таяния свечи
     private var meltingPanel: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Label(meltingTitleText, systemImage: "flame.circle.fill")
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.gold)
-                
+        VStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(meltingTitleText)
+                    .font(PaperFont.font(size: 15, weight: .medium))
+                    .foregroundColor(Paper.ink)
                 Spacer()
-                
                 let remainingPercent = Int(round((1.0 - currentBurnProgress) * 100))
                 Text("\(remainingPercent)% \(waxRemainingText)")
-                    .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundColor(Paper.ink)
+                    .font(PaperFont.font(size: 13.5).monospacedDigit())
+                    .foregroundColor(Paper.inkSecondary)
             }
             
             // Шкала расхода воска
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Paper.fillMuted)
-                        .frame(height: 5)
-                    
-                    Capsule()
-                        .fill(Paper.gold)
-                        .frame(width: max(5, geo.size.width * CGFloat(1.0 - currentBurnProgress)), height: 5)
-                }
-            }
-            .frame(height: 5)
+            LuysProgressBar(fraction: 1.0 - currentBurnProgress, height: 5)
             
-            // Кнопки управления анимацией таяния
+            // Посмотреть, как свеча тает: длительность и возврат к настоящему времени
             HStack(spacing: 8) {
                 Button {
                     startMeltingSimulation()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: isSimulatingMelting ? "sparkles" : "play.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(watchMeltingText)
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.ink)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Paper.gold.opacity(0.35))
-                    .cornerRadius(10)
+                    LuysButtonLabel(title: watchMeltingText, symbol: isSimulatingMelting ? "sparkles" : "play.fill")
                 }
+                .buttonStyle(LuysButtonStyle(kind: .secondary, isWide: false))
                 .disabled(isSimulatingMelting)
                 
+                Spacer(minLength: 0)
+
                 if previewBurnProgress != nil {
-                    Button {
-                        triggerHaptic(.light)
+                    LuysRoundButton(symbol: "arrow.counterclockwise", label: resetText) {
                         withAnimation(.easeInOut(duration: 0.3)) {
                             previewBurnProgress = nil
                             isSimulatingMelting = false
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text(resetText)
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.inkSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(Paper.fillSubtle)
-                        .cornerRadius(10)
                     }
                 }
                 
-                Spacer()
-                
-                // Меню выбора длительности: 3с, 4с, 8с
+                // Длительность: 3, 4 или 8 секунд
                 Menu {
-                    Button("3 \(secondsUnitText)") { selectedDuration = 3.0 }
-                    Button("4 \(secondsUnitText)") { selectedDuration = 4.0 }
-                    Button("8 \(secondsUnitText)") { selectedDuration = 8.0 }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 10))
-                        Text("\(Int(selectedDuration))\(secondsUnitText)")
-                            .font(PaperFont.font(size: 11, weight: .semibold).monospacedDigit())
+                    ForEach([3.0, 4.0, 8.0], id: \.self) { seconds in
+                        Button("\(Int(seconds)) \(secondsUnitText)") { selectedDuration = seconds }
                     }
-                    .foregroundColor(Paper.inkSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(Paper.fillSubtle)
-                    .cornerRadius(8)
+                } label: {
+                    LuysRoundIcon(symbol: "timer")
                 }
+                .accessibilityLabel(Text("\(Int(selectedDuration)) \(secondsUnitText)"))
             }
-            .padding(.top, 2)
         }
-        .padding(14)
-        .background(Paper.fillSubtle)
-        .cornerRadius(14)
-        .padding(.horizontal, 24)
+        .padding(16)
+        .paperSheet(cornerRadius: 20)
+        .padding(.horizontal, 20)
     }
 
     /// «Поставить на виджет» и «Показать в острове»
     @ViewBuilder
     private var placementButtons: some View {
-        // Кнопка: установить эту свечу на виджет Lock Screen и Home Screen
         let isCurrentWidgetCandle = candleManager.selectedWidgetCandleId == candle.id.uuidString
-        Button {
-            if isCurrentWidgetCandle {
-                candleManager.setSelectedWidgetCandle(id: nil) // Сброс в авторежим (последняя свеча)
-            } else {
-                candleManager.setSelectedWidgetCandle(id: candle.id.uuidString)
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isCurrentWidgetCandle ? "checkmark.circle.fill" : "apps.iphone")
-                    .font(.system(size: 15, weight: .semibold))
-                Text(isCurrentWidgetCandle
-                     ? (language == .armenian ? "✓ Ցուցադրվում է վիջեթում" : (language == .russian ? "✓ Выбрана для виджета" : "✓ Active on Widget"))
-                     : (language == .armenian ? "Տեղադրել վիջեթում" : (language == .russian ? "Поставить на виджет" : "Set for Widget")))
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-            }
-            .foregroundColor(isCurrentWidgetCandle ? Paper.gold : Paper.ink)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(
-                isCurrentWidgetCandle
-                    ? Paper.gold.opacity(0.25)
-                    : Paper.fillMuted
+        let canUseIsland = candle.isLit && (islandManager.isAvailable || islandManager.isShowing(candle))
+        VStack(spacing: 0) {
+            // Эта свеча на виджетах экрана блокировки и домашнего экрана. Без выбора виджет берёт последнюю свечу
+            LuysToggleRow(
+                symbol: "apps.iphone",
+                pigment: .lapis,
+                title: language.pick(hy: "Տեղադրել վիջեթում", ru: "Поставить на виджет", en: "Set for Widget"),
+                isOn: Binding(
+                    get: { isCurrentWidgetCandle },
+                    set: { candleManager.setSelectedWidgetCandle(id: $0 ? candle.id.uuidString : nil) }
+                )
             )
-            .cornerRadius(14)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(
-                        isCurrentWidgetCandle
-                            ? Paper.gold
-                            : Paper.fillMuted,
-                        lineWidth: 1.2
+            // Эта свеча в Dynamic Island и на экране блокировки
+            if canUseIsland {
+                LuysDivider(inset: 67)
+                LuysToggleRow(
+                    symbol: "flame",
+                    pigment: .garnet,
+                    title: language.pick(hy: "Ցուցադրել Dynamic Island-ում", ru: "Показать в острове", en: "Show in Dynamic Island"),
+                    isOn: Binding(
+                        get: { islandManager.isShowing(candle) },
+                        set: { isOn in
+                            Haptics.notify(.success)
+                            if isOn {
+                                islandManager.show(candle, language: language)
+                            } else {
+                                islandManager.hide()
+                            }
+                        }
                     )
-            )
-        }
-        .buttonStyle(ScaleButtonStyle())
-
-        // Кнопка: показать эту свечу в Dynamic Island и на экране блокировки
-        if candle.isLit && (islandManager.isAvailable || islandManager.isShowing(candle)) {
-            let isInIsland = islandManager.isShowing(candle)
-            Button {
-                Haptics.notify(.success)
-                if isInIsland {
-                    islandManager.hide()
-                } else {
-                    islandManager.show(candle, language: language)
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isInIsland ? "checkmark.circle.fill" : "flame")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text(isInIsland
-                         ? (language == .armenian ? "✓ Ցուցադրվում է Dynamic Island-ում" : (language == .russian ? "✓ Свеча в острове" : "✓ Showing in Dynamic Island"))
-                         : (language == .armenian ? "Ցուցադրել Dynamic Island-ում" : (language == .russian ? "Показать в острове" : "Show in Dynamic Island")))
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                }
-                .foregroundColor(isInIsland ? Paper.gold : Paper.ink)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(isInIsland ? Paper.gold.opacity(0.25) : Paper.fillMuted)
-                .cornerRadius(14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(isInIsland ? Paper.gold : Paper.fillMuted, lineWidth: 1.2)
                 )
             }
-            .buttonStyle(ScaleButtonStyle())
         }
+        .paperSheet(cornerRadius: 20)
+        .padding(.horizontal, 20)
     }
 
     /// Текст под свечой. По кнопке «Помолиться» он есть всегда: свой или молитва намерения

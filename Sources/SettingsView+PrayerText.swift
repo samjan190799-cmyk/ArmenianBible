@@ -5,9 +5,6 @@ import SwiftUI
 // как и выбор перевода Библии в настройках языка. Два пункта: «современный армянский» и «грабар» (PrayerHoursTexts.swift).
 struct PrayerTextRegisterCard: View {
     let language: AppLanguage
-    let accentColor: Color
-    let titleColor: Color
-    let cardColor: Color
 
     @ObservedObject private var settings = PrayerTextSettings.shared
 
@@ -22,37 +19,18 @@ struct PrayerTextRegisterCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "text.book.closed")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(accentColor)
-                Text("prayer_text_title".localized(for: language))
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(titleColor)
-            }
-
-            Text("prayer_text_desc".localized(for: language))
-                .font(PaperFont.font(size: 11.5))
-                .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(3)
-
+        LuysGroup(
+            title: "prayer_text_title".localized(for: language),
+            text: "prayer_text_desc".localized(for: language),
+            language: language,
+            isSheet: false
+        ) {
             Picker("prayer_text_title", selection: selection) {
                 ForEach(PrayerTextRegister.allCases) { option in
                     Text(option.title(for: language)).tag(option)
                 }
             }
             .pickerStyle(.segmented)
-            .tint(accentColor)
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(cardColor)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Paper.ink.opacity(0.08), lineWidth: 1)
-        )
     }
 }

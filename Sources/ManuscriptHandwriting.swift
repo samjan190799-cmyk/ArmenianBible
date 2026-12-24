@@ -60,37 +60,11 @@ enum ManuscriptWritingSpeed: Int, CaseIterable, Identifiable {
 // MARK: - Строка настроек: скорость письма в «Рукописи»
 struct ManuscriptSpeedSettingsRow: View {
     let language: AppLanguage
-    let primaryTextColor: Color
 
     @AppStorage(ManuscriptWritingSpeed.storageKey) private var speedRaw = ManuscriptWritingSpeed.defaultValue.rawValue
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Paper.gold.opacity(0.18))
-                        .frame(width: 34, height: 34)
-
-                    Image(systemName: "signature")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("manuscript_speed_title".localized(for: language))
-                        .font(PaperFont.font(size: 14, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-
-                    Text("manuscript_speed_desc".localized(for: language))
-                        .font(PaperFont.font(size: 11.5))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-            }
-
+        LuysSetting(title: "manuscript_speed_title".localized(for: language), text: "manuscript_speed_desc".localized(for: language)) {
             Picker("manuscript_speed_title".localized(for: language), selection: $speedRaw) {
                 ForEach(ManuscriptWritingSpeed.allCases) { speed in
                     Text(speed.title(for: language)).tag(speed.rawValue)

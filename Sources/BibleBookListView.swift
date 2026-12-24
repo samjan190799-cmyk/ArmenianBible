@@ -8,163 +8,57 @@ struct BibleBookListView: View {
     @State private var books: [BibleBook] = BibleDatabase.shared.getBooks()
     @State private var selectedTestament = 0 // 0 - Ветхий Завет, 1 - Новый Завет
     @State private var showingLibrarySheet = false
-    
-    @Environment(\.colorScheme) private var colorScheme
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
 
-    private var retryButtonText: String {
-        switch manager.appLanguage {
-        case .armenian: return "Կրկնել բեռնումը"
-        case .russian: return "Повторить загрузку"
-        case .english: return "Retry Loading"
-        }
-    }
-    
+    private var language: AppLanguage { manager.appLanguage }
+
     var body: some View {
-        VStack(spacing: 16) {
-            // Переключатель Заветов
-            Picker("Testament", selection: $selectedTestament) {
-                Text("testament_old".localized(for: manager.appLanguage)).tag(0)
-                Text("testament_new".localized(for: manager.appLanguage)).tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .tint(accentColor)
-            
-            // Список книг — оглавление на одном листе бумаги
-            ScrollView {
-                let filteredBooks = books.filter { selectedTestament == 0 ? !$0.isNewTestament : $0.isNewTestament }
-
-                LazyVStack(spacing: 0) {
-                    if filteredBooks.isEmpty {
-                        VStack(spacing: 12) {
-                            Spacer(minLength: 40)
-                            Image(systemName: "book.closed")
-                                .font(.system(size: 40))
-                                .foregroundColor(Paper.inkSecondary.opacity(0.4))
-                            Button {
-                                books = BibleDatabase.shared.getBooks()
-                            } label: {
-                                Text(retryButtonText)
-                                    .font(PaperFont.font(size: 14, weight: .semibold))
-                                    .foregroundColor(accentColor)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 8)
-                                    .background(accentColor.opacity(0.1))
-                                    .cornerRadius(8)
-                            }
-                            Spacer(minLength: 40)
+        ScrollView {
+            LazyVStack(spacing: 24) {
+                if books.isEmpty {
+                    emptyState
+                        .padding(.top, 60)
+                } else {
+                    VStack(spacing: 14) {
+                        if let last = lastReadPlace {
+                            continueRow(book: last.book, chapter: last.chapter)
                         }
-                    } else {
-                        ForEach(Array(filteredBooks.enumerated()), id: \.element.id) { index, book in
-                            let progress = manager.getBookProgress(bookId: book.id, totalChapters: book.chaptersCount)
-                            Button {
-                                // Открываем там, где остановились: глава и стих (если стих не сохранён, глава с начала).
-                                // Глава ограничена числом глав книги; если пришлось её поправить, стих от другой главы не берём.
-                                let rawChapter = manager.getBookLastReadChapter(bookId: book.id)
-                                let savedChapter = ReadingProgress.clampedChapter(rawChapter, chaptersCount: book.chaptersCount)
-                                let savedVerse = savedChapter == rawChapter ? manager.getBookLastReadVerse(bookId: book.id) : nil
-                                navigationPath.append(.reader(book: book, chapter: savedChapter, targetVerse: savedVerse))
-                            } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack(alignment: .center, spacing: 10) {
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(book.name)
-                                                .font(PaperFont.font(size: 18))
-                                                .foregroundColor(Paper.ink)
-
-                                            HStack(spacing: 6) {
-                                                Text("\(book.chaptersCount) \("chapters_count_label".localized(for: manager.appLanguage))")
-
-                                                if progress.readCount > 0 {
-                                                    Text("·")
-                                                    Text("\(progress.readCount)/\(book.chaptersCount)")
-                                                        .foregroundColor(progress.percent >= 1.0 ? Paper.gold : accentColor)
-                                                }
-                                            }
-                                            .font(PaperFont.font(size: 13))
-                                            .foregroundColor(Paper.inkSecondary)
-                                        }
-
-                                        Spacer()
-
-                                        if progress.percent >= 1.0 {
-                                            Image(systemName: "checkmark.seal")
-                                                .font(.system(size: 15, weight: .regular))
-                                                .foregroundColor(Paper.gold)
-                                        }
-
-                                        Text(book.shortName)
-                                            .font(PaperFont.font(size: 13))
-                                            .foregroundColor(Paper.inkTertiary)
-
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundColor(Paper.inkTertiary)
-                                    }
-
-                                    if progress.readCount > 0 && progress.percent < 1.0 {
-                                        GeometryReader { geo in
-                                            ZStack(alignment: .leading) {
-                                                Capsule()
-                                                    .fill(Paper.hairline)
-                                                    .frame(height: 2)
-
-                                                Capsule()
-                                                    .fill(Paper.accentFill)
-                                                    .frame(width: max(3, geo.size.width * CGFloat(min(progress.percent, 1.0))), height: 2)
-                                                    .animation(.spring(response: 0.45, dampingFraction: 0.8), value: progress.percent)
-                                            }
-                                        }
-                                        .frame(height: 2)
-                                    }
-                                }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 14)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(PaperRowButtonStyle())
-
-                            if index < filteredBooks.count - 1 {
-                                Rectangle()
-                                    .fill(Paper.hairline)
-                                    .frame(height: 1)
-                                    .padding(.leading, 18)
-                            }
-                        }
+                        LuysTabs<Int>(
+                            items: [
+                                .init(value: 0, title: "testament_old".localized(for: language)),
+                                .init(value: 1, title: "testament_new".localized(for: language))
+                            ],
+                            selection: $selectedTestament
+                        )
+                    }
+                    ForEach(BibleBookGroup.groups(isNewTestament: selectedTestament == 1)) { group in
+                        section(group)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .paperSheet(cornerRadius: 16)
-                .animation(.spring(response: 0.38, dampingFraction: 0.85), value: selectedTestament)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
-        .navigationTitle("tab_bible".localized(for: manager.appLanguage))
+        .navigationTitle("tab_bible".localized(for: language))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button {
                     showingLibrarySheet = true
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "books.vertical.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text(manager.appLanguage.displayName)
+                    HStack(spacing: 6) {
+                        Image(systemName: "books.vertical")
+                            .font(.system(size: 14, weight: .medium))
+                        Text(language.displayName)
                             .font(PaperFont.font(size: 14, weight: .semibold))
                     }
-                    .foregroundColor(accentColor)
+                    .foregroundColor(Paper.inkSecondary)
                 }
             }
         }
         .sheet(isPresented: $showingLibrarySheet) {
             BibleLibrarySheetView(isPresented: $showingLibrarySheet)
-                .presentationDetents([.height(460)])
+                .presentationDetents([.height(470)])
                 .presentationDragIndicator(.visible)
         }
         .onAppear {
@@ -177,5 +71,151 @@ struct BibleBookListView: View {
             books = BibleDatabase.shared.getBooks()
         }
     }
+
+    // MARK: Продолжить чтение
+
+    private var lastReadPlace: (book: BibleBook, chapter: Int)? {
+        guard let last = manager.readingProgress.lastLocation, let book = books.first(where: { $0.id == last.bookId }) else { return nil }
+        return (book, ReadingProgress.clampedChapter(last.chapter, chaptersCount: book.chaptersCount))
+    }
+
+    private func continueRow(book: BibleBook, chapter: Int) -> some View {
+        Button {
+            Haptics.impact(.light)
+            open(book)
+        } label: {
+            LuysRow(
+                title: "\(book.name) \(chapter)",
+                caption: language.pick(hy: "Շարունակել ընթերցումը", ru: "Продолжить чтение", en: "Continue reading"),
+                titleSize: 18
+            ) {
+                LuysIconNiche(symbol: "book", pigment: LuysPigment(bookId: book.id), width: 44)
+            }
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
+        .paperSheet(cornerRadius: 20)
+    }
+
+    // MARK: Книги
+
+    /// Часть Библии: золотая надпись и лист с книгами
+    private func section(_ group: BibleBookGroup) -> some View {
+        let groupBooks = books.filter { group.bookIds.contains($0.id) }
+        return VStack(spacing: 10) {
+            LuysSectionTitle(text: group.title(for: language), language: language)
+                .padding(.horizontal, 6)
+            VStack(spacing: 0) {
+                ForEach(groupBooks) { book in
+                    row(book)
+                    if book.id != groupBooks.last?.id {
+                        LuysDivider(inset: 65)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .paperSheet(cornerRadius: 20)
+        }
+    }
+
+    private func row(_ book: BibleBook) -> some View {
+        let progress = manager.getBookProgress(bookId: book.id, totalChapters: book.chaptersCount)
+        let isFinished = progress.percent >= 1
+        return Button {
+            open(book)
+        } label: {
+            VStack(spacing: 0) {
+                LuysRow(title: book.name, caption: caption(of: book, readCount: progress.readCount)) {
+                    LuysNiche(pigment: LuysPigment(bookId: book.id), width: 36) {
+                        Text(String(book.name.prefix(1)))
+                            .font(PaperFont.font(size: 17, weight: .semibold))
+                    }
+                } trailing: {
+                    if isFinished {
+                        Image(systemName: "checkmark.seal")
+                            .font(.system(size: 17))
+                            .foregroundColor(Paper.gold)
+                    } else {
+                        LuysChevron()
+                    }
+                }
+                if progress.readCount > 0 && !isFinished {
+                    LuysProgressBar(fraction: progress.percent, height: 3)
+                        .padding(.leading, 65)
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 10)
+                }
+            }
+        }
+        .buttonStyle(PaperRowButtonStyle())
+    }
+
+    private func caption(of book: BibleBook, readCount: Int) -> String {
+        let chapters = LuysCount.chapters(book.chaptersCount, language)
+        guard readCount > 0 else { return chapters }
+        let read = language.pick(hy: "կարդացված է", ru: "прочитано", en: "read")
+        return "\(chapters) · \(read) \(readCount)"
+    }
+
+    /// Открываем там, где остановились: глава и стих (если стих не сохранён, глава с начала).
+    /// Глава ограничена числом глав книги; если пришлось её поправить, стих от другой главы не берём.
+    private func open(_ book: BibleBook) {
+        let rawChapter = manager.getBookLastReadChapter(bookId: book.id)
+        let savedChapter = ReadingProgress.clampedChapter(rawChapter, chaptersCount: book.chaptersCount)
+        let savedVerse = savedChapter == rawChapter ? manager.getBookLastReadVerse(bookId: book.id) : nil
+        navigationPath.append(.reader(book: book, chapter: savedChapter, targetVerse: savedVerse))
+    }
+
+    // MARK: Книги не загрузились
+
+    private var emptyState: some View {
+        LuysEmptyState(
+            symbol: "book.closed",
+            title: language.pick(hy: "Գրքերը չբեռնվեցին", ru: "Книги не загрузились", en: "The books did not load"),
+            language: language
+        ) {
+            Button {
+                books = BibleDatabase.shared.getBooks()
+            } label: {
+                LuysButtonLabel(
+                    title: language.pick(hy: "Կրկնել բեռնումը", ru: "Повторить загрузку", en: "Retry Loading"),
+                    symbol: "arrow.clockwise"
+                )
+            }
+            .buttonStyle(LuysButtonStyle(isWide: false))
+            .padding(.top, 18)
+        }
+    }
 }
 
+// MARK: - Части Библии
+
+/// Книги, которые в оглавлении стоят под одной надписью
+struct BibleBookGroup: Identifiable {
+    let bookIds: ClosedRange<Int>
+    private let hy: String
+    private let ru: String
+    private let en: String
+
+    var id: Int { bookIds.lowerBound }
+
+    func title(for language: AppLanguage) -> String {
+        language.pick(hy: hy, ru: ru, en: en)
+    }
+
+    static func groups(isNewTestament: Bool) -> [BibleBookGroup] {
+        isNewTestament ? newTestament : oldTestament
+    }
+
+    private static let oldTestament = [
+        BibleBookGroup(bookIds: 1...5, hy: "Մովսեսի հնգամատյան", ru: "Пятикнижие Моисея", en: "Books of Moses"),
+        BibleBookGroup(bookIds: 6...17, hy: "Պատմական գրքեր", ru: "Исторические книги", en: "Historical books"),
+        BibleBookGroup(bookIds: 18...22, hy: "Իմաստության գրքեր", ru: "Книги мудрости", en: "Books of wisdom"),
+        BibleBookGroup(bookIds: 23...39, hy: "Մարգարեական գրքեր", ru: "Книги пророков", en: "Books of the prophets")
+    ]
+
+    private static let newTestament = [
+        BibleBookGroup(bookIds: 40...44, hy: "Ավետարաններ և Գործք առաքելոց", ru: "Евангелия и Деяния", en: "Gospels and Acts"),
+        BibleBookGroup(bookIds: 45...58, hy: "Պողոսի թղթերը", ru: "Послания Павла", en: "Letters of Paul"),
+        BibleBookGroup(bookIds: 59...66, hy: "Ընդհանրական թղթեր և Հայտնություն", ru: "Соборные послания и Откровение", en: "General letters and Revelation")
+    ]
+}

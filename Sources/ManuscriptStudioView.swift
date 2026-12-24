@@ -347,15 +347,11 @@ struct ManuscriptStudioView: View {
 
     // MARK: Шапка
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 2) {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Self.parchmentInk)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                ManuscriptBarIcon(symbol: "xmark")
             }
             .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
 
@@ -365,11 +361,7 @@ struct ManuscriptStudioView: View {
                 ManuscriptStats.track("ms_surface_sheet")
                 isShowingSurfaces = true
             } label: {
-                Image(systemName: "paintpalette")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Self.parchmentInk)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                ManuscriptBarIcon(symbol: "paintpalette")
             }
             .accessibilityLabel(Text(language.pick(hy: "Էջի հիմք", ru: "Основа листа", en: "Page surface")))
 
@@ -380,9 +372,10 @@ struct ManuscriptStudioView: View {
                     .font(PaperFont.font(size: 17, weight: .semibold))
                     .foregroundColor(Self.parchmentInk)
                 Text(isEndless ? currentPage.reference : "\(currentPage.reference) · \(currentIndex + 1)/\(pages.count)")
-                    .font(PaperFont.font(size: 11))
-                    .foregroundColor(Self.parchmentInk.opacity(0.55))
+                    .font(PaperFont.font(size: 12.5))
+                    .foregroundColor(Self.parchmentInk.opacity(0.6))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             Spacer()
@@ -392,11 +385,7 @@ struct ManuscriptStudioView: View {
                 ManuscriptStats.track("ms_pen_sheet")
                 isShowingPens = true
             } label: {
-                Image(systemName: "pencil.and.outline")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Self.parchmentInk)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                ManuscriptBarIcon(symbol: "pencil.and.outline")
             }
             .accessibilityLabel(Text(language.pick(hy: "Գրիչ", ru: "Перо", en: "Pen")))
 
@@ -406,26 +395,21 @@ struct ManuscriptStudioView: View {
                 isShowingLibrary = true
             } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "books.vertical")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Self.parchmentInk)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Color.white.opacity(0.08)))
+                    ManuscriptBarIcon(symbol: "books.vertical")
                     if !library.pages.isEmpty {
                         Text("\(library.pages.count)")
-                            .font(PaperFont.font(size: 9, weight: .semibold))
+                            .font(PaperFont.font(size: 10.5, weight: .semibold))
                             .foregroundColor(Self.backdrop)
                             .padding(.horizontal, 4)
-                            .frame(minWidth: 15, minHeight: 15)
+                            .frame(minWidth: 17, minHeight: 17)
                             .background(Capsule().fill(Paper.gold))
-                            .offset(x: 3, y: -2)
                     }
                 }
             }
             .accessibilityLabel(Text(language.pick(hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran")))
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, 13)
+        .padding(.top, 5)
     }
 
     private var motionHint: String {
@@ -461,6 +445,7 @@ struct ManuscriptStudioView: View {
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.white.opacity(isSelected ? 0.12 : 0.05)))
                     .overlay(Capsule().strokeBorder(isSelected ? Paper.gold.opacity(0.8) : Color.white.opacity(0.08), lineWidth: 1))
+                    .winterDust(cornerRadius: 16)
                 }
                 .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
             }
@@ -527,6 +512,7 @@ struct ManuscriptStudioView: View {
             .padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .winterDust(cornerRadius: 14)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
     }
@@ -758,6 +744,7 @@ struct ManuscriptStudioView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Capsule().fill(Self.parchmentInk))
+            .winterDust(cornerRadius: 17)
             .shadow(color: Color.black.opacity(0.35), radius: 8, y: 3)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
@@ -893,6 +880,22 @@ extension ManuscriptPage {
     }
 }
 
+/// Значок в шапке тёмных экранов рукописи: круг прежний, 38 pt, а место под палец 44
+struct ManuscriptBarIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .regular))
+            .foregroundColor(ManuscriptPalette.color(0xF2E8CF))
+            .frame(width: 38, height: 38)
+            .background(Circle().fill(Color.white.opacity(0.08)))
+            .winterCap()
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
 // MARK: - «Матенадаран»: тома кодекса, листы по порядку книги
 struct ManuscriptLibraryView: View {
     @ObservedObject private var library = ManuscriptLibrary.shared
@@ -957,15 +960,7 @@ struct ManuscriptLibraryView: View {
             .navigationTitle(ManuscriptText.pick(language, hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                }
+                LuysCloseItem(language: language) { dismiss() }
             }
             .sheet(item: $shareItem) { item in
                 ActivityView(activityItems: [item.image])
@@ -1027,19 +1022,12 @@ struct ManuscriptLibraryView: View {
                 dismiss()
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "pencil.and.outline")
-                    .font(.system(size: 15, weight: .semibold))
-                Text(ManuscriptText.pick(language, hy: "Գրել առաջին էջը", ru: "Написать первый лист", en: "Write the first page"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-            }
-            .foregroundColor(Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Paper.accentFill)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            LuysButtonLabel(
+                title: ManuscriptText.pick(language, hy: "Գրել առաջին էջը", ru: "Написать первый лист", en: "Write the first page"),
+                symbol: "pencil.and.outline"
+            )
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(LuysButtonStyle())
     }
 
     private var headerTitle: String {
@@ -1086,7 +1074,7 @@ struct ManuscriptLibraryView: View {
                         .font(PaperFont.font(size: 15, weight: .semibold))
                         .foregroundColor(Paper.ink)
                     Text(count)
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 13))
                         .foregroundColor(Paper.inkSecondary)
                 }
                 Spacer()
@@ -1121,12 +1109,15 @@ struct ManuscriptLibraryView: View {
                     ProgressView()
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16))
                         .foregroundColor(Paper.gold)
                 }
             }
-            .frame(width: 36, height: 36)
-            .background(Circle().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 1))
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(SanctuaryPalette.surface))
+            .overlay(Circle().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterCap()
+            .contentShape(Circle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.9))
         .accessibilityLabel(Text(label))
@@ -1246,18 +1237,18 @@ struct ManuscriptLibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .shadow(color: Paper.shadow, radius: 8, x: 0, y: 4)
             Text(page.reference)
-                .font(PaperFont.font(size: 12, weight: .semibold))
+                .font(PaperFont.font(size: 13.5, weight: .semibold))
                 .foregroundColor(Paper.ink)
                 .lineLimit(1)
             if let note = page.note {
                 Text(note)
-                    .font(PaperFont.font(size: 11))
+                    .font(PaperFont.font(size: 12.5))
                     .foregroundColor(Paper.inkSecondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             } else {
                 Text(page.createdAt, style: .date)
-                    .font(PaperFont.font(size: 11))
+                    .font(PaperFont.font(size: 12.5))
                     .foregroundColor(Paper.inkTertiary)
             }
         }
@@ -1303,7 +1294,6 @@ struct ManuscriptBannerCardView: View {
 
     @ObservedObject private var library = ManuscriptLibrary.shared
     @State private var samplePage: ManuscriptPage?
-    @Environment(\.colorScheme) private var colorScheme
     /// Читаются, чтобы карточка обновлялась, когда в мастерской дописан лист (серия считается в ManuscriptRitual)
     @AppStorage(ManuscriptRitual.lastDayKey) private var lastWrittenDay = ""
     @AppStorage(ManuscriptRitual.streakKey) private var storedStreak = 0
@@ -1371,152 +1361,38 @@ struct ManuscriptBannerCardView: View {
         ManuscriptText.pick(language, hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran")
     }
 
-    @Environment(\.homeTileMode) private var tileMode
+    /// Листов ещё нет: «новое». Дальше сколько собрано до переплёта
+    private var badge: HomeCardBadge {
+        if library.pages.isEmpty {
+            return HomeCardBadge(text: ManuscriptText.pick(language, hy: "ՆՈՐ", ru: "НОВОЕ", en: "NEW"))
+        }
+        return HomeCardBadge(text: "\(library.volumeProgress)/\(ManuscriptLibrary.codexSize)", color: Paper.inkSecondary)
+    }
+
+    /// Новый лист: случайный стих на пергаменте, не стих дня
+    private var plus: HomeCardPlus? {
+        guard !library.pages.isEmpty else { return nil }
+        return HomeCardPlus(
+            accessibilityLabel: ManuscriptText.pick(language, hy: "Նոր էջ", ru: "Новый лист", en: "New page"),
+            action: onNewLeaf
+        )
+    }
 
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    /// Миниатюра первого листа на плитке: та же, что в списке, но 52 pt
-    private var tileIcon: some View {
-        let inner: CGFloat = 44
-        return ZStack {
-            if colorScheme == .light {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(HomeTileParchment.ground)
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
-                    .frame(width: 52, height: 52)
-            } else {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(ManuscriptPalette.color(0x15100B))
-                    .frame(width: 52, height: 52)
-            }
-            if let page = thumbnailPage {
-                ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
-                    .scaleEffect(inner / ManuscriptGeometry.size.height)
-                    .frame(width: ManuscriptGeometry.size.width * inner / ManuscriptGeometry.size.height, height: inner)
-                    .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
-            }
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: {
-            if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
-        }) {
-            HomeTileFace(
-                icon: AnyView(tileIcon),
-                eyebrow: eyebrowText,
-                title: titleText,
-                subtitle: subtitle,
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: Paper.inkSecondary
-            )
-        }
-        .onAppear {
-            if samplePage == nil {
-                samplePage = ManuscriptPool.curatedPages(language: language, excluding: [], count: 1).first
-            }
-        }
-    }
-
-    private var listBody: some View {
-        HStack(spacing: 10) {
-            Button {
+        HomeSectionCard(
+            art: .manuscript(thumbnailPage),
+            eyebrow: eyebrowText,
+            title: titleText,
+            subtitle: subtitle,
+            status: library.pages.isEmpty ? nil : subtitle,
+            badge: badge,
+            showsBadgeOnTile: false,
+            note: ritualLine,
+            plus: plus,
+            onOpen: {
                 if library.pages.isEmpty { onNewLeaf() } else { onOpenCodex() }
-            } label: {
-                HStack(spacing: 14) {
-                    ZStack {
-                        if colorScheme == .light {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(HomeTileParchment.ground)
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HomeTileParchment.border, lineWidth: 1))
-                                .frame(width: 68, height: 68)
-                        } else {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(ManuscriptPalette.color(0x15100B))
-                                .frame(width: 68, height: 68)
-                        }
-                        if let page = thumbnailPage {
-                            ManuscriptPageView(page: page, sheen: CGPoint(x: 0.25, y: -0.2))
-                                .scaleEffect(60 / ManuscriptGeometry.size.height)
-                                .frame(width: ManuscriptGeometry.size.width * 60 / ManuscriptGeometry.size.height, height: 60)
-                                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.22 : 0.5), radius: 3, x: 0, y: 2)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(eyebrowText)
-                                .font(PaperFont.font(size: 10, weight: .semibold))
-                                .foregroundColor(Paper.cinnabar)
-                                .tracking(1.2)
-                            if library.pages.isEmpty {
-                                Text(ManuscriptText.pick(language, hy: "ՆՈՐ", ru: "НОВОЕ", en: "NEW"))
-                                    .font(PaperFont.font(size: 8, weight: .semibold))
-                                    .foregroundColor(Paper.gold)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                            } else {
-                                Text("\(library.volumeProgress)/\(ManuscriptLibrary.codexSize)")
-                                    .font(PaperFont.font(size: 8, weight: .semibold))
-                                    .foregroundColor(Paper.inkSecondary)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 0.8))
-                            }
-                        }
-                        Text(titleText)
-                            .font(PaperFont.font(size: 17, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text(subtitle)
-                            .font(PaperFont.font(size: 12))
-                            .foregroundColor(Paper.inkSecondary)
-                            .lineLimit(2)
-                        if let ritual = ritualLine {
-                            Text(ritual)
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
-
-            if library.pages.isEmpty {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            } else {
-                // Новый лист: случайный стих на пергаменте, не стих дня
-                Button {
-                    onNewLeaf()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 1))
-                }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.9))
-                .accessibilityLabel(Text(ManuscriptText.pick(language, hy: "Նոր էջ", ru: "Новый лист", en: "New page")))
-            }
-        }
-        .padding(14)
-        .paperSheet(cornerRadius: 18)
-        .padding(.horizontal, 20)
+        )
         .onAppear {
             if samplePage == nil {
                 samplePage = ManuscriptPool.curatedPages(language: language, excluding: [], count: 1).first

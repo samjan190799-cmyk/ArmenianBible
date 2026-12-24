@@ -4,7 +4,6 @@ import SwiftUI
 struct ScriptureReadingsListView: View {
     let readingText: String
     let language: AppLanguage
-    let primaryTextColor: Color
     let onOpen: (ScriptureReference) -> Void
 
     private var references: [ScriptureReference] {
@@ -12,7 +11,7 @@ struct ScriptureReadingsListView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(references.enumerated()), id: \.offset) { _, reference in
                 if reference.canOpen {
                     Button {
@@ -20,7 +19,7 @@ struct ScriptureReadingsListView: View {
                     } label: {
                         referenceRow(reference, opensInReader: true)
                     }
-                    .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
+                    .buttonStyle(PaperRowButtonStyle())
                 } else {
                     referenceRow(reference, opensInReader: false)
                 }
@@ -29,20 +28,24 @@ struct ScriptureReadingsListView: View {
     }
 
     private func referenceRow(_ reference: ScriptureReference, opensInReader: Bool) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 11) {
+            Image(systemName: "book")
+                .font(.system(size: 14))
+                .foregroundColor(Paper.gold)
+                .frame(width: 20)
+                .accessibilityHidden(true)
             Text(reference.displayText(for: language))
-                .font(PaperFont.font(size: 14, weight: .medium))
-                .foregroundColor(primaryTextColor)
+                .font(PaperFont.font(size: 16, weight: .medium))
+                .foregroundColor(Paper.ink)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if opensInReader {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
+                LuysChevron()
             }
         }
         .padding(.vertical, 6)
-        .frame(minHeight: opensInReader ? 44 : nil)
+        .frame(minHeight: opensInReader ? 44 : 34)
         .contentShape(Rectangle())
     }
 }
@@ -52,7 +55,6 @@ struct ScriptureReadingsListView: View {
 /// постный день, праздник или и то и другое. Для спорных дней и обычных дней панели нет.
 struct ChurchTodayPanelView: View {
     let language: AppLanguage
-    let primaryTextColor: Color
     let onOpenReading: (ScriptureReference) -> Void
 
     private var dateText: String {
@@ -68,77 +70,61 @@ struct ChurchTodayPanelView: View {
         let readingText = feast?.scriptureReading ?? ""
 
         if fast != nil || feast != nil {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
-                    Text("church_today_panel_title".localized(for: language))
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundColor(Paper.gold)
-                    Spacer()
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    LuysSectionTitle(text: "church_today_panel_title".localized(for: language), language: language)
                     Text(dateText)
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 14))
                         .foregroundColor(Paper.inkSecondary)
                 }
 
-                if let fast = fast {
-                    HStack(spacing: 8) {
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 14))
-                            .foregroundColor(Paper.plum)
-                        Text(fast.kind.title(for: language))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                            .multilineTextAlignment(.leading)
-                    }
+                if let feast {
+                    headline(feast.title(for: language), symbol: feast.type.icon, pigment: .garnet)
                 }
-
-                if let feast = feast {
-                    HStack(spacing: 8) {
-                        Image(appSymbol: feast.type.icon, size: 14)
-                            .font(.system(size: 14))
-                            .foregroundColor(feast.type.color)
-                        Text(feast.title(for: language))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                            .multilineTextAlignment(.leading)
-                    }
+                if let fast {
+                    headline(fast.kind.title(for: language), symbol: "flame.fill", pigment: .plum)
                 }
 
                 if !readingText.isEmpty {
+                    LuysDivider()
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "book.pages.fill")
-                                .font(.system(size: 12))
-                                .foregroundColor(Paper.moss)
-                            Text("scripture_readings_title".localized(for: language))
-                                .font(PaperFont.font(size: 12, weight: .semibold))
-                                .foregroundColor(Paper.moss)
-                        }
-                        ScriptureReadingsListView(
-                            readingText: readingText,
-                            language: language,
-                            primaryTextColor: primaryTextColor,
-                            onOpen: onOpenReading
-                        )
+                        Text("scripture_readings_title".localized(for: language))
+                            .font(PaperFont.font(size: 14, weight: .medium))
+                            .foregroundColor(Paper.inkSecondary)
+                        ScriptureReadingsListView(readingText: readingText, language: language, onOpen: onOpenReading)
                     }
                 }
 
                 if fast != nil {
-                    Text("church_fast_disclaimer".localized(for: language))
-                        .font(PaperFont.font(size: 11))
-                        .foregroundColor(Paper.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    note("church_fast_disclaimer")
                 }
                 if !readingText.isEmpty {
-                    Text("church_readings_disclaimer".localized(for: language))
-                        .font(PaperFont.font(size: 11))
-                        .foregroundColor(Paper.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    note("church_readings_disclaimer")
                 }
             }
-            .padding(14)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .paperSheet(cornerRadius: 18)
+            .paperSheet(cornerRadius: 20)
         }
+    }
+
+    private func headline(_ title: String, symbol: String, pigment: LuysPigment) -> some View {
+        HStack(spacing: 13) {
+            LuysIconNiche(symbol: symbol, pigment: pigment)
+            Text(title)
+                .font(PaperFont.font(size: 18, weight: .semibold))
+                .foregroundColor(Paper.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func note(_ key: String) -> some View {
+        Text(key.localized(for: language))
+            .font(PaperFont.font(size: 12.5))
+            .foregroundColor(Paper.inkSecondary)
+            .lineSpacing(AIChatText.spacing(12.5, line: 1.4, language: language))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

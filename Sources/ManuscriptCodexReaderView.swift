@@ -142,8 +142,8 @@ struct ManuscriptCodexReaderView: View {
                     .font(PaperFont.font(size: 17, weight: .semibold))
                     .foregroundColor(Self.parchmentInk)
                 Text("\(currentIndex + 1)/\(pages.count) · \(currentPage.reference)")
-                    .font(PaperFont.font(size: 11))
-                    .foregroundColor(Self.parchmentInk.opacity(0.55))
+                    .font(PaperFont.font(size: 12.5))
+                    .foregroundColor(Self.parchmentInk.opacity(0.6))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -154,17 +154,13 @@ struct ManuscriptCodexReaderView: View {
                 sharePage()
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, 13)
+        .padding(.top, 5)
     }
 
     private func circleButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(Self.parchmentInk)
-                .frame(width: 38, height: 38)
-                .background(Circle().fill(Color.white.opacity(0.08)))
+            ManuscriptBarIcon(symbol: icon)
         }
         .accessibilityLabel(Text(label))
     }

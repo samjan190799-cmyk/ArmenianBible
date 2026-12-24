@@ -7,7 +7,7 @@ import Foundation
 /// Автоматические события (`tree_task`, `tree_perfect_day`, `app_open`) выбором человека не считаются.
 enum HabitLog {
     enum Habit: String, CaseIterable {
-        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, baptism, noah, assistant, calendar, recap, faith
+        case reading, narek, consolation, prayerHours, plan, puzzle, quiz, tree, candle, manuscript, map, nativity, baptism, noah, jonah, david, assistant, calendar, recap, faith
     }
 
     private static let storageKey = "luys_habits_v1"
@@ -32,6 +32,8 @@ enum HabitLog {
         case "nativity": return .nativity
         case "baptism": return .baptism
         case "noah": return .noah
+        case "jonah": return .jonah
+        case "david": return .david
         case "ai_question": return .assistant
         case "recap_opened": return .recap
         case "faith_basics_opened": return .faith
@@ -94,16 +96,19 @@ enum HabitLog {
 }
 
 // MARK: - Подсказка в шапке Главной
+/// Куда ведёт подсказка или ячейка полосы «Сегодня»
 enum HomeHintTarget: Equatable {
     case reading(bookId: Int, chapter: Int, verse: Int?)
-    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, baptism, noah, assistant, recap, faithBasics
+    case bible, narek, prayerHours, readingPlans, puzzle, quiz, tree, candle, calendar, consolation, manuscript, map, nativity, baptism, noah, jonah, david, assistant, recap, faithBasics
     /// Экран подписки
     case premium
+    /// Новогодняя записка (WinterNote.swift)
+    case newYearNote
 
-    /// Какой раздел открывает подсказка; у предложения подписки раздела нет
+    /// Какой раздел открывает подсказка; у предложения подписки и у новогодней записки раздела нет
     var section: HabitLog.Habit? {
         switch self {
-        case .premium: return nil
+        case .premium, .newYearNote: return nil
         case .reading, .bible: return .reading
         case .narek: return .narek
         case .prayerHours: return .prayerHours
@@ -119,6 +124,8 @@ enum HomeHintTarget: Equatable {
         case .nativity: return .nativity
         case .baptism: return .baptism
         case .noah: return .noah
+        case .jonah: return .jonah
+        case .david: return .david
         case .assistant: return .assistant
         case .recap: return .recap
         case .faithBasics: return .faith
@@ -139,7 +146,8 @@ struct HomeHint: Identifiable, Equatable {
 // MARK: - Подбор подсказок
 /// Своё — то, что ждёт человека сегодня или чем он пользуется (не больше трёх, важное первым), и в каждом круге
 /// раздел, где он ещё не был. Если своего меньше трёх, новыми разделами круг добирается до трёх.
-/// Без подписки в каждом круге ещё и предложение Luys Premium.
+/// Без подписки в каждом круге ещё и предложение Luys Premium. В новогодние дни круг открывает поздравление.
+/// Чтение, молитва часа и календарь сюда не входят: они всегда видны на полосе «Сегодня» (HomeTodayStrip.swift).
 @MainActor
 enum HomeHintEngine {
     static let maxOwnHints = 3
@@ -148,6 +156,11 @@ enum HomeHintEngine {
 
     static func hints(language: AppLanguage, now: Date = Date()) -> [HomeHint] {
         var round = sectionHints(language: language, now: now)
+        // Поздравление и подсказка в один и тот же раздел рядом не нужны
+        if let greeting = WinterSeason.greeting(language: language, now: now) {
+            round.removeAll { $0.target == greeting.target }
+            round.insert(greeting, at: 0)
+        }
         // Подписку вторым: первой остаётся самая нужная человеку подсказка
         if let offer = premiumHint(language: language) {
             round.insert(offer, at: min(1, round.count))
@@ -159,10 +172,9 @@ enum HomeHintEngine {
         let subscription = SubscriptionManager.shared
         guard !subscription.isPremium else { return nil }
         if let days = subscription.yearlyTrialDays {
-            let period = PaywallView.daysText(days, language: language)
             return HomeHint(
                 id: "premium", symbol: "gift.fill", caption: "Luys Premium",
-                title: language.pick(hy: "\(period) անվճար", ru: "\(period) бесплатно", en: "\(period) free"),
+                title: PaywallView.freeDaysText(days, language: language),
                 target: .premium
             )
         }
@@ -225,41 +237,6 @@ enum HomeHintEngine {
                 caption: language.pick(hy: "Այսօրվա ընթերցումը", ru: "Чтение на сегодня", en: "Today's reading"),
                 title: day.target.title(for: language),
                 target: .readingPlans
-            ))
-        }
-
-        // Праздник сегодня
-        if let feast = ChurchCalendarService.shared.todayFeast(from: now) {
-            add(65, nil, HomeHint(
-                id: "feast", symbol: "calendar",
-                caption: language.pick(hy: "Այսօր տոն է", ru: "Сегодня праздник", en: "Feast today"),
-                title: feast.title(for: language),
-                target: .calendar
-            ))
-        }
-
-        // Место, где остановились в Библии
-        if let last = BibleManager.shared.readingProgress.lastLocation,
-           let book = ScriptureReferenceParser.book(id: last.bookId) {
-            let name = language.pick(hy: book.nameHy, ru: book.nameRu, en: book.nameEn)
-            add(50, .reading, HomeHint(
-                id: "reading", symbol: "book",
-                caption: language.pick(hy: "Շարունակել ընթերցումը", ru: "Продолжить чтение", en: "Continue reading"),
-                title: "\(name) \(last.chapter)",
-                target: .reading(bookId: last.bookId, chapter: last.chapter, verse: last.verse)
-            ))
-        }
-
-        // Молитва этого часа открыта и ещё не прочитана
-        let prayers = PrayerHoursStore.shared
-        prayers.refresh()
-        let hour = PrayerHour.current(at: now)
-        if prayers.isOpen(hour, at: now), !prayers.doneToday.contains(hour) {
-            add(used(.prayerHours) ? 45 : 30, .prayerHours, HomeHint(
-                id: "prayer_\(hour.rawValue)", symbol: "hands.sparkles",
-                caption: language.pick(hy: "Աղոթքի ժամն է", ru: "Время молитвы", en: "Time to pray"),
-                title: hour.title(for: language),
-                target: .prayerHours
             ))
         }
 
@@ -377,9 +354,10 @@ enum HomeHintEngine {
             add("star", language.pick(hy: "Քրիստոսի ծնունդը", ru: "Рождество Христово", en: "The Nativity"), .nativity)
             add("drop", language.pick(hy: "Տիրոջ մկրտությունը", ru: "Крещение Господне", en: "The Baptism of the Lord"), .baptism)
         }
-        add("hands.sparkles", language.pick(hy: "Աղոթք ժամերով", ru: "Молитвы по часам", en: "Prayers by the hour"), .prayerHours)
         add("text.book.closed", language.pick(hy: "Հավատքի հիմունքներ", ru: "Основы веры", en: "Basics of Faith"), .faithBasics)
         add("sailboat", language.pick(hy: "Նոյյան տապանը", ru: "Ноев ковчег", en: "Noah's Ark"), .noah)
+        add("water.waves", language.pick(hy: "Հովնան և կետը", ru: "Иона и кит", en: "Jonah and the Whale"), .jonah)
+        add("shield", language.pick(hy: "Դավիթ և Գողիաթ", ru: "Давид и Голиаф", en: "David and Goliath"), .david)
         add("puzzlepiece.extension", language.pick(hy: "Հավաքեք համարը", ru: "Соберите стих", en: "Verse puzzle"), .puzzle)
         add("heart.text.square", language.pick(hy: "Նարեկը մխիթարում է", ru: "Нарек утешает", en: "Narek Consoles"), .consolation)
         add("headphones", language.pick(hy: "Լսեք Նարեկացի", ru: "Послушайте Нарекаци", en: "Listen to Narekatsi"), .narek)
@@ -389,9 +367,7 @@ enum HomeHintEngine {
         add("questionmark.circle", "quiz_title".localized(for: language), .quiz)
         add("book.closed", language.pick(hy: "Իմ Մատենադարանը", ru: "Мой Матенадаран", en: "My Matenadaran"), .manuscript)
         add("calendar.badge.clock", "reading_plans_title".localized(for: language), .readingPlans)
-        add("calendar", "church_calendar_title".localized(for: language), .calendar)
         add("sparkles", language.pick(hy: "Հարցրեք օգնականին", ru: "Спросите помощника", en: "Ask the assistant"), .assistant)
-        add("book", language.pick(hy: "Բացեք Աստվածաշունչը", ru: "Откройте Библию", en: "Open the Bible"), .bible)
         add("chart.bar", language.pick(hy: "Իմ ճանապարհը Luys-ի հետ", ru: "Мой путь с Luys", en: "My journey with Luys"), .recap)
         return result
     }
@@ -414,6 +390,8 @@ enum HomeHintEngine {
         case .nativity: return defaults.object(forKey: "nativity_offer_last") != nil
         case .baptism: return defaults.object(forKey: "baptism_offer_last") != nil
         case .noah: return defaults.object(forKey: "noah_offer_last") != nil
+        case .jonah: return defaults.object(forKey: "jonah_offer_last") != nil
+        case .david: return defaults.object(forKey: "david_offer_last") != nil
         case .faith: return FaithBasicsStore.shared.readCount > 0
         case .map, .calendar, .recap: return false
         }

@@ -1,85 +1,96 @@
 import SwiftUI
 
+// MARK: - Вид плана
+extension ReadingPlan {
+    /// Краска ниши: Евангелия синие, как арки Нового Завета в чтении
+    var pigment: LuysPigment {
+        switch category {
+        case .gospels: return .lapis
+        case .psalms: return .garnet
+        case .wisdom: return .amber
+        case .epistles: return .plum
+        }
+    }
+
+    var symbol: String {
+        switch category {
+        case .gospels: return "cross"
+        case .psalms: return "music.note"
+        case .wisdom: return "lightbulb"
+        case .epistles: return "envelope"
+        }
+    }
+
+    /// «30 дней»
+    func length(for language: AppLanguage) -> String {
+        "\(daysCount) " + "days_suffix".localized(for: language)
+    }
+}
+
 // MARK: - Главный экран Планов Чтения Библии
 struct ReadingPlansCatalogView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var planManager = ReadingPlanManager.shared
     @ObservedObject private var bibleManager = BibleManager.shared
-    
-    @State private var selectedCategory: PlanCategory? = nil
+
     @State private var selectedPlanForDetail: ReadingPlan? = nil
     @State private var isShowingPomegranateSanctuary: Bool = false
-    
+
     private var language: AppLanguage {
         bibleManager.appLanguage
     }
-    
-    private var primaryTextColor: Color {
-        Paper.ink
+
+    /// Планы, кроме того, который человек читает сейчас: он стоит выше отдельно
+    private var otherPlans: [ReadingPlan] {
+        ReadingPlan.allPlans.filter { $0.id != planManager.activePlan?.id }
     }
-    
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    
-    private var cardBorderColor: Color {
-        Paper.fillMuted
-    }
-    
-    var filteredPlans: [ReadingPlan] {
-        if let cat = selectedCategory {
-            return ReadingPlan.allPlans.filter { $0.category == cat }
-        }
-        return ReadingPlan.allPlans
-    }
-    
+
     var body: some View {
         NavigationStack {
             ZStack {
                 PaperBackground()
-                
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        // 1. Плашка со стриком (серией дней)
-                        streakHeaderView
-                        
-                        // 2. Активный план (если выбран)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 26) {
+                        LuysScreenHeader(
+                            art: .readingPlan,
+                            title: "reading_plans_title".localized(for: language),
+                            language: language
+                        )
+
                         if let activePlan = planManager.activePlan {
                             activePlanCard(activePlan)
                         }
-                        
-                        // 3. Категории планов
-                        categoryFilterView
-                        
-                        // 4. Список планов
-                        VStack(spacing: 14) {
-                            ForEach(filteredPlans) { plan in
-                                planRowCard(plan)
+
+                        LuysGroup(language: language) {
+                            streakRow
+                        }
+
+                        LuysGroup(
+                            title: planManager.activePlan == nil ? nil : language.pick(hy: "Այլ ծրագրեր", ru: "Другие планы", en: "Other plans"),
+                            language: language
+                        ) {
+                            ForEach(otherPlans) { plan in
+                                planRow(plan)
+                                if plan.id != otherPlans.last?.id {
+                                    LuysDivider(inset: 67)
+                                }
                             }
                         }
-                        .animation(.spring(response: 0.35, dampingFraction: 0.82), value: selectedCategory)
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: 680)
+                    .padding(.top, 4)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
             }
-            .navigationTitle("reading_plans_title".localized(for: language))
             .onAppear { Funnel.track("feature_used", ["feature": "plans_opened"]) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("close_button".localized(for: language)) {
-                        Haptics.impact(.light)
-                        dismiss()
-                    }
-                    .foregroundColor(primaryTextColor)
+                LuysCloseItem(language: language) {
+                    Haptics.impact(.light)
+                    dismiss()
                 }
             }
             .sheet(item: $selectedPlanForDetail) { plan in
@@ -93,292 +104,135 @@ struct ReadingPlansCatalogView: View {
             }
         }
     }
-    
-    // MARK: - Плашка Стрика и Древа Веры (Дни подряд)
-    private var streakHeaderView: some View {
-        Button {
+
+    // MARK: - Дни подряд: ведут к Гранатовому древу, которое от них растёт
+    private var streakRow: some View {
+        let isActive = planManager.currentStreak > 0
+        return Button {
             bibleManager.triggerHapticImpact(.medium)
             isShowingPomegranateSanctuary = true
         } label: {
-            HStack(spacing: 16) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Paper.cinnabar, Paper.gold],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 52, height: 52)
-                        .shadow(color: Paper.shadow, radius: 8, y: 3)
-                    
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundColor(Paper.onAccent)
-                }
-                
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text("\(planManager.currentStreak)")
-                            .font(PaperFont.font(size: 22, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                        
-                        Text("streak_days_suffix".localized(for: language))
-                            .font(PaperFont.font(size: 16, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
+            LuysRow(
+                title: "\(planManager.currentStreak) " + "streak_days_suffix".localized(for: language),
+                caption: isActive
+                    ? "streak_active_message".localized(for: language)
+                    : "streak_start_message".localized(for: language)
+            ) {
+                LuysIconNiche(symbol: "flame", pigment: .garnet)
+            } trailing: {
+                HStack(spacing: 10) {
+                    if planManager.bestStreak > 0 {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text("\(planManager.bestStreak)")
+                                .font(PaperFont.font(size: 16, weight: .semibold).monospacedDigit())
+                                .foregroundColor(Paper.ink)
+                            Text("streak_record_label".localized(for: language))
+                                .font(PaperFont.font(size: 12.5))
+                                .foregroundColor(Paper.inkSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    
-                    Text(planManager.currentStreak > 0 ?
-                         "streak_active_message".localized(for: language) :
-                         "streak_start_message".localized(for: language))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(Paper.inkSecondary)
+                    LuysChevron()
                 }
-                
-                Spacer()
-                
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("streak_record_label".localized(for: language))
-                        .font(PaperFont.font(size: 11, weight: .medium))
-                        .foregroundColor(Paper.inkSecondary)
-                    
-                    HStack(spacing: 4) {
-                        Image(systemName: "trophy.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Paper.gold)
-                        Text("\(planManager.bestStreak)")
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Paper.fillSubtle)
-                .cornerRadius(10)
-                
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary.opacity(0.6))
             }
-            .padding(16)
-            .paperField(cornerRadius: 18)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
     }
-    
-    // MARK: - Карточка Активного Плана
+
+    // MARK: - Карточка активного плана
     private func activePlanCard(_ plan: ReadingPlan) -> some View {
-        let completed = planManager.completedDaysCount(for: plan.id)
-        let total = plan.daysCount
-        let progress = planManager.progress(for: plan.id)
         let nextDay = planManager.nextIncompleteDay(for: plan.id)
-        
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("active_plan_header".localized(for: language))
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.moss)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Paper.moss.opacity(0.12))
-                    .cornerRadius(6)
-                
-                Spacer()
-                
-                Text("\(completed)/\(total)")
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary)
-            }
-            
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(plan.gradient)
-                        .frame(width: 44, height: 44)
-                    
-                    Image(appSymbol: plan.icon, size: 20)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(Paper.onPigment)
-                }
-                
-                VStack(alignment: .leading, spacing: 2) {
+        let isFinished = planManager.completedDaysCount(for: plan.id) >= plan.daysCount
+        return VStack(spacing: 16) {
+            HStack(spacing: 14) {
+                LuysIconNiche(symbol: plan.symbol, pigment: plan.pigment, width: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("active_plan_header".localized(for: language))
+                        .font(PaperFont.font(size: 13))
+                        .foregroundColor(Paper.gold)
                     Text(plan.title(for: language))
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    
-                    if let day = nextDay {
+                        .font(PaperFont.font(size: 18, weight: .semibold))
+                        .foregroundColor(Paper.ink)
+                    if let day = nextDay, !isFinished {
                         Text("\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))")
-                            .font(PaperFont.font(size: 13))
+                            .font(PaperFont.font(size: 14.5))
                             .foregroundColor(Paper.inkSecondary)
                     }
                 }
-                
-                Spacer()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            
-            // Прогресс-бар
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Paper.fillSubtle)
-                        .frame(height: 8)
-                    
-                    Capsule()
-                        .fill(plan.gradient)
-                        .frame(width: max(8, geo.size.width * CGFloat(progress)), height: 8)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.75), value: progress)
-                }
-            }
-            .frame(height: 8)
-            
-            // Кнопки управления
-            HStack(spacing: 10) {
-                if let day = nextDay {
-                    Button {
+
+            PlanProgress(plan: plan)
+
+            VStack(spacing: 4) {
+                if let day = nextDay, !isFinished {
+                    Button("read_today_button".localized(for: language)) {
                         dismiss()
                         planManager.openReadingInBible(target: day.target)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "book.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                            Text("read_today_button".localized(for: language))
-                                .font(PaperFont.font(size: 13, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.onPigment)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(plan.gradient)
-                        .cornerRadius(10)
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    .buttonStyle(LuysButtonStyle())
                 }
-                
+
                 Button {
                     Haptics.impact(.light)
                     selectedPlanForDetail = plan
                 } label: {
                     Text("view_plan_button".localized(for: language))
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Paper.fillSubtle)
-                        .cornerRadius(10)
+                        .font(PaperFont.font(size: 15.5, weight: .semibold))
+                        .foregroundColor(Paper.gold)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
-        .padding(16)
-        .background(cardBackgroundColor)
-        .cornerRadius(18)
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(plan.gradientColors.first.map { Color(hex: $0).opacity(0.3) } ?? cardBorderColor, lineWidth: 1.5)
-        )
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+        .paperSheet(cornerRadius: 22)
     }
-    
-    // MARK: - Фильтр Категорий
-    private var categoryFilterView: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                categoryPill(title: "all_categories".localized(for: language), isSelected: selectedCategory == nil) {
-                    selectedCategory = nil
-                }
-                
-                ForEach(PlanCategory.allCases) { cat in
-                    categoryPill(title: cat.localizedName(for: language), isSelected: selectedCategory == cat) {
-                        selectedCategory = cat
-                    }
-                }
-            }
-            .animation(.spring(response: 0.32, dampingFraction: 0.75), value: selectedCategory)
-        }
-    }
-    
-    private func categoryPill(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: {
-            Haptics.impact(.light)
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                action()
-            }
-        }) {
-            Text(title)
-                .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .medium))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(isSelected ? primaryTextColor : (Paper.fillMuted))
-                .foregroundColor(isSelected ? (colorScheme == .dark ? .black : .white) : primaryTextColor)
-                .scaleEffect(isSelected ? 1.04 : 1.0)
-                .cornerRadius(20)
-        }
-        .buttonStyle(ScaleButtonStyle())
-    }
-    
-    // MARK: - Карточка Плана в Списке
-    private func planRowCard(_ plan: ReadingPlan) -> some View {
-        let isCurrent = planManager.activePlanId == plan.id
+
+    // MARK: - Строка плана
+    private func planRow(_ plan: ReadingPlan) -> some View {
         let completed = planManager.completedDaysCount(for: plan.id)
-        
         return Button {
             Haptics.impact(.light)
             selectedPlanForDetail = plan
         } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(plan.gradient)
-                        .frame(width: 50, height: 50)
-                    
-                    Image(appSymbol: plan.icon, size: 22)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(Paper.onPigment)
+            LuysRow(title: plan.title(for: language), caption: plan.desc(for: language)) {
+                LuysIconNiche(symbol: plan.symbol, pigment: plan.pigment)
+            } trailing: {
+                HStack(spacing: 8) {
+                    Text(completed > 0 ? "\(completed) / \(plan.daysCount)" : "\(plan.daysCount)")
+                        .font(PaperFont.font(size: 14, weight: .medium).monospacedDigit())
+                        .foregroundColor(completed > 0 ? Paper.gold : Paper.inkSecondary)
+                        .accessibilityLabel(Text(plan.length(for: language)))
+                    LuysChevron()
                 }
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(plan.title(for: language))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                        
-                        Spacer()
-                        
-                        Text("\(plan.daysCount) \("days_suffix".localized(for: language))")
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    
-                    Text(plan.desc(for: language))
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.inkSecondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    
-                    if completed > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(Paper.moss)
-                            Text("\(completed)/\(plan.daysCount) \("completed_label".localized(for: language))")
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.moss)
-                        }
-                        .padding(.top, 2)
-                    }
-                }
-                
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Paper.inkSecondary.opacity(0.5))
             }
-            .padding(14)
-            .background(cardBackgroundColor)
-            .cornerRadius(16)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(isCurrent ? Paper.moss.opacity(0.4) : cardBorderColor, lineWidth: isCurrent ? 1.5 : 1)
-            )
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
+    }
+}
+
+// MARK: - Сколько дней прочитано
+private struct PlanProgress: View {
+    let plan: ReadingPlan
+
+    @ObservedObject private var planManager = ReadingPlanManager.shared
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LuysProgressBar(fraction: planManager.progress(for: plan.id), height: 5)
+                .animation(PaperMotion.animation(PaperMotion.appear), value: planManager.progress(for: plan.id))
+            Text("\(planManager.completedDaysCount(for: plan.id)) / \(plan.daysCount)")
+                .font(PaperFont.font(size: 14, weight: .medium).monospacedDigit())
+                .foregroundColor(Paper.inkSecondary)
+                .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -386,260 +240,190 @@ struct ReadingPlansCatalogView: View {
 struct ReadingPlanDetailView: View {
     let plan: ReadingPlan
     let onOpenReading: (PlanReadingTarget) -> Void
-    
+
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var planManager = ReadingPlanManager.shared
     @ObservedObject private var bibleManager = BibleManager.shared
-    
+
     private var language: AppLanguage {
         bibleManager.appLanguage
     }
-    
-    private var primaryTextColor: Color {
-        Paper.ink
-    }
-    
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    
-    private var cardBorderColor: Color {
-        Paper.fillMuted
-    }
-    
-    var isCurrentPlan: Bool {
+
+    private var isCurrentPlan: Bool {
         planManager.activePlanId == plan.id
     }
-    
-    var completedCount: Int {
-        planManager.completedDaysCount(for: plan.id)
+
+    private var isAllCompleted: Bool {
+        planManager.completedDaysCount(for: plan.id) >= plan.daysCount
     }
-    
-    var isAllCompleted: Bool {
-        completedCount >= plan.daysCount
+
+    /// Первый непрочитанный день; когда прочитаны все, выделять нечего
+    private var nextDay: ReadingPlanDay? {
+        isAllCompleted ? nil : planManager.nextIncompleteDay(for: plan.id)
     }
-    
+
     var body: some View {
         NavigationStack {
             ZStack {
                 PaperBackground()
-                
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        // 1. Шапка плана
-                        headerView
-                        
-                        // 2. Кнопка «Сделать активным» / «Отказаться»
-                        actionButton
-                        
-                        // 3. Список всех дней
-                        daysListView
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
+                        VStack(spacing: 14) {
+                            LuysIconNiche(symbol: plan.symbol, pigment: plan.pigment, width: 92)
+                            LuysScreenTitle(
+                                title: plan.title(for: language),
+                                subtitle: plan.desc(for: language),
+                                language: language
+                            )
+                        }
+
+                        PlanProgress(plan: plan)
+                            .padding(.horizontal, 6)
+
+                        days
+
+                        if isCurrentPlan {
+                            stopButton
+                        }
                     }
-                    .padding(20)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 20)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    bottomBar
                 }
             }
-            .navigationTitle(plan.title(for: language))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("close_button".localized(for: language)) {
-                        dismiss()
-                    }
-                    .foregroundColor(primaryTextColor)
+                LuysCloseItem(language: language) {
+                    dismiss()
                 }
             }
         }
     }
-    
-    // MARK: - Шапка плана
-    private var headerView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(plan.gradient)
-                        .frame(width: 58, height: 58)
-                    
-                    Image(appSymbol: plan.icon, size: 26)
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundColor(Paper.onPigment)
-                }
-                
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(plan.title(for: language))
-                        .font(PaperFont.font(size: 18, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    
-                    Text("\(plan.daysCount) \("days_suffix".localized(for: language)) • \(plan.category.localizedName(for: language))")
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.inkSecondary)
-                }
-                
-                Spacer()
-            }
-            
-            Text(plan.desc(for: language))
-                .font(PaperFont.font(size: 14))
-                .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(4)
-            
-            // Прогресс
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("progress_label".localized(for: language))
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                        .foregroundColor(Paper.inkSecondary)
-                    
-                    Spacer()
-                    
-                    Text("\(completedCount) / \(plan.daysCount) (\(Int(planManager.progress(for: plan.id) * 100))%)")
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                }
-                
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Paper.fillSubtle)
-                            .frame(height: 8)
-                        
-                        Capsule()
-                            .fill(plan.gradient)
-                            .frame(width: max(8, geo.size.width * CGFloat(planManager.progress(for: plan.id))), height: 8)
-                            .animation(.spring(response: 0.45, dampingFraction: 0.75), value: planManager.progress(for: plan.id))
+
+    // MARK: - Главная кнопка: начать план или читать дальше
+    @ViewBuilder
+    private var bottomBar: some View {
+        if !isCurrentPlan {
+            LuysBottomBar {
+                Button("start_plan_button".localized(for: language)) {
+                    Haptics.impact(.soft)
+                    withAnimation(PaperMotion.animation(PaperMotion.appear)) {
+                        planManager.startPlan(id: plan.id)
                     }
                 }
-                .frame(height: 8)
+                .buttonStyle(LuysButtonStyle())
             }
-            .padding(.top, 4)
+        } else if let day = nextDay {
+            LuysBottomBar {
+                Button("\("read_button".localized(for: language)): \(day.title(for: language))") {
+                    open(day)
+                }
+                .buttonStyle(LuysButtonStyle())
+            }
         }
-        .padding(18)
-        .paperField(cornerRadius: 18)
     }
-    
-    // MARK: - Кнопка выбора активного плана
-    private var actionButton: some View {
+
+    private var stopButton: some View {
         Button {
             Haptics.impact(.soft)
-            
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                if isCurrentPlan {
-                    planManager.stopActivePlan()
-                } else {
-                    planManager.startPlan(id: plan.id)
-                }
+            withAnimation(PaperMotion.animation(PaperMotion.appear)) {
+                planManager.stopActivePlan()
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isCurrentPlan ? "xmark.circle" : "checkmark.circle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                
-                Text(isCurrentPlan ?
-                     "abandon_plan_button".localized(for: language) :
-                     "start_plan_button".localized(for: language))
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-            }
-            .foregroundColor(isCurrentPlan ? Paper.cinnabar : .white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                isCurrentPlan ?
-                    Paper.cinnabar.opacity(0.12) :
-                    Paper.moss
-            )
-            .cornerRadius(12)
+            Text("abandon_plan_button".localized(for: language))
+                .font(PaperFont.font(size: 15.5, weight: .medium))
+                .foregroundColor(Paper.cinnabar)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(.plain)
     }
-    
-    // MARK: - Список Дней
-    private var daysListView: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("reading_schedule_header".localized(for: language))
-                .font(PaperFont.font(size: 15, weight: .semibold))
-                .foregroundColor(primaryTextColor)
-                .padding(.horizontal, 4)
-            
-            ForEach(plan.days) { day in
-                let isDone = planManager.isDayCompleted(planId: plan.id, dayNumber: day.dayNumber)
-                
-                HStack(spacing: 12) {
-                    // Чекбокс отметки дня с пружинящей микро-анимацией
-                    Button {
-                        Haptics.impact(.soft)
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                            planManager.toggleDayCompletion(planId: plan.id, dayNumber: day.dayNumber)
-                        }
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .fill(isDone ? Paper.moss : (Paper.fillMuted))
-                                .frame(width: 32, height: 32)
-                                .scaleEffect(isDone ? 1.05 : 1.0)
-                            
-                            if isDone {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(Paper.onAccent)
-                                    .transition(.scale.combined(with: .opacity))
-                            } else {
-                                Text("\(day.dayNumber)")
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.inkSecondary)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
+
+    private func open(_ day: ReadingPlanDay) {
+        dismiss()
+        onOpenReading(day.target)
+    }
+
+    // MARK: - Дни
+    private var days: some View {
+        LuysGroup(
+            title: "reading_schedule_header".localized(for: language),
+            note: plan.length(for: language),
+            language: language
+        ) {
+            LazyVStack(spacing: 0) {
+                ForEach(plan.days) { day in
+                    dayRow(day)
+                    if day.dayNumber != plan.days.last?.dayNumber {
+                        LuysDivider(inset: 73)
                     }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    // Описание дня
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\("day_label".localized(for: language)) \(day.dayNumber): \(day.title(for: language))")
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(isDone ? Paper.inkSecondary : primaryTextColor)
-                            .strikethrough(isDone, color: .secondary)
-                        
-                        Text(day.desc(for: language))
-                            .font(PaperFont.font(size: 12))
-                            .foregroundColor(Paper.inkSecondary)
-                            .lineLimit(1)
-                    }
-                    
-                    Spacer()
-                    
-                    // Кнопка Читать
-                    Button {
-                        dismiss()
-                        onOpenReading(day.target)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("read_button".localized(for: language))
-                                .font(PaperFont.font(size: 12, weight: .semibold))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.lapis)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Paper.lapis.opacity(0.1))
-                        .cornerRadius(8)
-                    }
-                    .buttonStyle(ScaleButtonStyle())
                 }
-                .padding(12)
-                .background(cardBackgroundColor)
-                .cornerRadius(14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(isDone ? Paper.moss.opacity(0.3) : cardBorderColor, lineWidth: 1)
-                )
-                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDone)
             }
+        }
+    }
+
+    /// Арка слева отмечает день прочитанным, строка справа открывает главу
+    private func dayRow(_ day: ReadingPlanDay) -> some View {
+        let isDone = planManager.isDayCompleted(planId: plan.id, dayNumber: day.dayNumber)
+        let isNext = isCurrentPlan && day.dayNumber == nextDay?.dayNumber
+        return HStack(spacing: 0) {
+            Button {
+                Haptics.impact(.soft)
+                withAnimation(PaperMotion.animation(PaperMotion.press)) {
+                    planManager.toggleDayCompletion(planId: plan.id, dayNumber: day.dayNumber)
+                }
+            } label: {
+                LuysNumberArch(
+                    text: "\(day.dayNumber)",
+                    look: isDone ? .done(plan.pigment) : (isNext ? .current : .empty),
+                    width: 42
+                )
+                .winterCap()
+                .padding(.leading, 16)
+                .padding(.trailing, 14)
+                .frame(minHeight: 66)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
+            .accessibilityLabel(Text("\("day_label".localized(for: language)) \(day.dayNumber)"))
+            .accessibilityAddTraits(isDone ? .isSelected : [])
+
+            Button {
+                open(day)
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(day.title(for: language))
+                            .font(PaperFont.font(size: 16, weight: .medium))
+                            .foregroundColor(isDone ? Paper.inkSecondary : Paper.ink)
+                        Text(day.desc(for: language))
+                            .font(PaperFont.font(size: 13.5))
+                            .foregroundColor(Paper.inkSecondary)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if isDone {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Paper.gold)
+                    } else {
+                        LuysChevron()
+                    }
+                }
+                .padding(.trailing, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: 66)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PaperRowButtonStyle())
         }
     }
 }

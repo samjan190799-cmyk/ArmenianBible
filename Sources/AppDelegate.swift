@@ -14,6 +14,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         // Замок Face ID стоит в своём окне поверх листов и алертов (AppLockWindow.swift)
         AppLockWindow.shared.start()
+        // Новогодняя записка после полуночи на 1 января встаёт первой, под замком (WinterNoteWindow.swift)
+        WinterNoteWindow.shared.start()
+        // Снег в новогодние дни: на всех экранах сразу (WinterSky.swift)
+        WinterWeather.shared.start()
         return true
     }
 

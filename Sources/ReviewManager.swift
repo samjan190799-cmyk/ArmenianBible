@@ -102,20 +102,14 @@ public final class ReviewManager: ObservableObject {
 // MARK: - Премиальное Модальное Окно Оценки (Review Prompt Sheet)
 public struct ReviewPromptSheetView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var manager = BibleManager.shared
     
     @State private var selectedStars: Int = 5
-    @State private var isPulsing: Bool = false
     
     public init() {}
     
     private var language: AppLanguage {
         manager.appLanguage
-    }
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
     }
     
     private var titleText: String {
@@ -154,110 +148,75 @@ public struct ReviewPromptSheetView: View {
     }
     
     public var body: some View {
-        ZStack {
-            // Мягкий фон с поддержкой тем
-            PaperBackground()
-            
-            VStack(spacing: 24) {
-                // Верхний декоративный индикатор
-                Capsule()
-                    .fill(Paper.inkSecondary.opacity(0.2))
-                    .frame(width: 36, height: 5)
-                    .padding(.top, 10)
-                
-                Spacer()
-                
-                // Иконка приложения с золотым сиянием
-                ZStack {
-                    Circle()
-                        .fill(Paper.gold.opacity(0.15))
-                        .frame(width: 96, height: 96)
-                        .scaleEffect(isPulsing ? 1.08 : 1.0)
-                        .animation(.easeInOut(duration: 2.0).loops(autoreverses: true), value: isPulsing)
-                    
-                    Image(systemName: "star.circle.fill")
-                        .font(.system(size: 64, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                }
+        VStack(spacing: 0) {
+            Spacer(minLength: 16)
+
+            LuysIconNiche(symbol: "star", pigment: .lapis, width: 76)
+
+            Text(titleText)
+                .font(PaperFont.font(size: 26, weight: .semibold))
+                .foregroundColor(Paper.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16)
+
+            Text(subtitleText)
+                .font(PaperFont.font(size: 15.5))
+                .foregroundColor(Paper.inkSecondary)
+                .lineSpacing(AIChatText.spacing(15.5, line: 1.4, language: language))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
-                
-                // Заголовок и пояснение
-                VStack(spacing: 8) {
-                    Text(titleText)
-                        .font(PaperFont.font(size: 24, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.center)
-                    
-                    Text(subtitleText)
-                        .font(PaperFont.font(size: 14))
-                        .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                        .padding(.horizontal, 16)
-                }
-                
-                // Интерактивный ряд из 5 золотых звёзд
-                HStack(spacing: 12) {
-                    ForEach(1...5, id: \.self) { star in
-                        Button {
+
+            HStack(spacing: 6) {
+                ForEach(1...5, id: \.self) { star in
+                    Button {
+                        Haptics.impact(.light)
+                        withAnimation(PaperMotion.animation(PaperMotion.press)) {
                             selectedStars = star
-                            let g = UIImpactFeedbackGenerator(style: .medium)
-                            g.prepare(); g.impactOccurred()
-                        } label: {
-                            Image(systemName: star <= selectedStars ? "star.fill" : "star")
-                                .font(.system(size: 32, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .scaleEffect(star == selectedStars ? 1.15 : 1.0)
-                                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: selectedStars)
                         }
-                    }
-                }
-                .padding(.vertical, 8)
-                
-                Spacer()
-                
-                // Кнопки действия
-                VStack(spacing: 12) {
-                    Button {
-                        let g = UINotificationFeedbackGenerator()
-                        g.prepare(); g.notificationOccurred(.success)
-                        ReviewManager.shared.openAppStoreReviewDirectly()
-                        dismiss()
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                            Text(rateButtonText)
-                                .font(PaperFont.font(size: 16, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.onGold)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Paper.goldFill)
-                        .cornerRadius(16)
-                        .shadow(color: Paper.shadow, radius: 10, y: 5)
+                        Image(systemName: star <= selectedStars ? "star.fill" : "star")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundColor(star <= selectedStars ? Paper.goldFill : Paper.inkTertiary)
+                            .frame(width: 46, height: 46)
+                            .contentShape(Rectangle())
                     }
-                    
-                    Button {
-                        let g = UIImpactFeedbackGenerator(style: .light)
-                        g.prepare(); g.impactOccurred()
-                        ReviewManager.shared.dismissLater()
-                        dismiss()
-                    } label: {
-                        Text(laterButtonText)
-                            .font(PaperFont.font(size: 14, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                            .padding(.vertical, 8)
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("\(star)"))
+                    .accessibilityAddTraits(star == selectedStars ? .isSelected : [])
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
             }
+            .padding(.top, 16)
+
+            Spacer(minLength: 16)
+
+            Button(rateButtonText) {
+                Haptics.notify(.success)
+                ReviewManager.shared.openAppStoreReviewDirectly()
+                dismiss()
+            }
+            .buttonStyle(LuysButtonStyle())
+
+            Button {
+                Haptics.impact(.light)
+                ReviewManager.shared.dismissLater()
+                dismiss()
+            } label: {
+                Text(laterButtonText)
+                    .font(PaperFont.font(size: 16, weight: .medium))
+                    .foregroundColor(Paper.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .presentationDetents([.fraction(0.55), .medium])
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(PaperBackground())
+        .presentationDetents([.height(480)])
         .presentationDragIndicator(.visible)
-        .onAppear {
-            isPulsing = true
-        }
     }
 }

@@ -1,0 +1,314 @@
+<!doctype html>
+<!--
+  Новогодний логотип Luys: исходник рисунка. Из варианта garland нарезаны наборы AppIcon-NewYear (телефон и часы).
+  Открыть в браузере: icon.html#garland, icon.html#star или icon.html#snow. Холст 2048×2048.
+  Снять картинку без окна браузера:
+  chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1024,1024 --screenshot=icon.png "file:///…/icon.html#garland"
+  Размеры для набора берутся из 2048×2048 уменьшением, без прозрачности.
+-->
+<meta charset="utf-8">
+<title>Новогодний логотип Luys</title>
+<style>html, body { margin: 0; background: #000 } canvas { display: block; width: 1024px; height: 1024px }</style>
+<canvas id="c" width="2048" height="2048"></canvas>
+<script>
+'use strict';
+const TAU = Math.PI * 2;
+const rng = seed => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const rgba = (h, a = 1) => `rgba(${h >> 16 & 255},${h >> 8 & 255},${h & 255},${a})`;
+const blend = (a, b, t) => { const c = s => Math.round(mix(a >> s & 255, b >> s & 255, clamp(t))); return c(16) << 16 | c(8) << 8 | c(0); };
+
+const MOODS = {
+  dusk: {
+    sky: [[0, 0x0D0F2C], [.13, 0x181741], [.24, 0x2A2258], [.34, 0x452F6B], [.43, 0x6B3C74], [.50, 0x9A4E7B], [.57, 0xC96479], [.63, 0xEE8A7A], [.67, 0xFFB488]],
+    glow: [0xFFF4F2, 0xFFB9CF, 0xF07FA8], ray: 0xFFD3E4,
+    peak: [0xFFF9FB, 0xEBCDE2, 0xB48BC0], peakShade: 0x6A4C9E, rock: 0x50347C, mist: 0xFFB6A6,
+    far: [0xFFDCD2, 0xC79FD4], mid: [0xFFF1F3, 0xA993DA], front: [0xE9E2FA, 0x5A4BA0],
+    snow: 0xFFFFFF, snowLow: 0xC9CDF2, snowEdge: 0x8C8FCF, warm: 0xFFC9C4, shadow: 0x3A2470,
+    fir: [0x0A2323, 0x12402F, 0x1F6242, 0x3E8F58, 0x7DB56C],
+  },
+  night: {
+    sky: [[0, 0x050B26], [.14, 0x0A1840], [.28, 0x122B60], [.40, 0x214A86], [.50, 0x4474AE], [.58, 0x86A9D2], [.64, 0xCBDCEE], [.67, 0xF2E6CC]],
+    glow: [0xFFFBEE, 0xFFE3A6, 0xF2B85C], ray: 0xFFEFC8,
+    peak: [0xFFFFFF, 0xD3E2F6, 0x86A6D6], peakShade: 0x37609F, rock: 0x2A4B82, mist: 0xE9EDF2,
+    far: [0xFFF2D8, 0xA9C4E8], mid: [0xFFFFFF, 0x8FB0E0], front: [0xDCE9FB, 0x2F5297],
+    snow: 0xFFFFFF, snowLow: 0xC2D6F3, snowEdge: 0x7E9FD2, warm: 0xFFE7B8, shadow: 0x17336E,
+    fir: [0x061F28, 0x0D3A3A, 0x1A5C4C, 0x398863, 0x86B987],
+  },
+};
+
+function smooth(ctx, pts, start = true) {
+  if (start) ctx.moveTo(pts[0][0], pts[0][1]); else ctx.lineTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+    ctx.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+  }
+}
+const linear = (ctx, x0, y0, x1, y1, stops) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); for (const [t, h, a = 1] of stops) g.addColorStop(t, rgba(h, a)); return g; };
+const radial = (ctx, x, y, r0, r1, stops) => { const g = ctx.createRadialGradient(x, y, r0, x, y, r1); for (const [t, h, a = 1] of stops) g.addColorStop(t, rgba(h, a)); return g; };
+const saved = (ctx, f) => { ctx.save(); f(); ctx.restore(); };
+
+// ---------- небо и свет
+function drawSky(ctx, M, L) {
+  ctx.fillStyle = linear(ctx, 0, 0, 0, 1024, M.sky); ctx.fillRect(0, 0, 1024, 1024);
+  saved(ctx, () => {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = radial(ctx, L.x, L.y, 0, 470, [[0, M.glow[1], .95], [.28, M.glow[2], .55], [.6, M.glow[2], .18], [1, M.glow[2], 0]]);
+    ctx.fillRect(0, 0, 1024, 1024);
+  });
+}
+function drawRays(ctx, M, L, rays) {
+  saved(ctx, () => {
+    ctx.globalCompositeOperation = 'screen'; ctx.filter = 'blur(11px)';
+    for (const [deg, len, wide, alpha] of rays) saved(ctx, () => {
+      ctx.translate(L.x, L.y); ctx.rotate(deg * Math.PI / 180);
+      ctx.fillStyle = linear(ctx, 0, 0, len, 0, [[0, M.ray, alpha], [.25, M.ray, alpha * .62], [.7, M.ray, alpha * .26], [1, M.ray, 0]]);
+      ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(len, -wide); ctx.lineTo(len, wide); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill();
+    });
+  });
+}
+function drawCore(ctx, M, L, star) {
+  saved(ctx, () => {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = radial(ctx, L.x, L.y, 0, 190, [[0, M.glow[0], 1], [.18, M.glow[0], .95], [.42, M.glow[1], .55], [1, M.glow[1], 0]]);
+    ctx.fillRect(L.x - 190, L.y - 190, 380, 380);
+  });
+  if (!star) return;
+  saved(ctx, () => {
+    ctx.translate(L.x, L.y); ctx.shadowColor = rgba(M.glow[1], .9); ctx.shadowBlur = 40;
+    const spike = (len, w) => { ctx.beginPath(); ctx.moveTo(0, -w); ctx.quadraticCurveTo(w * .35, -w * .35, len, 0); ctx.quadraticCurveTo(w * .35, w * .35, 0, w); ctx.closePath(); ctx.fill(); };
+    ctx.fillStyle = '#fff';
+    for (const [deg, len, w] of [[-90, star.up, 17], [90, star.down, 17], [0, star.side, 15], [180, star.side, 15], [-45, star.side * .42, 11], [-135, star.side * .42, 11], [45, star.side * .42, 11], [135, star.side * .42, 11]]) saved(ctx, () => { ctx.rotate(deg * Math.PI / 180); spike(len, w); });
+    ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.fill();
+  });
+}
+
+// ---------- Арарат в снегу
+function drawMountain(ctx, M, m) {
+  const outline = () => { ctx.beginPath(); smooth(ctx, m.left); smooth(ctx, m.right, false); ctx.lineTo(m.right[m.right.length - 1][0], 720); ctx.lineTo(m.left[0][0], 720); ctx.closePath(); };
+  outline(); ctx.fillStyle = linear(ctx, 0, m.top, 0, 690, [[0, M.peak[0]], [.38, M.peak[1]], [1, M.peak[2]]]); ctx.fill();
+  saved(ctx, () => {
+    outline(); ctx.clip();
+    // сторона, отвёрнутая от света
+    const side = m.lit === 'right' ? m.left : [...m.right].reverse();
+    ctx.beginPath(); ctx.moveTo(m.peak[0], m.peak[1] - 6); for (const p of m.ridge) ctx.lineTo(p[0], p[1]);
+    ctx.lineTo(side[0][0], 720); smooth(ctx, side, false); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 0, m.top, 0, 690, [[0, M.peakShade, .34], [.5, M.peakShade, .52], [1, M.peakShade, .42]]); ctx.fill();
+    // скалы, которые снег не закрыл
+    ctx.fillStyle = rgba(M.rock, .62);
+    for (const r of m.rocks) { ctx.beginPath(); ctx.moveTo(r[0][0], r[0][1]); for (const p of r.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill(); }
+  });
+}
+function drawArarat(ctx, M) {
+  drawMountain(ctx, M, {
+    top: 434, peak: [268, 434], lit: 'right',
+    left: [[-30, 606], [0, 586], [70, 556], [128, 524], [176, 497], [222, 466], [250, 445], [268, 434]],
+    right: [[268, 434], [286, 444], [318, 465], [362, 493], [412, 520], [468, 549], [528, 577], [600, 608], [690, 660]],
+    ridge: [[262, 462], [274, 486], [252, 514], [262, 546], [236, 580], [246, 620], [214, 720]],
+    rocks: [[[214, 520], [238, 496], [230, 528], [206, 566]], [[300, 505], [318, 528], [348, 562], [322, 548]], [[368, 540], [392, 556], [430, 590], [396, 574]], [[286, 566], [306, 590], [330, 622], [300, 606]]],
+  });
+  drawMountain(ctx, M, {
+    top: 514, peak: [742, 514], lit: 'left',
+    left: [[540, 622], [600, 596], [648, 570], [692, 544], [722, 524], [742, 514]],
+    right: [[742, 514], [762, 523], [798, 544], [846, 568], [900, 592], [960, 620], [1054, 664]],
+    ridge: [[746, 536], [736, 556], [754, 584], [744, 616], [772, 720]],
+    rocks: [[[784, 562], [806, 574], [838, 606], [806, 592]], [[694, 572], [712, 560], [700, 588], [676, 610]]],
+  });
+  // дымка у подножия
+  ctx.fillStyle = linear(ctx, 0, 560, 0, 690, [[0, M.mist, 0], [.75, M.mist, .55], [1, M.mist, .8]]); ctx.fillRect(0, 560, 1024, 130);
+}
+
+// ---------- снежное поле
+function hill(ctx, pts, fill) { ctx.beginPath(); smooth(ctx, pts); ctx.lineTo(1064, 1064); ctx.lineTo(-40, 1064); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+function drawField(ctx, M, L) {
+  hill(ctx, [[-40, 664], [150, 656], [360, 668], [560, 660], [780, 654], [1064, 666]], linear(ctx, 0, 654, 0, 1024, [[0, M.far[0]], [.35, M.far[1]], [1, M.front[1]]]));
+  saved(ctx, () => { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = radial(ctx, L.x, 676, 0, 520, [[0, M.warm, .65], [.5, M.warm, .22], [1, M.warm, 0]]); ctx.fillRect(0, 654, 1024, 370); });
+}
+function drawFrontSnow(ctx, M, seed) {
+  const r = rng(seed);
+  hill(ctx, [[-40, 772], [60, 752], [132, 748], [214, 776], [330, 812], [460, 832], [590, 830], [712, 808], [826, 770], [906, 746], [980, 752], [1064, 778]],
+    linear(ctx, 0, 745, 0, 1024, [[0, M.mid[0]], [.25, blend(M.mid[0], M.mid[1], .5)], [1, M.front[1]]]));
+  // синяя тень под книгой
+  saved(ctx, () => { ctx.filter = 'blur(16px)'; ctx.fillStyle = rgba(M.shadow, .30); ctx.beginPath(); ctx.ellipse(512, 868, 330, 22, 0, 0, TAU); ctx.fill(); });
+  hill(ctx, [[-40, 872], [110, 852], [280, 884], [470, 918], [660, 908], [850, 868], [1064, 846]],
+    linear(ctx, 0, 846, 0, 1024, [[0, M.front[0]], [.3, blend(M.front[0], M.front[1], .42)], [1, blend(M.front[1], M.shadow, .35)]]));
+  // искры на снегу
+  for (let i = 0; i < 46; i++) { const x = r() * 1024, y = 770 + r() * 230; ctx.fillStyle = rgba(0xFFFFFF, .35 + .5 * r()); ctx.beginPath(); ctx.arc(x, y, 1.2 + 2.2 * r(), 0, TAU); ctx.fill(); }
+}
+
+// ---------- книга
+const TOP = [[140, 570], [188, 560], [234, 556], [280, 556], [326, 562], [372, 573], [418, 589], [465, 611], [512, 636]];
+const LOW = [[512, 805], [418, 798], [326, 786], [234, 767], [140, 742]];
+const flip = pts => pts.map(([x, y]) => [1024 - x, y]);
+const topAt = x => { for (let i = 0; i < TOP.length - 1; i++) if (x <= TOP[i + 1][0]) { const t = (x - TOP[i][0]) / (TOP[i + 1][0] - TOP[i][0]); return mix(TOP[i][1], TOP[i + 1][1], t); } return 636; };
+function drawBook(ctx, M) {
+  saved(ctx, () => { // тень на снегу за книгой
+    ctx.filter = 'blur(18px)'; ctx.fillStyle = rgba(M.shadow, .42); ctx.beginPath(); ctx.ellipse(512, 806, 430, 40, 0, 0, TAU); ctx.fill();
+  });
+  ctx.beginPath(); ctx.moveTo(114, 588); ctx.lineTo(140, 582); smooth(ctx, TOP.map(([x, y]) => [x, y + 12]), false); smooth(ctx, flip(TOP).reverse().map(([x, y]) => [x, y + 12]), false); ctx.lineTo(884, 582); ctx.lineTo(910, 588); ctx.lineTo(910, 765); ctx.quadraticCurveTo(706, 836, 512, 836); ctx.quadraticCurveTo(318, 836, 114, 765); ctx.closePath();
+  ctx.fillStyle = linear(ctx, 0, 582, 0, 836, [[0, 0x9A2B41], [.5, 0x751E33], [1, 0x4A1022]]); ctx.fill();
+  ctx.fillStyle = linear(ctx, 114, 0, 140, 0, [[0, 0xE9A63C], [1, 0xFFD27A]]); ctx.beginPath(); ctx.moveTo(114, 588); ctx.lineTo(141, 581); ctx.lineTo(141, 590); ctx.lineTo(114, 597); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(910, 588); ctx.lineTo(883, 581); ctx.lineTo(883, 590); ctx.lineTo(910, 597); ctx.closePath(); ctx.fill();
+  for (const right of [false, true]) saved(ctx, () => {
+    if (right) { ctx.translate(1024, 0); ctx.scale(-1, 1); }
+    ctx.beginPath(); smooth(ctx, TOP); smooth(ctx, LOW, false); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 140, 0, 512, 0, [[0, 0xFFFEF6], [.55, 0xFFFDEE], [.86, 0xFFF6D9], [1, 0xEADFC2]]); ctx.fill();
+    saved(ctx, () => {
+      ctx.clip();
+      ctx.fillStyle = radial(ctx, 512, 640, 0, 270, [[0, 0xFFF0A8, .75], [1, 0xFFF0A8, 0]]); ctx.fillRect(140, 540, 372, 280);
+      ctx.fillStyle = linear(ctx, 0, 690, 0, 806, [[0, 0xC9B48A, 0], [1, 0xC9B48A, .34]]); ctx.fillRect(140, 690, 372, 120);
+      ctx.strokeStyle = rgba(0xD8AE6A, .78); ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      for (const [x0, dy] of [[183, 47], [205, 75], [227, 103], [183, 131], [205, 159], [241, 186]]) { ctx.beginPath(); const line = []; for (let x = x0; x <= 452; x += 22) line.push([x, topAt(x) + dy]); line.push([452, topAt(452) + dy]); smooth(ctx, line); ctx.stroke(); }
+    });
+  });
+  saved(ctx, () => { ctx.filter = 'blur(3px)'; ctx.fillStyle = linear(ctx, 0, 636, 0, 806, [[0, 0x6B4A2A, .10], [.28, 0x4A3426, .58], [1, 0x3B2A22, .74]]); ctx.fillRect(507, 638, 10, 166); });
+}
+// Снег на верхнем крае страниц. У света он растаял
+function bookSnow(ctx, M, right, seed, depth) {
+  const r = rng(seed), up = [], low = [], a = r() * 9, b = r() * 9;
+  for (let x = 104; x <= 446; x += 6) {
+    const t = (x - 104) / (446 - 104), body = Math.pow(Math.sin(Math.PI * Math.pow(t, .62)), .62);
+    const base = x < 140 ? mix(592, 570, clamp((x - 104) / 36)) : topAt(x);
+    const lump = Math.sin(x * .035 + a) * 5 + Math.sin(x * .071 + b) * 3.4;
+    up.push([x, base - body * (depth + lump)]);
+    low.push([x, base + body * (15 + 7 * Math.sin(x * .058 + b) + 5 * Math.sin(x * .13 + a)) + (x < 134 ? (134 - x) * .5 * body : 0)]);
+  }
+  saved(ctx, () => {
+    if (right) { ctx.translate(1024, 0); ctx.scale(-1, 1); }
+    const shape = () => { ctx.beginPath(); smooth(ctx, up); smooth(ctx, [...low].reverse(), false); ctx.closePath(); };
+    saved(ctx, () => { ctx.filter = 'blur(6px)'; ctx.translate(2, 8); shape(); ctx.fillStyle = rgba(M.shadow, .38); ctx.fill(); });
+    shape(); ctx.fillStyle = linear(ctx, 0, 556 - depth, 0, 596, [[0, M.snow], [.5, 0xFBFCFF], [1, M.snowLow]]); ctx.fill();
+    saved(ctx, () => {
+      shape(); ctx.clip();
+      ctx.strokeStyle = rgba(M.snowEdge, .75); ctx.lineWidth = 9; ctx.filter = 'blur(2.5px)'; ctx.beginPath(); smooth(ctx, low); ctx.stroke();
+      // отсвет на стороне, которая смотрит на свет
+      ctx.fillStyle = linear(ctx, 250, 0, 446, 0, [[0, M.warm, 0], [1, M.warm, .85]]); ctx.fillRect(250, 480, 200, 180);
+    });
+  });
+}
+
+// ---------- ель
+function needle(ctx, x, y, a, len, w, color) {
+  const c = Math.cos(a), s = Math.sin(a), nx = -s * w / 2, ny = c * w / 2, mx = x + c * len * .55, my = y + s * len * .55, ex = x + c * len, ey = y + s * len + len * .10;
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x + nx, y + ny); ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey); ctx.quadraticCurveTo(mx - nx, my - ny, x - nx, y - ny); ctx.closePath(); ctx.fill();
+}
+const cubic = (p, t) => { const u = 1 - t, f = k => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k], d = k => 3 * u * u * (p[1][k] - p[0][k]) + 6 * u * t * (p[2][k] - p[1][k]) + 3 * t * t * (p[3][k] - p[2][k]); return { x: f(0), y: f(1), a: Math.atan2(d(1), d(0)), l: Math.hypot(d(0), d(1)) }; };
+function twigs(main, o, r) {
+  const out = [{ p: main, len: o.needle }];
+  for (let i = 0; i < o.count; i++) {
+    const t = .06 + .84 * (i + .5) / o.count, at = cubic(main, t), side = i % 2 ? 1 : -1, a = at.a + side * (o.open + .18 * (r() - .5)), len = o.side * (1 - .58 * t) * (.88 + .24 * r());
+    const c = Math.cos(a), s = Math.sin(a);
+    out.push({ p: [[at.x, at.y], [at.x + c * len * .35, at.y + s * len * .35], [at.x + c * len * .7, at.y + s * len * .7 + len * .03], [at.x + c * len, at.y + s * len + len * .12]], len: o.needle * .86 });
+  }
+  return out;
+}
+function drawFir(ctx, M, main, o) {
+  const r = rng(o.seed), list = twigs(main, o, r), F = M.fir;
+  saved(ctx, () => { // тень от ветвей на небо
+    ctx.filter = 'blur(10px)'; ctx.globalAlpha = .45; ctx.strokeStyle = rgba(F[0]); ctx.lineCap = 'round';
+    for (const { p, len } of list) { ctx.lineWidth = len * 1.1; ctx.beginPath(); ctx.moveTo(...p[0]); ctx.bezierCurveTo(...p[1], ...p[2], ...p[3]); ctx.stroke(); }
+  });
+  const pass = (colors, density, size, w, dy, spread) => {
+    for (const { p, len } of list) {
+      const steps = Math.round(cubicLength(p) / density);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, at = cubic(p, t), n = len * size * (1 - .35 * t) * (.8 + .4 * r());
+        for (const side of [-1, 1]) needle(ctx, at.x, at.y + dy, at.a + side * (mix(spread, .42, t) + .3 * (r() - .5)), n, w * (.85 + .3 * r()), rgba(colors[Math.floor(r() * colors.length)]));
+      }
+      const tip = cubic(p, 1); for (const k of [-.3, 0, .3]) needle(ctx, tip.x, tip.y + dy, tip.a + k, len * size * .75, w, rgba(colors[0]));
+    }
+  };
+  pass([F[0], F[1]], 5.5, 1.12, 8, 5, 1.02);
+  for (const { p } of list) { ctx.strokeStyle = rgba(0x3A2A22, .9); ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...p[0]); ctx.bezierCurveTo(...p[1], ...p[2], ...p[3]); ctx.stroke(); }
+  pass([F[1], F[2], F[2]], 5.5, 1, 7, 0, .98);
+  pass([F[2], F[3], F[3], F[4]], 9, .88, 5.6, -3, .92);
+  if (o.snow) for (const { p } of list) { // снег лежит комьями сверху на каждой веточке
+    const total = cubicLength(p), pieces = total > 300 ? 4 : 1;
+    for (let k = 0; k < pieces; k++) {
+      const up = [], low = [], a = r() * 9, room = .84 / pieces, from = .10 + room * k + room * .18 * r(), to = .10 + room * (k + 1) - room * (.06 + .16 * r());
+      for (let i = 0; i <= 14; i++) { const t = mix(from, to, i / 14), at = cubic(p, t), body = Math.pow(Math.sin(Math.PI * i / 14), .55), th = o.snow * (pieces > 1 ? 1.05 : Math.min(.85, total / 190)) * (1 + .34 * Math.sin(t * 23 + a)); up.push([at.x, at.y - 3 - body * th]); low.push([at.x, at.y - 1 + body * th * .30]); }
+      const shape = () => { ctx.beginPath(); smooth(ctx, up); smooth(ctx, [...low].reverse(), false); ctx.closePath(); };
+      shape(); ctx.fillStyle = rgba(M.snow); ctx.fill();
+      saved(ctx, () => { shape(); ctx.clip(); ctx.strokeStyle = rgba(M.snowEdge, .8); ctx.lineWidth = 7; ctx.filter = 'blur(1.8px)'; ctx.beginPath(); smooth(ctx, low); ctx.stroke(); });
+    }
+  }
+}
+const cubicLength = p => { let l = 0, a = cubic(p, 0); for (let i = 1; i <= 12; i++) { const b = cubic(p, i / 12); l += Math.hypot(b.x - a.x, b.y - a.y); a = b; } return l; };
+
+// ---------- украшения
+function thread(ctx, x, y0, y1) { ctx.strokeStyle = rgba(0xF3CF7E, .95); ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }
+function goldCap(ctx, x, y, s) { ctx.fillStyle = linear(ctx, x - s, 0, x + s, 0, [[0, 0xB97A1E], [.4, 0xFFE9A8], [1, 0xC4831F]]); ctx.beginPath(); ctx.roundRect(x - s, y - s * .9, s * 2, s * 1.15, s * .3); ctx.fill(); ctx.strokeStyle = rgba(0xF3CF7E); ctx.lineWidth = s * .28; ctx.beginPath(); ctx.arc(x, y - s * 1.35, s * .5, 0, TAU); ctx.stroke(); }
+/// Гранат-игрушка: висит на золотом колпачке, внизу корона, сбоку раскрыт, видны зёрна
+function drawPomegranate(ctx, M, x, y, R, from, tilt = .10) {
+  thread(ctx, x, from, y - R);
+  const body = () => { ctx.beginPath(); ctx.moveTo(-R * .22, -R * .97); ctx.bezierCurveTo(-R * .86, -R * .96, -R * 1.10, -R * .34, -R * 1.02, R * .16); ctx.bezierCurveTo(-R * .94, R * .66, -R * .52, R * .92, -R * .24, R * 1.02); ctx.lineTo(R * .24, R * 1.02); ctx.bezierCurveTo(R * .52, R * .92, R * .94, R * .66, R * 1.02, R * .16); ctx.bezierCurveTo(R * 1.10, -R * .34, R * .86, -R * .96, R * .22, -R * .97); ctx.closePath(); };
+  saved(ctx, () => {
+    ctx.translate(x, y);
+    saved(ctx, () => { ctx.filter = 'blur(9px)'; ctx.translate(R * .08, R * .16); body(); ctx.fillStyle = rgba(0x140414, .45); ctx.fill(); });
+    // корона
+    ctx.beginPath(); ctx.moveTo(-R * .23, R * .92); ctx.bezierCurveTo(-R * .22, R * 1.12, -R * .34, R * 1.22, -R * .50, R * 1.44); ctx.lineTo(-R * .22, R * 1.27); ctx.lineTo(-R * .17, R * 1.52); ctx.lineTo(0, R * 1.30); ctx.lineTo(R * .17, R * 1.52); ctx.lineTo(R * .22, R * 1.27); ctx.lineTo(R * .50, R * 1.44); ctx.bezierCurveTo(R * .34, R * 1.22, R * .22, R * 1.12, R * .23, R * .92); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 0, R * .9, 0, R * 1.5, [[0, 0x8E1029], [.42, 0xD2402F], [1, 0xFFC65C]]); ctx.fill();
+    ctx.strokeStyle = rgba(0xFFD98A, .95); ctx.lineWidth = R * .035; ctx.lineJoin = 'round'; ctx.stroke();
+    body(); const g = ctx.createRadialGradient(-R * .36, -R * .42, R * .06, 0, 0, R * 1.10); for (const [t, h] of [[0, 0xFF8F88], [.22, 0xEF3D4B], [.58, 0xC4162F], [.86, 0x8A0D23], [1, 0x5E071A]]) g.addColorStop(t, rgba(h)); ctx.fillStyle = g; ctx.fill();
+    saved(ctx, () => {
+      ctx.clip();
+      ctx.fillStyle = radial(ctx, 0, R * 1.25, 0, R * 1.05, [[0, M.glow[1], .5], [1, M.glow[1], 0]]); ctx.fillRect(-R * 1.1, -R, R * 2.2, R * 2.1);
+      // раскрытый бок
+      ctx.translate(R * .18, R * .06); ctx.rotate(tilt);
+      const slit = k => { ctx.beginPath(); ctx.moveTo(0, -R * .68 * k); ctx.bezierCurveTo(R * .46 * k, -R * .34 * k, R * .46 * k, R * .34 * k, 0, R * .68 * k); ctx.bezierCurveTo(-R * .46 * k, R * .34 * k, -R * .46 * k, -R * .34 * k, 0, -R * .68 * k); ctx.closePath(); };
+      slit(1.10); ctx.fillStyle = rgba(0xFFE7BE); ctx.fill(); slit(.96); ctx.fillStyle = rgba(0x5E0A1C); ctx.fill(); slit(.96); ctx.clip();
+      const step = R * .185; for (let row = -4; row <= 4; row++) for (let col = -2; col <= 2; col++) { const sx = (col + (row & 1 ? .5 : 0)) * step, sy = row * step * .86, sr = R * .098; const q = ctx.createRadialGradient(sx - sr * .35, sy - sr * .45, sr * .1, sx, sy, sr); q.addColorStop(0, rgba(0xFFC2BE)); q.addColorStop(.34, rgba(0xF5485B)); q.addColorStop(1, rgba(0xB80F2C)); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); }
+    });
+    ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.beginPath(); ctx.ellipse(-R * .52, -R * .46, R * .19, R * .11, -.8, 0, TAU); ctx.fill();
+  });
+  goldCap(ctx, x, y - R * .95, R * .20);
+}
+function drawBall(ctx, x, y, R, from) {
+  thread(ctx, x, from, y - R);
+  saved(ctx, () => { ctx.filter = 'blur(6px)'; ctx.fillStyle = rgba(0x140414, .38); ctx.beginPath(); ctx.arc(x + 2, y + R * .18, R, 0, TAU); ctx.fill(); });
+  const g = ctx.createRadialGradient(x - R * .36, y - R * .4, R * .05, x, y, R * 1.05); for (const [t, h] of [[0, 0xFFFBE2], [.3, 0xFFDD85], [.68, 0xE0A233], [1, 0x8E5A12]]) g.addColorStop(t, rgba(h)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  goldCap(ctx, x, y - R * .94, R * .24);
+}
+
+// ---------- падающий снег
+function drawFlakes(ctx, list) {
+  for (const [x, y, r, a, soft] of list) saved(ctx, () => { if (soft) ctx.filter = `blur(${soft}px)`; ctx.fillStyle = rgba(0xFFFFFF, a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); });
+}
+function drawCrystal(ctx, x, y, R, w, turn) {
+  saved(ctx, () => { ctx.translate(x, y); ctx.rotate(turn); ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.lineWidth = w; ctx.shadowColor = 'rgba(20,20,70,.45)'; ctx.shadowBlur = 8;
+    for (let i = 0; i < 6; i++) { ctx.rotate(TAU / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -R); ctx.moveTo(0, -R * .58); ctx.lineTo(R * .26, -R * .84); ctx.moveTo(0, -R * .58); ctx.lineTo(-R * .26, -R * .84); ctx.stroke(); } });
+}
+function vignette(ctx, h, a) { ctx.fillStyle = radial(ctx, 512, 540, 430, 780, [[0, h, 0], [1, h, a]]); ctx.fillRect(0, 0, 1024, 1024); }
+function grain(ctx, a) {
+  const n = document.createElement('canvas'); n.width = n.height = 512; const g = n.getContext('2d'), im = g.createImageData(512, 512), r = rng(5);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
+  saved(ctx, () => { ctx.globalAlpha = a; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(n, 'repeat'); ctx.fillRect(0, 0, 1024, 1024); });
+}
+const FLAKES = [[96, 330, 10, .85], [168, 402, 7, .8], [402, 300, 9, .9], [330, 226, 6, .8], [620, 262, 8, .85], [700, 372, 10, .9], [838, 402, 7, .8], [936, 330, 11, .85], [886, 470, 8, .8], [52, 476, 8, .75], [430, 402, 6, .85], [590, 372, 6, .85], [972, 556, 8, .75], [70, 640, 7, .7], [540, 200, 7, .85], [470, 118, 8, .8]];
+const RAYS = [[-90, 620, 40, .85], [-124, 700, 46, .8], [-56, 700, 46, .8], [-154, 640, 44, .7], [-27, 640, 44, .7], [-172, 230, 14, .6], [-8, 230, 14, .6], [-138, 210, 10, .6], [-42, 210, 10, .6], [-106, 230, 10, .55], [-74, 230, 10, .55]];
+const NEAR = [[88, 720, 17, .85, 4], [946, 690, 15, .8, 4], [150, 236, 14, .8, 3]];
+const VARIANTS = {
+  // 1. Вид как сейчас, сверху две еловые ветви с гранатами
+  garland(ctx) { const M = MOODS.dusk, L = { x: 512, y: 505 };
+    drawSky(ctx, M, L); drawRays(ctx, M, L, RAYS); drawArarat(ctx, M); drawCore(ctx, M, L); drawField(ctx, M, L); drawBook(ctx, M); bookSnow(ctx, M, false, 3, 34); bookSnow(ctx, M, true, 8, 32); drawFrontSnow(ctx, M, 4); drawFlakes(ctx, FLAKES); vignette(ctx, 0x0A0826, .5);
+    drawFir(ctx, M, [[-70, 30], [90, 130], [250, 150], [440, 92]], { seed: 5, count: 9, side: 190, needle: 44, open: .72, snow: 17 });
+    drawFir(ctx, M, [[1094, 30], [934, 130], [774, 150], [584, 92]], { seed: 9, count: 9, side: 190, needle: 44, open: .72, snow: 17 });
+    drawPomegranate(ctx, M, 226, 300, 60, 150); drawBall(ctx, 356, 216, 34, 120); drawPomegranate(ctx, M, 806, 286, 60, 140); drawBall(ctx, 676, 226, 34, 120);
+    drawFlakes(ctx, NEAR); grain(ctx, .065); },
+  // 2. Синяя ночь, звезда и одна ветвь с большим гранатом
+  star(ctx) { const M = MOODS.night, L = { x: 512, y: 356 };
+    drawSky(ctx, M, L); drawRays(ctx, M, L, [[-90, 520, 34, .5], [-128, 600, 40, .42], [-52, 600, 40, .42], [-160, 520, 38, .36], [-20, 560, 38, .36], [90, 260, 22, .6]]); drawArarat(ctx, M); drawField(ctx, M, { x: 512, y: 505 }); saved(ctx, () => { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = radial(ctx, 512, 600, 0, 210, [[0, 0xFFF3CF, .95], [.4, 0xFFE3A6, .5], [1, 0xFFE3A6, 0]]); ctx.fillRect(300, 390, 424, 424); }); drawCore(ctx, M, L, { up: 200, down: 290, side: 160 }); drawBook(ctx, M); bookSnow(ctx, M, false, 3, 34); bookSnow(ctx, M, true, 8, 32); drawFrontSnow(ctx, M, 4); drawFlakes(ctx, FLAKES.filter(f => f[0] < 700 || f[1] > 440)); vignette(ctx, 0x040A22, .5);
+    drawFir(ctx, M, [[1100, -50], [980, 80], [840, 140], [640, 118]], { seed: 9, count: 11, side: 230, needle: 50, open: .72, snow: 20 });
+    drawPomegranate(ctx, M, 822, 326, 84, 150); drawBall(ctx, 690, 236, 36, 130);
+    drawFlakes(ctx, NEAR); grain(ctx, .065); },
+  // 3. Вид как сейчас, только снег
+  snow(ctx) { const M = MOODS.dusk, L = { x: 512, y: 505 };
+    drawSky(ctx, M, L); drawRays(ctx, M, L, RAYS); drawArarat(ctx, M); drawCore(ctx, M, L); drawField(ctx, M, L); drawBook(ctx, M); bookSnow(ctx, M, false, 3, 38); bookSnow(ctx, M, true, 8, 36); drawFrontSnow(ctx, M, 4); drawFlakes(ctx, [...FLAKES, [210, 190, 11, .9], [120, 120, 8, .8], [300, 90, 9, .85], [690, 150, 9, .85], [800, 230, 12, .9], [900, 140, 8, .8], [610, 80, 7, .8]]); vignette(ctx, 0x0A0826, .5);
+    drawCrystal(ctx, 250, 290, 44, 8, .2); drawCrystal(ctx, 764, 300, 38, 7, .5); drawCrystal(ctx, 392, 176, 30, 6, .1); drawCrystal(ctx, 632, 172, 34, 6.4, .3);
+    drawFlakes(ctx, NEAR); grain(ctx, .065); },
+};
+
+const ctx = document.getElementById('c').getContext('2d');
+ctx.scale(2, 2);
+(VARIANTS[location.hash.slice(1)] || VARIANTS.garland)(ctx);
+</script>

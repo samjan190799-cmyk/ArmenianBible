@@ -1,342 +1,209 @@
 import SwiftUI
-import UIKit
+
+// MARK: - Вид награды
+extension AchievementBadge {
+    /// Краска ниши: у наград за темы та же, что у самих тем в викторине
+    var pigment: LuysPigment {
+        switch id {
+        case "old_testament_scholar": return .moss
+        case "gospels_scholar", "first_quiz": return .lapis
+        case "apostolic_student", "quiz_veteran_10": return .plum
+        case "church_history_guardian": return .garnet
+        case "master_of_verses", "bible_sage_50": return .clay
+        case "perfect_round", "theologian_100": return .amber
+        default: return .lapis
+        }
+    }
+
+    /// Тот же значок без заливки: внутри ниши он тоньше
+    var symbol: String {
+        icon.replacingOccurrences(of: ".fill", with: "")
+    }
+}
 
 // MARK: - Экран Наград и Достижений
 struct BibleAchievementsView: View {
     @ObservedObject var manager = BibleManager.shared
     @ObservedObject var achievements = AchievementsManager.shared
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    
+
     @State private var selectedBadge: AchievementBadge? = nil
-    
-    private var accentColor: Color {
-        manager.accentTheme.color
-    }
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
-    }
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    private var primaryTextColor: Color {
-        Paper.ink
-    }
-    
+
+    private var language: AppLanguage { manager.appLanguage }
+
     private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
     ]
-    
+
     var body: some View {
-        ZStack {
-            PaperBackground()
-            
-            VStack(spacing: 0) {
-                // MARK: - Верхняя панель
-                HStack {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
+        VStack(spacing: 0) {
+            LuysSheetBar(title: "achievements_title".localized(for: language), language: language) {
+                dismiss()
+            }
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 26) {
+                    rank
+
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(achievements.badges) { badge in
+                            Button {
+                                Haptics.impact(.light)
+                                selectedBadge = badge
+                            } label: {
+                                BadgeCardView(badge: badge, language: language)
+                            }
+                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
+                        }
                     }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Spacer()
-                    
-                    Text("achievements_title".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 18, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    
-                    Spacer()
-                    
-                    // Заглушка для баланса
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 24))
-                        .opacity(0)
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
-                
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        // MARK: - Карточка Ранга и Прогресса
-                        VStack(spacing: 14) {
-                            HStack(spacing: 14) {
-                                ZStack {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Paper.gold, Paper.ochre],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 56, height: 56)
-                                        .shadow(color: Paper.shadow, radius: 8, y: 3)
-                                    
-                                    Image(systemName: "trophy.fill")
-                                        .font(.system(size: 26))
-                                        .foregroundColor(Paper.onAccent)
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("your_rank".localized(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 12, weight: .medium))
-                                        .foregroundColor(Paper.inkSecondary)
-                                    
-                                    Text(achievements.userRankTitle(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 18, weight: .semibold))
-                                        .foregroundColor(primaryTextColor)
-                                }
-                                
-                                Spacer()
-                                
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    Text("\(achievements.unlockedCount) / \(achievements.badges.count)")
-                                        .font(PaperFont.font(size: 18, weight: .semibold).monospacedDigit())
-                                        .foregroundColor(Paper.gold)
-                                    
-                                    Text("unlocked_count".localized(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 11))
-                                        .foregroundColor(Paper.inkSecondary)
-                                }
-                            }
-                            
-                            // Прогресс-бар
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Paper.ink.opacity(0.08))
-                                        .frame(height: 8)
-                                    
-                                    Capsule()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Paper.gold, Paper.ochre],
-                                                startPoint: .leading,
-                                                endPoint: .trailing
-                                            )
-                                        )
-                                        .frame(
-                                            width: geo.size.width * (Double(achievements.unlockedCount) / Double(max(1, achievements.badges.count))),
-                                            height: 8
-                                        )
-                                }
-                            }
-                            .frame(height: 8)
-                        }
-                        .padding(18)
-                        .paperSheet(cornerRadius: 20)
-                        .padding(.horizontal, 20)
-                        
-                        // MARK: - Сетка Значков
-                        LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(achievements.badges) { badge in
-                                BadgeCardView(
-                                    badge: badge,
-                                    language: manager.appLanguage,
-                                    primaryTextColor: primaryTextColor,
-                                    cardBackgroundColor: cardBackgroundColor,
-                                    onTap: {
-                                        triggerHaptic(.light)
-                                        selectedBadge = badge
-                                    }
-                                )
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 30)
-                    }
-                }
+                .padding(.top, 6)
+                .padding(.bottom, 30)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
             }
         }
+        .background(PaperBackground())
         .sheet(item: $selectedBadge) { badge in
-            BadgeDetailSheet(
-                badge: badge,
-                language: manager.appLanguage,
-                primaryTextColor: primaryTextColor,
-                cardBackgroundColor: cardBackgroundColor
-            )
-            .presentationDetents([.fraction(0.45)])
-            .presentationDragIndicator(.visible)
+            BadgeDetailSheet(badge: badge, language: language)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
     }
-    
-    private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        Haptics.impact(style)
+
+    // MARK: Ранг и сколько собрано
+    private var rank: some View {
+        VStack(spacing: 14) {
+            LuysIconNiche(symbol: "trophy", pigment: .amber, width: 84)
+
+            VStack(spacing: 4) {
+                Text("your_rank".heading(for: language))
+                    .font(PaperFont.font(size: 14))
+                    .foregroundColor(Paper.inkSecondary)
+                Text(achievements.userRankTitle(for: language))
+                    .font(PaperFont.font(size: 24, weight: .semibold))
+                    .foregroundColor(Paper.ink)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 7) {
+                LuysProgressBar(
+                    fraction: Double(achievements.unlockedCount) / Double(max(1, achievements.badges.count)),
+                    height: 5
+                )
+                Text("\(achievements.unlockedCount) / \(achievements.badges.count) " + "unlocked_count".localized(for: language))
+                    .font(PaperFont.font(size: 13.5).monospacedDigit())
+                    .foregroundColor(Paper.inkSecondary)
+            }
+            .frame(maxWidth: 220)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 
-// MARK: - Карточка Значка в Сетке
+// MARK: - Ниша награды: открытая цветная, закрытая с замком
+private struct BadgeNiche: View {
+    let badge: AchievementBadge
+    let width: CGFloat
+
+    var body: some View {
+        if badge.isUnlocked {
+            LuysIconNiche(symbol: badge.symbol, pigment: badge.pigment, width: width)
+        } else {
+            LuysNumberArch(text: "", look: .locked, width: width)
+        }
+    }
+}
+
+// MARK: - Карточка награды в сетке
 struct BadgeCardView: View {
     let badge: AchievementBadge
     let language: AppLanguage
-    let primaryTextColor: Color
-    let cardBackgroundColor: Color
-    let onTap: () -> Void
-    
-    private var gradient: LinearGradient {
-        let colors = badge.gradientColors.compactMap { Color(hex: $0) }
-        return LinearGradient(
-            colors: colors.isEmpty ? [Paper.lapis, Paper.plum] : colors,
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-    
+
     var body: some View {
-        Button {
-            onTap()
-        } label: {
-            VStack(spacing: 12) {
-                // Медальон
-                ZStack {
-                    if badge.isUnlocked {
-                        Circle()
-                            .fill(gradient)
-                            .frame(width: 60, height: 60)
-                            .shadow(color: Color(hex: badge.gradientColors.first ?? "#F59E0B").opacity(0.4), radius: 8, y: 4)
-                        
-                        Image(appSymbol: badge.icon, size: 26)
-                            .font(.system(size: 26, weight: .semibold))
-                            .foregroundColor(Paper.onPigment)
-                    } else {
-                        Circle()
-                            .fill(Paper.ink.opacity(0.06))
-                            .frame(width: 60, height: 60)
-                        
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary.opacity(0.6))
-                    }
-                }
-                .padding(.top, 6)
-                
-                VStack(spacing: 4) {
-                    Text(badge.title(for: language))
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(badge.isUnlocked ? primaryTextColor : Paper.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .frame(height: 34)
-                    
-                    if badge.isUnlocked {
-                        HStack(spacing: 4) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(Paper.moss)
-                            Text("unlocked_status".localized(for: language))
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.moss)
-                        }
-                    } else {
-                        // Прогресс
-                        VStack(spacing: 3) {
-                            Text("\(badge.currentProgress) / \(badge.requiredCount)")
-                                .font(PaperFont.font(size: 10, weight: .semibold).monospacedDigit())
-                                .foregroundColor(Paper.inkSecondary)
-                            
-                            ProgressView(value: badge.progressRatio)
-                                .tint(Paper.gold)
-                                .scaleEffect(x: 1, y: 0.6, anchor: .center)
-                        }
-                    }
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 18)
+        VStack(spacing: 10) {
+            BadgeNiche(badge: badge, width: 60)
+
+            Text(badge.title(for: language))
+                .font(PaperFont.font(size: 14.5, weight: .semibold))
+                .foregroundColor(badge.isUnlocked ? Paper.ink : Paper.inkSecondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+                .minimumScaleFactor(0.85)
+
+            status
+                .frame(height: 30)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .padding(.horizontal, 12)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .paperSheet(cornerRadius: 20)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if badge.isUnlocked {
+            HStack(spacing: 5) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                Text("unlocked_status".localized(for: language))
+                    .font(PaperFont.font(size: 13, weight: .medium))
+            }
+            .foregroundColor(Paper.gold)
+        } else {
+            VStack(spacing: 6) {
+                Text("\(badge.currentProgress) / \(badge.requiredCount)")
+                    .font(PaperFont.font(size: 13, weight: .medium).monospacedDigit())
+                    .foregroundColor(Paper.inkSecondary)
+                LuysProgressBar(fraction: badge.progressRatio)
+                    .padding(.horizontal, 14)
+            }
+        }
     }
 }
 
-// MARK: - Детальная шторка значка
+// MARK: - Подробности награды
 struct BadgeDetailSheet: View {
     let badge: AchievementBadge
     let language: AppLanguage
-    let primaryTextColor: Color
-    let cardBackgroundColor: Color
-    
-    private var gradient: LinearGradient {
-        let colors = badge.gradientColors.compactMap { Color(hex: $0) }
-        return LinearGradient(
-            colors: colors.isEmpty ? [Paper.lapis, Paper.plum] : colors,
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-    
+
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                if badge.isUnlocked {
-                    Circle()
-                        .fill(gradient)
-                        .frame(width: 74, height: 74)
-                        .shadow(color: Color(hex: badge.gradientColors.first ?? "#F59E0B").opacity(0.4), radius: 10, y: 4)
-                    
-                    Image(appSymbol: badge.icon, size: 32)
-                        .font(.system(size: 32, weight: .semibold))
-                        .foregroundColor(Paper.onPigment)
-                } else {
-                    Circle()
-                        .fill(Paper.ink.opacity(0.08))
-                        .frame(width: 74, height: 74)
-                    
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 28))
-                        .foregroundColor(Paper.inkSecondary)
-                }
-            }
-            .padding(.top, 10)
-            
-            VStack(spacing: 6) {
-                Text(badge.title(for: language))
-                    .font(PaperFont.font(size: 20, weight: .semibold))
-                    .foregroundColor(primaryTextColor)
-                
-                Text(badge.description(for: language))
-                    .font(PaperFont.font(size: 14))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            
+        VStack(spacing: 18) {
+            BadgeNiche(badge: badge, width: 96)
+
+            LuysScreenTitle(
+                title: badge.title(for: language),
+                subtitle: badge.description(for: language),
+                language: language
+            )
+
             if badge.isUnlocked {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .foregroundColor(Paper.gold)
-                    Text("badge_unlocked_message".localized(for: language))
-                        .font(PaperFont.font(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Paper.gold.opacity(0.12))
-                .cornerRadius(16)
+                Text("badge_unlocked_message".localized(for: language))
+                    .font(PaperFont.font(size: 14.5, weight: .medium))
+                    .foregroundColor(Paper.gold)
+                    .multilineTextAlignment(.center)
             } else {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Text("\(badge.currentProgress) / \(badge.requiredCount)")
-                        .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundColor(primaryTextColor)
-                    
-                    ProgressView(value: badge.progressRatio)
-                        .tint(Paper.gold)
-                        .padding(.horizontal, 40)
+                        .font(PaperFont.font(size: 16, weight: .semibold).monospacedDigit())
+                        .foregroundColor(Paper.ink)
+                    LuysProgressBar(fraction: badge.progressRatio, height: 5)
                 }
+                .frame(maxWidth: 220)
             }
-            
-            Spacer()
+
+            Spacer(minLength: 0)
         }
-        .padding(.top, 20)
+        .padding(.horizontal, 24)
+        .padding(.top, 34)
+        .frame(maxWidth: .infinity)
+        .background(PaperBackground())
     }
 }

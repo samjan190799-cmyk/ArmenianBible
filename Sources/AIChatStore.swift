@@ -22,6 +22,14 @@ struct AIChatSummary: Identifiable, Codable, Equatable {
     var searchText: String
 }
 
+/// Почему ответ не пришёл. В историю не записывается: после перезапуска под вопросом остаётся просто «Повторить»
+struct AIChatFailure: Equatable {
+    /// Причина словами; nil, если человеку она ничего не скажет
+    let reason: String?
+    /// Повтор не поможет: сегодня вопросов больше нет или подписку не удалось подтвердить
+    let needsSubscription: Bool
+}
+
 final class AIChatStore: ObservableObject {
     static let shared = AIChatStore()
 
@@ -33,6 +41,10 @@ final class AIChatStore: ObservableObject {
     @Published private(set) var messages: [AIChatMessage] = []
     /// Беседы, в которых сейчас ждут ответ ИИ (ответ придёт в свою беседу, даже если человек ушёл в другую)
     @Published private(set) var pendingIDs: Set<UUID> = []
+    /// Беседы, где на последний вопрос не пришёл ответ, и почему
+    @Published private(set) var failures: [UUID: AIChatFailure] = [:]
+    /// Из беседы открыли стих в Библии: вернутся на вкладку, и она должна остаться на экране
+    var keepsChatOnReturn = false
 
     private let legacyKey = "ai_spiritual_chat_messages"
     private let maxChats = 200
@@ -64,9 +76,20 @@ final class AIChatStore: ObservableObject {
     func setPending(_ pending: Bool, for id: UUID) {
         if pending {
             pendingIDs.insert(id)
+            failures[id] = nil
         } else {
             pendingIDs.remove(id)
         }
+    }
+
+    func setFailure(_ failure: AIChatFailure, for id: UUID) {
+        guard summaries.contains(where: { $0.id == id }) else { return }
+        failures[id] = failure
+    }
+
+    /// Беседа, в которую писали последней: её предлагает продолжить начальный экран
+    var latest: AIChatSummary? {
+        summaries.max { $0.updatedAt < $1.updatedAt }
     }
 
     /// Беседы, подходящие под запрос (по названию и вопросам); без запроса все
@@ -173,6 +196,7 @@ final class AIChatStore: ObservableObject {
     func delete(_ id: UUID) {
         summaries.removeAll { $0.id == id }
         pendingIDs.remove(id)
+        failures[id] = nil
         removeFiles(for: id)
         if currentID == id {
             currentID = nil
@@ -188,6 +212,7 @@ final class AIChatStore: ObservableObject {
         }
         summaries = []
         pendingIDs = []
+        failures = [:]
         currentID = nil
         messages = []
         try? FileManager.default.removeItem(at: indexURL)

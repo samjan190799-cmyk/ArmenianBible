@@ -12,7 +12,6 @@ struct PomegranateSanctuarySheetView: View {
     @State private var isShowingGrowthGuide: Bool = false
     @State private var dewAnimationPulse: Bool = false
     @State private var isSparkBurstActive: Bool = false
-    @State private var isSharingTreeCard: Bool = false
     @State private var shareItem: ShareItem? = nil
     // Заход на экран древа пишется в статистику один раз за показ
     @State private var openTracked: Bool = false
@@ -21,105 +20,45 @@ struct PomegranateSanctuarySheetView: View {
         bibleManager.appLanguage
     }
     
-    private var accentColor: Color {
-        bibleManager.accentTheme.color
-    }
-    
     var body: some View {
         NavigationStack {
             ZStack {
-                // MARK: - Фоновый градиент священного храмового сада
                 PaperBackground()
                 
                 ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        // 1. Верхний заголовок стадии
-                        stageHeaderView
-                            .padding(.top, 8)
-                        
-                        // 2. Интерактивное величественное Древо Граната
-                        ZStack {
-                            // Древо дорастает от того, каким его видели в прошлый раз, до нынешнего
-                            PomegranateGrowingTreeView(
-                                height: 290,
-                                onFruitTapped: { fruitIndex in
-                                    handleFruitTap(index: fruitIndex)
-                                },
-                                onDailyFruitTapped: {
-                                    // Плод дня вырос за задание: показываем, какие задания ещё остались
-                                    bibleManager.triggerHapticImpact(.light)
-                                    withAnimation(.easeInOut(duration: 0.45)) {
-                                        proxy.scrollTo("tasks", anchor: .top)
-                                    }
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 26) {
+                            stageHeader
+
+                            tree(scrollToTasks: {
+                                withAnimation(.easeInOut(duration: 0.45)) {
+                                    proxy.scrollTo("tasks", anchor: .top)
                                 }
-                            )
+                            })
                             
-                            // Салют искр при сборе/тапе на плод
-                            RubySparkleBurstView(isTriggered: isSparkBurstActive)
-                                .offset(y: -60)
+                            today
                             
-                            // Рябь омовения росой
-                            DewRippleView(isTriggered: dewAnimationPulse, color: Paper.lapis)
-                                .offset(y: -50)
+                            dailyTasks
+                                .id("tasks")
                             
-                            // Подсказка нажать на плод
-                            if treeManager.currentStage >= .bloomingTree {
-                                VStack {
-                                    Spacer()
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "hand.tap.fill")
-                                            .font(.system(size: 11))
-                                        Text(language == .armenian ? "Հպվեք նռանը՝ պտուղը բացելու համար" : (language == .russian ? "Коснитесь плода, чтобы открыть благословение" : "Tap any pomegranate to reveal blessing"))
-                                            .font(PaperFont.font(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundColor(colorScheme == .dark ? Paper.gold : Paper.gold)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        Capsule()
-                                            .fill(Paper.sheetRaised)
-                                            .shadow(color: Paper.shadow, radius: 4)
-                                    )
-                                    .padding(.bottom, -12)
-                                }
-                            }
+                            growth
+
+                            spiritualFruits
+
+                            promiseVerse
                         }
-                        .frame(height: 310)
-                        
-                        // 3. Плашка утренней росы (Закон Благодати)
-                        morningDewStatusCard
-                            .padding(.horizontal, 20)
-                        
-                        // 4. Шкала сада: росинки за чтение, свечи и задания
-                        gardenLevelCard
-                            .padding(.horizontal, 20)
-                        
-                        // 5. Задания дня
-                        dailyTasksCard
-                            .padding(.horizontal, 20)
-                            .id("tasks")
-                        
-                        // 6. Карточка прогресса до следующей стадии
-                        growthProgressBarCard
-                            .padding(.horizontal, 20)
-                        
-                        // 5. 9 Плодов Духа (Галатам 5:22-23)
-                        spiritualFruitsSection
-                            .padding(.horizontal, 20)
-                        
-                        // 6. Библейское слово обетования
-                        promiseVerseCard
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 36)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 2)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
                     }
-                }
-                .onAppear {
-                    // Для CI: -pomegranate_scroll tasks прокручивает экран к заданиям дня
-                    if UserDefaults.standard.string(forKey: "pomegranate_scroll") == "tasks" {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { proxy.scrollTo("tasks", anchor: .top) }
+                    .onAppear {
+                        // Для CI: -pomegranate_scroll tasks прокручивает экран к заданиям дня
+                        if UserDefaults.standard.string(forKey: "pomegranate_scroll") == "tasks" {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { proxy.scrollTo("tasks", anchor: .top) }
+                        }
                     }
-                }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -133,50 +72,23 @@ struct PomegranateSanctuarySheetView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        bibleManager.triggerHapticImpact(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Paper.inkSecondary)
-                    }
+                LuysCloseItem(language: language) {
+                    bibleManager.triggerHapticImpact(.light)
+                    dismiss()
                 }
-                
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        Button {
-                            bibleManager.triggerHapticImpact(.light)
-                            isShowingGrowthGuide = true
-                        } label: {
-                            Image(systemName: "questionmark.circle.fill")
-                                .font(.system(size: 20))
-                                .foregroundColor(Paper.cinnabar)
-                        }
-
-                        Button {
-                            bibleManager.triggerHapticImpact(.medium)
-                            shareGardenAsCard()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text(language == .armenian ? "Կիսվել" : (language == .russian ? "Поделиться" : "Share"))
-                                    .font(PaperFont.font(size: 13, weight: .semibold))
-                            }
-                            .foregroundColor(Paper.cinnabar)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Paper.cinnabar.opacity(0.12))
-                            .clipShape(Capsule())
-                        }
+                    Button {
+                        bibleManager.triggerHapticImpact(.medium)
+                        shareGardenAsCard()
+                    } label: {
+                        LuysBarIcon(symbol: "square.and.arrow.up")
                     }
+                    .accessibilityLabel(Text(language.pick(hy: "Կիսվել", ru: "Поделиться", en: "Share")))
                 }
             }
             .sheet(item: $showingFruitDetail) { fruit in
                 SpiritualFruitDetailSheetView(fruit: fruit, language: language)
-                    .presentationDetents([.medium, .fraction(0.68)])
+                    .presentationDetents([.fraction(0.72), .large])
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $isShowingGrowthGuide) {
@@ -186,7 +98,7 @@ struct PomegranateSanctuarySheetView: View {
             }
             .sheet(item: $showingStageDetail) { stage in
                 PomegranateStageDetailSheetView(stage: stage, currentStage: treeManager.currentStage, currentStreak: treeManager.daysStreak, language: language)
-                    .presentationDetents([.medium, .fraction(0.68)])
+                    .presentationDetents([.fraction(0.68), .large])
                     .presentationDragIndicator(.visible)
             }
             .sheet(item: $shareItem) { item in
@@ -195,299 +107,187 @@ struct PomegranateSanctuarySheetView: View {
         }
     }
     
-    // MARK: - 1. Верхний заголовок стадии
-    private var stageHeaderView: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 13))
-                    .foregroundColor(Paper.cinnabar)
-                
-                Text(language == .armenian ? "ՀՈԳԵՎՈՐ ԱՃԻ ՆՌՆԵՆԻ" : (language == .russian ? "ДРЕВО ДУХОВНОГО РОСТА" : "TREE OF SPIRITUAL GROWTH"))
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-                    .tracking(1.2)
-                
-                Image(systemName: "sparkles")
-                    .font(.system(size: 13))
-                    .foregroundColor(Paper.cinnabar)
-            }
-            
-            Text(treeManager.currentStage.title(for: language))
-                .font(PaperFont.font(size: 26, weight: .semibold))
-                .foregroundColor(Paper.ink)
-            
-            Text(treeManager.currentStage.description(for: language))
-                .font(PaperFont.font(size: 13))
-                .foregroundColor(Paper.inkSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-
-            // Кнопка руководства "Как растёт дерево?"
+    // MARK: - 1. Название ступени
+    private var stageHeader: some View {
+        VStack(spacing: 4) {
+            LuysScreenTitle(
+                title: treeManager.currentStage.title(for: language),
+                subtitle: treeManager.currentStage.description(for: language),
+                language: language
+            )
             Button {
                 bibleManager.triggerHapticImpact(.light)
                 isShowingGrowthGuide = true
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "questionmark.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(language == .armenian ? "Ինչպե՞ս է աճում ծառը" : (language == .russian ? "Как растёт дерево?" : "How does the tree grow?"))
-                        .font(PaperFont.font(size: 12, weight: .semibold))
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                }
-                .foregroundColor(Paper.cinnabar)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Paper.cinnabar.opacity(0.10))
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(Paper.cinnabar.opacity(0.25), lineWidth: 1))
+                AIChatLink(title: language.pick(hy: "Ինչպե՞ս է աճում ծառը", ru: "Как растёт дерево?", en: "How does the tree grow?"), size: 15, color: Paper.gold)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
-            .padding(.top, 2)
+            .buttonStyle(.plain)
         }
     }
-    
-    // MARK: - 2. Карточка Утренней Росы (Закон Милосердия)
-    private var morningDewStatusCard: some View {
-        HStack(spacing: 16) {
+
+    // MARK: - 2. Древо
+    private func tree(scrollToTasks: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
             ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: treeManager.isWateredToday ? [
-                                Paper.lapis,
-                                Paper.lapis
-                            ] : [
-                                Paper.goldFill,
-                                Paper.goldFill
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 48, height: 48)
-                    .shadow(color: (treeManager.isWateredToday ? Paper.lapis : Paper.gold).opacity(0.35), radius: 6)
-                
-                Image(systemName: treeManager.isWateredToday ? "drop.fill" : "drop.triangle.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(treeManager.isWateredToday && colorScheme == .light ? Paper.onAccent : Paper.ink)
-            }
-            
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(treeManager.isWateredToday ?
-                         (language == .armenian ? "Օրհնված է երկնային ցողով" : (language == .russian ? "Омыто небесной росой" : "Blessed with Heavenly Dew")) :
-                         (language == .armenian ? "Սպասում է առավոտյան ցողի" : (language == .russian ? "Жаждет утренней росы" : "Awaiting Morning Dew")))
-                        .font(PaperFont.font(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    
-                    if treeManager.isWateredToday {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 14))
-                            .foregroundColor(Paper.moss)
+                // Древо дорастает от того, каким его видели в прошлый раз, до нынешнего
+                PomegranateGrowingTreeView(
+                    height: 290,
+                    onFruitTapped: { fruitIndex in
+                        handleFruitTap(index: fruitIndex)
+                    },
+                    onDailyFruitTapped: {
+                        // Плод дня вырос за задание: показываем, какие задания ещё остались
+                        bibleManager.triggerHapticImpact(.light)
+                        scrollToTasks()
                     }
-                }
+                )
                 
-                Text(treeManager.isWateredToday ?
-                     (language == .armenian ? "Ձեր աղոթքն ու Խոսքի ընթերցումը սնում են ծառը:" : (language == .russian ? "Слово Божье и молитва питают корни древа." : "God's Word and prayer nourish your tree today.")) :
-                     (language == .armenian ? "Կարդացեք օրվա համարը կամ վառեք մոմ:" : (language == .russian ? "Прочтите стих дня или зажгите свечу в храме." : "Read today's verse or light a prayer candle.")))
-                    .font(PaperFont.font(size: 12))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineLimit(2)
+                // Искры при нажатии на плод
+                RubySparkleBurstView(isTriggered: isSparkBurstActive)
+                    .offset(y: -60)
+
+                // Рябь омовения росой
+                DewRippleView(isTriggered: dewAnimationPulse, color: Paper.lapis)
+                    .offset(y: -50)
             }
+            .frame(height: 300)
+            .padding(.horizontal, -20)
             
-            Spacer()
-            
-            if !treeManager.isWateredToday {
-                Button {
+            if treeManager.currentStage >= .bloomingTree {
+                Text(language.pick(
+                    hy: "Հպվեք նռանը՝ պտուղը բացելու համար",
+                    ru: "Коснитесь плода, чтобы открыть благословение",
+                    en: "Tap any pomegranate to reveal blessing"
+                ))
+                .font(PaperFont.font(size: 13.5))
+                .foregroundColor(Paper.inkSecondary)
+                .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    // MARK: - 3. Роса дня и ступень сада
+    private var today: some View {
+        VStack(spacing: 0) {
+            dewRow
+            LuysDivider(inset: 67)
+            gardenLevel
+        }
+        .paperSheet(cornerRadius: 20)
+    }
+
+    private var dewRow: some View {
+        let isWatered = treeManager.isWateredToday
+        return LuysRow(
+            title: isWatered
+                ? language.pick(hy: "Օրհնված է երկնային ցողով", ru: "Омыто небесной росой", en: "Blessed with Heavenly Dew")
+                : language.pick(hy: "Սպասում է առավոտյան ցողի", ru: "Жаждет утренней росы", en: "Awaiting Morning Dew"),
+            caption: isWatered
+                ? language.pick(hy: "Ձեր աղոթքն ու Խոսքի ընթերցումը սնում են ծառը:", ru: "Слово Божье и молитва питают корни древа.", en: "God's Word and prayer nourish your tree today.")
+                : language.pick(hy: "Կարդացեք օրվա համարը կամ վառեք մոմ:", ru: "Прочтите стих дня или зажгите свечу в храме.", en: "Read today's verse or light a prayer candle.")
+        ) {
+            LuysIconNiche(symbol: isWatered ? "drop.fill" : "drop", pigment: isWatered ? .lapis : .amber)
+        } trailing: {
+            if isWatered {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Paper.moss)
+                    .accessibilityHidden(true)
+            } else {
+                Button(language.pick(hy: "Ցողել", ru: "Омыть", en: "Water")) {
                     dewAnimationPulse = false
                     withAnimation {
                         dewAnimationPulse = true
                     }
                     treeManager.nourishWithDew(amount: 1)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 10))
-                        Text(language == .armenian ? "Ցողել" : (language == .russian ? "Омыть" : "Water"))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                    }
-                    .foregroundColor(Paper.onAccent)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(
-                        LinearGradient(
-                            colors: [Paper.lapis, Paper.lapis],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .clipShape(Capsule())
-                    .shadow(color: Paper.shadow, radius: 5, y: 2)
-                    .overlay(
-                        Capsule().stroke(Paper.lapis.opacity(0.6), lineWidth: 1.2)
-                    )
                 }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
+                .buttonStyle(LuysButtonStyle(isWide: false))
+                .fixedSize()
             }
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(treeManager.isWateredToday ? Paper.lapis.opacity(0.45) : Paper.gold.opacity(0.45), lineWidth: 1.2)
-        )
     }
     
-    // MARK: - Шкала сада: росинки
-    private var gardenLevelCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "drop.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Paper.lapis)
-                    Text(language.pick(
-                        hy: "Այգու աստիճան \(treeManager.gardenLevel)",
-                        ru: "Ступень сада \(treeManager.gardenLevel)",
-                        en: "Garden level \(treeManager.gardenLevel)"
-                    ))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                }
-
+    private var gardenLevel: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(language.pick(
+                    hy: "Այգու աստիճան \(treeManager.gardenLevel)",
+                    ru: "Ступень сада \(treeManager.gardenLevel)",
+                    en: "Garden level \(treeManager.gardenLevel)"
+                ))
+                .font(PaperFont.font(size: 16.5, weight: .medium))
+                .foregroundColor(Paper.ink)
                 Spacer()
-
-                Text("\(treeManager.seedsIntoLevel)/\(treeManager.seedsForLevel)")
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.lapis)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Paper.lapis.opacity(0.12))
-                    .clipShape(Capsule())
+                Text("\(treeManager.seedsIntoLevel) / \(treeManager.seedsForLevel)")
+                    .font(PaperFont.font(size: 14, weight: .medium).monospacedDigit())
+                    .foregroundColor(Paper.inkSecondary)
             }
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Paper.fillSubtle)
-                        .frame(height: 8)
-                    Capsule()
-                        .fill(LinearGradient(colors: [Paper.lapis, Paper.gold], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(8, geo.size.width * CGFloat(treeManager.levelProgress)), height: 8)
-                }
-            }
-            .frame(height: 8)
+            LuysProgressBar(fraction: Double(treeManager.levelProgress), height: 5)
 
             Text(language.pick(
                 hy: "Յուրաքանչյուր կարդացած գլուխ, մոմ և կատարված առաջադրանք ցող է տալիս: Ընդամենը՝ \(treeManager.totalSeeds)",
                 ru: "Каждая прочитанная глава, свеча и выполненное задание дают росинки. Всего собрано: \(treeManager.totalSeeds)",
                 en: "Every chapter you read, candle you light and task you finish gives dew. Collected so far: \(treeManager.totalSeeds)"
             ))
-            .font(PaperFont.font(size: 12))
+            .font(PaperFont.font(size: 13))
             .foregroundColor(Paper.inkSecondary)
-            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Paper.lapis.opacity(0.35), lineWidth: 1.2)
-        )
     }
 
-    // MARK: - Задания дня
-    private var dailyTasksCard: some View {
+    // MARK: - 4. Задания дня
+    private var dailyTasks: some View {
         let tasks = treeManager.todayTasks
         let doneCount = tasks.filter { treeManager.completedTasks.contains($0) }.count
         let allDone = !tasks.isEmpty && doneCount == tasks.count
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(language.pick(hy: "ՕՐՎԱ ԱՌԱՋԱԴՐԱՆՔՆԵՐԸ", ru: "ЗАДАНИЯ ДНЯ", en: "TODAY'S TASKS"))
-                    .font(PaperFont.font(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-                    .tracking(1.0)
+        return VStack(spacing: 12) {
+            LuysSectionTitle(
+                text: language.pick(hy: "Օրվա առաջադրանքները", ru: "Задания дня", en: "Today's tasks"),
+                language: language,
+                note: "\(doneCount) / \(tasks.count)"
+            )
+            .padding(.horizontal, 6)
 
-                Spacer()
-
-                Text("\(doneCount)/\(tasks.count)")
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .foregroundColor(allDone ? Paper.moss : Paper.cinnabar)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background((allDone ? Paper.moss : Paper.cinnabar).opacity(0.12))
-                    .clipShape(Capsule())
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Paper.fillSubtle)
-                        .frame(height: 8)
-                    Capsule()
-                        .fill(LinearGradient(colors: [Paper.cinnabar, Paper.gold], startPoint: .leading, endPoint: .trailing))
-                        .frame(
-                            width: doneCount == 0 ? 0 : max(8, geo.size.width * CGFloat(doneCount) / CGFloat(max(1, tasks.count))),
-                            height: 8
-                        )
-                }
-            }
-            .frame(height: 8)
-
-            VStack(spacing: 12) {
+            VStack(spacing: 0) {
                 ForEach(tasks) { task in
                     taskRow(task)
+                    LuysDivider(inset: 67)
                 }
-            }
 
-            HStack(spacing: 8) {
-                Image(systemName: allDone ? "checkmark.seal.fill" : "gift.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(allDone ? Paper.moss : Paper.gold)
-                Text(allDone
-                     ? language.pick(
-                        hy: "Բոլոր առաջադրանքները կատարված են՝ բոնուսը ստացված է",
-                        ru: "Все задания выполнены, награда получена",
-                        en: "All tasks are done, the bonus is yours"
-                     )
-                     : language.pick(
-                        hy: "Բոլոր առաջադրանքների համար՝ +\(PomegranateTreeManager.perfectDayBonus) բոնուս ցող",
-                        ru: "За все задания дня: ещё +\(PomegranateTreeManager.perfectDayBonus) росинки",
-                        en: "For all of today's tasks: another +\(PomegranateTreeManager.perfectDayBonus) dew"
-                     ))
-                    .font(PaperFont.font(size: 12, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                Spacer()
-                if treeManager.perfectDays > 0 {
-                    Text(language.pick(
-                        hy: "\(treeManager.perfectDays) կատարյալ օր",
-                        ru: "\(treeManager.perfectDays) идеальных дн.",
-                        en: "\(treeManager.perfectDays) perfect days"
-                    ))
-                    .font(PaperFont.font(size: 11, weight: .semibold))
-                    .foregroundColor(Paper.gold)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(allDone
+                         ? language.pick(
+                            hy: "Բոլոր առաջադրանքները կատարված են՝ բոնուսը ստացված է",
+                            ru: "Все задания выполнены, награда получена",
+                            en: "All tasks are done, the bonus is yours"
+                         )
+                         : language.pick(
+                            hy: "Բոլոր առաջադրանքների համար՝ +\(PomegranateTreeManager.perfectDayBonus) բոնուս ցող",
+                            ru: "За все задания дня: ещё +\(PomegranateTreeManager.perfectDayBonus) росинки",
+                            en: "For all of today's tasks: another +\(PomegranateTreeManager.perfectDayBonus) dew"
+                         ))
+                        .foregroundColor(allDone ? Paper.moss : Paper.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if treeManager.perfectDays > 0 {
+                        Text(language.pick(
+                            hy: "\(treeManager.perfectDays) կատարյալ օր",
+                            ru: "\(treeManager.perfectDays) идеальных дн.",
+                            en: "\(treeManager.perfectDays) perfect days"
+                        ))
+                        .foregroundColor(Paper.gold)
+                        .fixedSize()
+                    }
                 }
+                .font(PaperFont.font(size: 13.5, weight: .medium))
+                .padding(16)
             }
+            .paperSheet(cornerRadius: 20)
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Paper.cinnabar.opacity(0.35), lineWidth: 1.2)
-        )
     }
 
     private func confirmManualTask(_ task: PomegranateTask) {
@@ -502,238 +302,128 @@ struct PomegranateSanctuarySheetView: View {
     private func taskRow(_ task: PomegranateTask) -> some View {
         let done = treeManager.completedTasks.contains(task)
         let progress = treeManager.taskProgress[task] ?? 0
-        let tint = done ? Paper.moss : Paper.gold
-        return HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(tint.opacity(0.16))
-                    .frame(width: 36, height: 36)
-                Image(systemName: done ? "checkmark" : task.icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(tint)
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title(for: language))
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .foregroundColor(done ? Paper.inkSecondary : Paper.ink)
-                Text(task.target > 1 ? "\(progress)/\(task.target) · " + task.hint(for: language) : task.hint(for: language))
-                    .font(PaperFont.font(size: 12))
-                    .foregroundColor(Paper.inkSecondary)
-                    .lineLimit(2)
-                // Такие задания приложение проверить не может: подтверждение здесь и есть заход в раздел древа
-                if task.isManual && !done {
-                    Button {
-                        bibleManager.triggerHapticImpact(.medium)
-                        confirmManualTask(task)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 12))
-                            Text(language.pick(hy: "Կատարված է", ru: "Выполнено", en: "Done"))
-                                .font(PaperFont.font(size: 12, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.onAccent)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(Paper.lapis))
-                    }
-                    .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
-                    .padding(.top, 6)
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 2) {
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 10))
-                Text("+\(task.dew)")
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-            }
-            .foregroundColor(done ? Paper.moss : Paper.lapis)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Capsule().fill((done ? Paper.moss : Paper.lapis).opacity(0.12)))
-        }
-    }
-
-    // MARK: - 3. Прогресс роста и Дорожная карта 6 Стадий
-    private var growthProgressBarCard: some View {
-        VStack(spacing: 14) {
-            // Верхняя плашка стрика и дней
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Paper.cinnabar)
-                    
-                    Text("\(treeManager.daysStreak)")
-                        .font(PaperFont.font(size: 16, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    
-                    Text(language == .armenian ? "օր Խոսքի մեջ" : (language == .russian ? "дн. в Слове" : "days in Word"))
-                        .font(PaperFont.font(size: 13, weight: .medium))
-                        .foregroundColor(Paper.inkSecondary)
-                }
-                
-                Spacer()
-                
-                let nextTarget = treeManager.currentStage.nextStageTargetDays
-                let daysLeft = max(0, nextTarget - treeManager.daysStreak)
-                
-                Text(daysLeft > 0 ?
-                     (language == .armenian ? "Եվս \(daysLeft) օր մինչև հաջորդ փուլը" : (language == .russian ? "Еще \(daysLeft) дн. до след. ступени" : "\(daysLeft) days to next stage")) :
-                     (language == .armenian ? "Բարձրագույն աստիճան" : (language == .russian ? "Высшая ступень благодати" : "Highest state of grace")))
-                    .font(PaperFont.font(size: 12, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-            }
-            
-            // Полоса прогресса
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Paper.fillSubtle)
-                        .frame(height: 8)
-                    
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [Paper.cinnabar, Paper.gold],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(8, geo.size.width * CGFloat(treeManager.progressToNextStage)), height: 8)
-                }
-            }
-            .frame(height: 8)
-            
-            // Дорожная карта всех 6 стадий (Stage Roadmap)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(language == .armenian ? "ԱՃԻ 6 ՓՈՒԼԵՐԸ (ՍԵՂՄԵՔ ՓՈՒԼԻՆ)" : (language == .russian ? "6 СТАДИЙ РОСТА (НАЖМИТЕ ДЛЯ ДЕТАЛЕЙ)" : "6 GROWTH STAGES (TAP FOR DETAILS)"))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.inkSecondary)
-                        .tracking(0.8)
-                    
-                    Spacer()
-                    
-                    Button {
-                        bibleManager.triggerHapticImpact(.light)
-                        isShowingGrowthGuide = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(language == .armenian ? "Կանոններ" : (language == .russian ? "Правила" : "Rules"))
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.cinnabar)
-                    }
-                }
-                
-                // Горизонтальный скролл со всеми 6 стадиями
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(PomegranateStage.allCases, id: \.rawValue) { stage in
-                            let isCurrent = (stage == treeManager.currentStage)
-                            let isCompleted = (stage < treeManager.currentStage)
-                            
-                            Button {
-                                bibleManager.triggerHapticImpact(.light)
-                                showingStageDetail = stage
-                            } label: {
-                                VStack(spacing: 4) {
-                                    ZStack(alignment: .topTrailing) {
-                                        PomegranateTreeView(stage: stage, style: .compact(height: 44))
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                                    .fill(Paper.page)
-                                            )
-                                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                                            .saturation(stage > treeManager.currentStage ? 0 : 1)
-                                            .opacity(stage > treeManager.currentStage ? 0.45 : 1)
-
-                                        if isCompleted {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .symbolRenderingMode(.palette)
-                                            .foregroundStyle(Paper.onAccent, Paper.moss)
-                                                .offset(x: 4, y: -4)
-                                        }
-                                    }
-                                    
-                                    Text(stage.title(for: language))
-                                        .font(PaperFont.font(size: 11, weight: isCurrent ? .semibold : .medium))
-                                        .foregroundColor(isCurrent ? (Paper.ink) : .secondary)
-                                        .lineLimit(1)
-                                    
-                                    Text("\(stage.requiredDays)+ " + (language == .armenian ? "օր" : (language == .russian ? "дн" : "d")))
-                                        .font(PaperFont.font(size: 10, weight: isCurrent ? .semibold : .regular))
-                                        .foregroundColor(isCurrent ? Paper.cinnabar : Paper.inkSecondary.opacity(0.7))
-                                }
-                                .padding(.vertical, 8)
-                                .padding(.horizontal, 10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(isCurrent ? Paper.cinnabar.opacity(0.12) : Color.clear)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(isCurrent ? Paper.cinnabar : (isCompleted ? Paper.moss.opacity(0.4) : Color.clear), lineWidth: 1.2)
-                                )
-                            }
-                            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Paper.cinnabar.opacity(0.35), lineWidth: 1.2)
-        )
-    }
-    
-    // MARK: - 4. 9 Плодов Духа (Галатам 5:22-23)
-    private var spiritualFruitsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(language == .armenian ? "ՍՈՒՐԲ ՀՈԳՈՒ 9 ՊՏՈՒՂՆԵՐԸ" : (language == .russian ? "9 ПЛОДОВ СВЯТОГО ДУХА" : "9 FRUITS OF THE HOLY SPIRIT"))
-                        .font(PaperFont.font(size: 11, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .tracking(1.0)
-                    
-                    Text(language == .armenian ? "Գաղատացիս 5:22-23" : (language == .russian ? "Послание к Галатам 5:22-23" : "Galatians 5:22-23"))
+        return VStack(alignment: .leading, spacing: 0) {
+            LuysRow(
+                title: task.title(for: language),
+                caption: task.target > 1 ? "\(progress) / \(task.target) · " + task.hint(for: language) : task.hint(for: language),
+                titleSize: 16
+            ) {
+                LuysIconNiche(symbol: done ? "checkmark" : task.icon, pigment: done ? .moss : .amber)
+            } trailing: {
+                HStack(spacing: 3) {
+                    Image(systemName: "drop.fill")
+                        .font(.system(size: 11))
+                    Text("+\(task.dew)")
                         .font(PaperFont.font(size: 14, weight: .semibold))
-                        .foregroundColor(Paper.ink)
                 }
-                
-                Spacer()
-                
-                Text("\(treeManager.visibleFruitsCount)/9")
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Paper.cinnabar.opacity(0.12))
-                    .clipShape(Capsule())
+                .foregroundColor(done ? Paper.moss : Paper.gold)
+                .fixedSize()
             }
+            // Такие задания приложение проверить не может: подтверждение здесь и есть заход в раздел древа
+            if task.isManual && !done {
+                Button(language.pick(hy: "Կատարված է", ru: "Выполнено", en: "Done")) {
+                    bibleManager.triggerHapticImpact(.medium)
+                    confirmManualTask(task)
+                }
+                .buttonStyle(LuysButtonStyle(kind: .secondary, isWide: false))
+                .padding(.leading, 67)
+                .padding(.bottom, 12)
+            }
+        }
+    }
+
+    // MARK: - 5. Дни в Слове и шесть стадий
+    private var growth: some View {
+        let nextTarget = treeManager.currentStage.nextStageTargetDays
+        let daysLeft = max(0, nextTarget - treeManager.daysStreak)
+        return VStack(spacing: 12) {
+            LuysSectionTitle(text: language.pick(hy: "Աճի 6 փուլերը", ru: "6 стадий роста", en: "6 growth stages"), language: language)
+                .padding(.horizontal, 6)
+
+            VStack(spacing: 16) {
+                VStack(spacing: 9) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(treeManager.daysStreak) " + language.pick(hy: "օր Խոսքի մեջ", ru: "дн. в Слове", en: "days in Word"))
+                            .font(PaperFont.font(size: 16.5, weight: .medium))
+                            .foregroundColor(Paper.ink)
+                        Spacer(minLength: 0)
+                        Text(daysLeft > 0
+                             ? language.pick(hy: "Եվս \(daysLeft) օր մինչև հաջորդ փուլը", ru: "Еще \(daysLeft) дн. до след. ступени", en: "\(daysLeft) days to next stage")
+                             : language.pick(hy: "Բարձրագույն աստիճան", ru: "Высшая ступень благодати", en: "Highest state of grace"))
+                            .font(PaperFont.font(size: 13))
+                            .foregroundColor(Paper.inkSecondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LuysProgressBar(fraction: Double(treeManager.progressToNextStage), height: 5)
+                }
+                .padding(.horizontal, 16)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(PomegranateStage.allCases, id: \.rawValue) { stage in
+                            stageArch(stage)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            .padding(.vertical, 16)
+            .paperSheet(cornerRadius: 20)
+        }
+    }
+
+    private func stageArch(_ stage: PomegranateStage) -> some View {
+        let isCurrent = stage == treeManager.currentStage
+        let isAhead = stage > treeManager.currentStage
+        return Button {
+            bibleManager.triggerHapticImpact(.light)
+            showingStageDetail = stage
+        } label: {
+            VStack(spacing: 6) {
+                HomeNiche(art: .tree(stage, isThirsty: false), width: 66)
+                    .saturation(isAhead ? 0 : 1)
+                    .opacity(isAhead ? 0.45 : 1)
+                VStack(spacing: 1) {
+                    Text(stage.title(for: language))
+                        .font(PaperFont.font(size: 13, weight: isCurrent ? .semibold : .medium))
+                        .foregroundColor(isCurrent ? Paper.ink : Paper.inkSecondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Text("\(stage.requiredDays)+ " + language.pick(hy: "օր", ru: "дн", en: "d"))
+                        .font(PaperFont.font(size: 12))
+                        .foregroundColor(isCurrent ? Paper.gold : Paper.inkTertiary)
+                }
+                .multilineTextAlignment(.center)
+                Capsule()
+                    .fill(isCurrent ? Paper.goldFill : Color.clear)
+                    .frame(width: 26, height: 2.5)
+            }
+            .frame(width: 84)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    // MARK: - 6. Девять плодов Духа (Галатам 5:22-23)
+    private var spiritualFruits: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 3) {
+                LuysSectionTitle(
+                    text: language.pick(hy: "Սուրբ Հոգու 9 պտուղները", ru: "9 плодов Святого Духа", en: "9 fruits of the Holy Spirit"),
+                    language: language,
+                    note: "\(treeManager.visibleFruitsCount) / 9"
+                )
+                Text(language.pick(hy: "Գաղատացիս 5:22-23", ru: "Послание к Галатам 5:22-23", en: "Galatians 5:22-23"))
+                    .font(PaperFont.font(size: 13.5))
+                    .foregroundColor(Paper.inkSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 6)
             
-            // Сетка плодов 3x3
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 18) {
                 ForEach(Array(treeManager.spiritualFruits.enumerated()), id: \.element.id) { index, fruit in
-                    let isUnlocked = (index < treeManager.visibleFruitsCount)
-                    
+                    let isUnlocked = index < treeManager.visibleFruitsCount
                     Button {
                         if isUnlocked {
                             handleFruitTap(index: index + 1)
@@ -742,82 +432,47 @@ struct PomegranateSanctuarySheetView: View {
                         }
                     } label: {
                         VStack(spacing: 8) {
-                            ZStack(alignment: .bottomTrailing) {
-                                PomegranateFruitGlyph(size: 46, isLocked: !isUnlocked)
-
-                                Image(systemName: isUnlocked ? fruit.icon : "lock.fill")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundColor(isUnlocked ? Paper.cinnabar : Paper.inkTertiary)
-                                    .frame(width: 18, height: 18)
-                                    .background(Circle().fill(Paper.sheet))
-                                    .overlay(Circle().strokeBorder(Paper.hairline, lineWidth: 0.8))
-                            }
-                            
+                            PomegranateFruitGlyph(size: 50, isLocked: !isUnlocked)
                             Text(fruit.name(for: language))
-                                .font(PaperFont.font(size: 12, weight: .semibold))
-                                .foregroundColor(isUnlocked ? Paper.ink : Paper.inkSecondary)
-                                .lineLimit(1)
+                                .font(PaperFont.font(size: 14, weight: .medium))
+                                .foregroundColor(isUnlocked ? Paper.ink : Paper.inkTertiary)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.75)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(isUnlocked ? Paper.sheet : Paper.fillSubtle)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .stroke(isUnlocked ? Paper.cinnabar.opacity(0.3) : Color.clear, lineWidth: 1)
-                                )
-                        )
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
                 }
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 20)
+            .paperSheet(cornerRadius: 20)
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Paper.cinnabar.opacity(0.35), lineWidth: 1.2)
-        )
     }
     
-    // MARK: - 5. Библейское Слово Обетования
-    private var promiseVerseCard: some View {
+    // MARK: - 7. Библейское слово обетования
+    private var promiseVerse: some View {
         VStack(spacing: 8) {
-            Image(systemName: "quote.opening")
-                .font(.system(size: 20))
-                .foregroundColor(Paper.cinnabar.opacity(0.6))
-            
             Text(language == .armenian ?
                  "«Ես եմ որթատունկը, և դուք՝ ճյուղերը: Ով մնում է իմ մեջ, և ես՝ նրա մեջ, նա շատ պտուղ է բերում...»" :
                  (language == .russian ?
                   "«Я есмь Лоза, а вы ветви; кто пребывает во Мне, и Я в нем, тот приносит много плода; ибо без Меня не можете делать ничего.»" :
                   "«I am the vine; you are the branches. If you remain in me and I in you, you will bear much fruit...»"))
-                .font(PaperFont.font(size: 13, weight: .medium))
-                .foregroundColor(Paper.inkSecondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
+                .font(PaperFont.font(size: 16.5))
+                .foregroundColor(Paper.ink)
+                .lineSpacing(AIChatText.spacing(16.5, line: 1.5, language: language))
+                .fixedSize(horizontal: false, vertical: true)
             
-            Text(language == .armenian ? "Յովհաննու 15:5" : (language == .russian ? "От Иоанна 15:5" : "John 15:5"))
-                .font(PaperFont.font(size: 12, weight: .semibold))
-                .foregroundColor(Paper.cinnabar)
+            Text(language.pick(hy: "Յովհաննու 15:5", ru: "От Иоанна 15:5", en: "John 15:5"))
+                .font(PaperFont.font(size: 14, weight: .semibold))
+                .foregroundColor(Paper.gold)
         }
-        .padding(18)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Paper.cinnabar.opacity(colorScheme == .dark ? 0.08 : 0.04))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Paper.cinnabar.opacity(0.2), lineWidth: 0.8)
-                )
-        )
     }
-    
     
     // MARK: - Обработка тапа на плод
     private func handleFruitTap(index: Int) {
@@ -862,75 +517,55 @@ struct SpiritualFruitDetailSheetView: View {
     let fruit: SpiritualFruit
     let language: AppLanguage
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
-        VStack(spacing: 20) {
-            // Раскрытый плод граната
-            PomegranateFruitGlyph(size: 104, isOpen: true)
-                .shadow(color: Paper.shadow, radius: 10, y: 4)
-                .padding(.top, 14)
+        ZStack {
+            PaperBackground()
 
-            VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    Image(systemName: fruit.icon)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                    Text(fruit.name(for: language))
-                        .font(PaperFont.font(size: 26, weight: .semibold))
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    // Раскрытый плод граната
+                    PomegranateFruitGlyph(size: 112, isOpen: true)
+                        .padding(.top, 26)
+
+                    VStack(spacing: 6) {
+                        Text(fruit.name(for: language))
+                            .font(PaperFont.font(size: 26, weight: .semibold))
+                            .foregroundColor(Paper.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(fruit.scriptureRef)
+                            .font(PaperFont.font(size: 14, weight: .semibold))
+                            .foregroundColor(Paper.gold)
+                    }
+
+                    Text(fruit.scripture(for: language))
+                        .font(PaperFont.font(size: 18))
                         .foregroundColor(Paper.ink)
+                        .lineSpacing(AIChatText.spacing(18, line: 1.5, language: language))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(20)
+                        .frame(maxWidth: .infinity)
+                        .paperSheet(cornerRadius: 20)
+
+                    Text(fruit.blessing(for: language))
+                        .font(PaperFont.font(size: 15.5))
+                        .foregroundColor(Paper.inkSecondary)
+                        .lineSpacing(AIChatText.spacing(15.5, line: 1.45, language: language))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 8)
+
+                    Button(language.pick(hy: "Փակել", ru: "Принять благословение", en: "Accept Blessing")) {
+                        dismiss()
+                    }
+                    .buttonStyle(LuysButtonStyle())
+                    .padding(.top, 4)
                 }
-                
-                Text(fruit.scriptureRef)
-                    .font(PaperFont.font(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
-            
-            // Стихотворное Писание
-            VStack(spacing: 10) {
-                Text(fruit.scripture(for: language))
-                    .font(PaperFont.font(size: 15, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(6)
-                    .padding(.horizontal, 16)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Paper.fillSubtle)
-            )
-            .padding(.horizontal, 24)
-            
-            // Благословение
-            HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .foregroundColor(Paper.gold)
-                Text(fruit.blessing(for: language))
-                    .font(PaperFont.font(size: 13, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.horizontal, 24)
-            
-            Spacer()
-            
-            // Кнопка закрытия
-            Button {
-                dismiss()
-            } label: {
-                Text(language == .armenian ? "Փակել" : (language == .russian ? "Принять благословение" : "Accept Blessing"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(Paper.terracotta)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .shadow(color: Paper.shadow, radius: 8, y: 3)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
         }
     }
 }
@@ -1002,155 +637,125 @@ struct PomegranateGardenExportView: View {
 struct PomegranateGrowthGuideSheetView: View {
     let language: AppLanguage
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    // 1. Верхняя карточка-интро
-                    VStack(spacing: 10) {
-                        PomegranateTreeView(stage: .treeOfLife, style: .compact(height: 84))
-                            .background(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .fill(Paper.page)
+            ZStack {
+                PaperBackground()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
+                        LuysScreenHeader(
+                            art: .tree(.treeOfLife, isThirsty: false),
+                            title: language.pick(hy: "Ինչպե՞ս է աճում ծառը", ru: "Как растёт Древо веры?", en: "How does the Tree grow?"),
+                            subtitle: language.pick(
+                                hy: "Հոգևոր աճի նռնենին արտացոլում է ձեր ամենօրյա հոգևոր կյանքը և Աստծո Խոսքի մեջ հաստատուն մնալը:",
+                                ru: "Гранатовое Древо духовного роста отражает ваше ежедневное пребывание в Слове Божьем и молитве.",
+                                en: "The Spiritual Pomegranate Tree reflects your daily walk with the Word of God and prayer."
+                            ),
+                            language: language
+                        )
+
+                        // Правила роста
+                        VStack(alignment: .leading, spacing: 22) {
+                            guideRuleCard(
+                                icon: "book.fill",
+                                pigment: .lapis,
+                                title: language == .armenian ? "Ամենօրյա ընթերցում" : (language == .russian ? "Ежедневное чтение Слова" : "Daily Word Reading"),
+                                text: language == .armenian ?
+                                "Կարդացեք Աստվածաշնչի գլուխները. գլուխը հաշվվում է, երբ նրա վրա մնում եք առնվազն 20 վայրկյան: Օրվա առաջին գործողությունը ծառը ցողում է, և օրերի թիվը մեծանում է 1-ով:" :
+                                (language == .russian ?
+                                 "Читайте главы Писания: глава засчитывается, когда вы остаётесь на ней хотя бы 20 секунд. Первое за день действие омывает древо и добавляет +1 день." :
+                                 "Read chapters of Scripture: a chapter counts once you stay on it for at least 20 seconds. The first action of the day waters the tree and adds +1 day.")
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         
-                        Text(language == .armenian ? "Ինչպե՞ս է աճում ծառը" : (language == .russian ? "Как растёт Древо веры?" : "How does the Tree grow?"))
-                            .font(PaperFont.font(size: 22, weight: .semibold))
-                            .foregroundColor(Paper.ink)
+                            guideRuleCard(
+                                icon: "checklist",
+                                pigment: .garnet,
+                                title: language == .armenian ? "Օրվա առաջադրանքներ" : (language == .russian ? "Задания дня" : "Daily tasks"),
+                                text: language == .armenian ?
+                                "Ամեն օր չորս առաջադրանք է՝ գլուխ կարդալ, մոմ վառել և ևս երկուսը: Յուրաքանչյուրը ցող է տալիս, իսկ բոլորը միասին՝ բոնուս: Ցողը բարձրացնում է այգու աստիճանը: 7-րդ օրվանից յուրաքանչյուր կատարված առաջադրանքից հետո ծառի վրա նոր նուռ է աճում:" :
+                                (language == .russian ?
+                                 "Каждый день четыре задания: прочитать главу, зажечь свечу и ещё два. За каждое древо получает росинки, а за все вместе ещё бонус. Росинки поднимают ступень сада. С 7-го дня после каждого выполненного задания на древе вырастает новый гранат." :
+                                 "Every day brings four tasks: read a chapter, light a candle and two more. Each one gives dew, and all together give a bonus. Dew raises the garden level. From day 7, a new pomegranate grows on the tree after every finished task.")
+                            )
                         
-                        Text(language == .armenian ?
-                             "Հոգևոր աճի նռնենին արտացոլում է ձեր ամենօրյա հոգևոր կյանքը և Աստծո Խոսքի մեջ հաստատուն մնալը:" :
-                             (language == .russian ?
-                              "Гранатовое Древо духовного роста отражает ваше ежедневное пребывание в Слове Божьем и молитве." :
-                              "The Spiritual Pomegranate Tree reflects your daily walk with the Word of God and prayer."))
-                            .font(PaperFont.font(size: 13, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
+                            guideRuleCard(
+                                icon: "drop.fill",
+                                pigment: .lapis,
+                                title: language == .armenian ? "Երկնային առավոտյան ցող" : (language == .russian ? "Небесная утренняя роса" : "Morning Heavenly Dew"),
+                                text: language == .armenian ?
+                                "Յուրաքանչյուր նոր օր ծառը ստանում է երկնային ցող: Սեղմեք «Ցողել», կարդացեք գլուխ կամ վառեք մոմ՝ ծառը սնելու համար:" :
+                                (language == .russian ?
+                                 "Каждое утро дерево ожидает росы. Нажмите «Омыть», прочтите главу или зажгите свечу, чтобы напитать корни благодатью." :
+                                 "Every morning the tree receives dew. Tap 'Water', read a chapter or light a candle to nourish its holy roots.")
+                            )
+                        
+                            guideRuleCard(
+                                icon: "leaf.arrow.triangle.circlepath",
+                                pigment: .moss,
+                                title: language == .armenian ? "6 Սրբազան Փուլեր" : (language == .russian ? "6 Ступеней роста" : "6 Growth Stages"),
+                                text: language == .armenian ?
+                                "Սերմ (1-2 օր), ծիլ (3-6 օր), տնկի (7-13 օր), ծաղկած (14-29 օր), պտղաբեր (30-59 օր), Կենաց Ծառ (60+ օր):" :
+                                (language == .russian ?
+                                 "Семя (1-2 дн.), росток (3-6 дн.), деревце (7-13 дн.), цветы (14-29 дн.), плоды (30-59 дн.), Древо Жизни (60+ дн.)." :
+                                 "Seed (1-2 d), sprout (3-6 d), young tree (7-13 d), blooming (14-29 d), fruitful (30-59 d), Tree of Life (60+ d).")
+                            )
+                        
+                            guideRuleCard(
+                                icon: "heart.fill",
+                                pigment: .garnet,
+                                title: language == .armenian ? "Հոգու 9 Պտուղները (Գաղ. 5:22-23)" : (language == .russian ? "9 Плодов Духа (Гал. 5:22-23)" : "9 Fruits of the Spirit"),
+                                text: language == .armenian ?
+                                "14-րդ օրվանից ծառի ճյուղերին հասունանում են նռան պտուղները: Սեղմեք նռանը՝ բացելու համար Սիրո, Խնդության, Խաղաղության օրհնությունները:" :
+                                (language == .russian ?
+                                 "С 14 дня на ветвях созревают настоящие плоды граната. Коснитесь плода, чтобы открыть благословение Любви, Радости, Мира, Веры и других плодов Духа." :
+                                 "From day 14, ripe pomegranates appear on the tree. Tap any fruit to reveal holy blessings of Love, Joy, Peace, and Faith.")
+                            )
+                        
+                            guideRuleCard(
+                                icon: "shield.lefthalf.filled",
+                                pigment: .amber,
+                                title: language == .armenian ? "Ողորմության Օրենք (Անմահ Ծառ)" : (language == .russian ? "Закон Милосердия (Дерево не умирает)" : "Law of Grace (Tree Never Dies)"),
+                                text: language == .armenian ?
+                                "Եթե բաց եք թողել մի օր, ծառը չի մահանում: Այն պարզապես սպասում է ձեր վերադարձին և արթնանում է հենց որ կարդաք Աստծո Խոսքը:" :
+                                (language == .russian ?
+                                 "Если вы пропустили день, дерево не погибает! Оно лишь ждет росы и сразу оживает, как только вы возвращаетесь к чтению Писания." :
+                                 "If you miss a day, the tree does not perish! It only waits for morning dew and revives the moment you return to God's Word.")
+                            )
+                        }
                     }
-                    .padding(.top, 16)
-                    
-                    // 2. Карточки 5 ключевых правил
-                    VStack(spacing: 12) {
-                        guideRuleCard(
-                            icon: "book.fill",
-                            iconColor: Paper.lapis,
-                            title: language == .armenian ? "1. Ամենօրյա ընթերցում" : (language == .russian ? "1. Ежедневное чтение Слова" : "1. Daily Word Reading"),
-                            text: language == .armenian ?
-                            "Կարդացեք Աստվածաշնչի գլուխները. գլուխը հաշվվում է, երբ նրա վրա մնում եք առնվազն 20 վայրկյան: Օրվա առաջին գործողությունը ծառը ցողում է, և օրերի թիվը մեծանում է 1-ով:" :
-                            (language == .russian ?
-                             "Читайте главы Писания: глава засчитывается, когда вы остаётесь на ней хотя бы 20 секунд. Первое за день действие омывает древо и добавляет +1 день." :
-                             "Read chapters of Scripture: a chapter counts once you stay on it for at least 20 seconds. The first action of the day waters the tree and adds +1 day.")
-                        )
-                        
-                        guideRuleCard(
-                            icon: "checklist",
-                            iconColor: Paper.cinnabar,
-                            title: language == .armenian ? "2. Օրվա առաջադրանքներ" : (language == .russian ? "2. Задания дня" : "2. Daily tasks"),
-                            text: language == .armenian ?
-                            "Ամեն օր չորս առաջադրանք է՝ գլուխ կարդալ, մոմ վառել և ևս երկուսը: Յուրաքանչյուրը ցող է տալիս, իսկ բոլորը միասին՝ բոնուս: Ցողը բարձրացնում է այգու աստիճանը: 7-րդ օրվանից յուրաքանչյուր կատարված առաջադրանքից հետո ծառի վրա նոր նուռ է աճում:" :
-                            (language == .russian ?
-                             "Каждый день четыре задания: прочитать главу, зажечь свечу и ещё два. За каждое древо получает росинки, а за все вместе ещё бонус. Росинки поднимают ступень сада. С 7-го дня после каждого выполненного задания на древе вырастает новый гранат." :
-                             "Every day brings four tasks: read a chapter, light a candle and two more. Each one gives dew, and all together give a bonus. Dew raises the garden level. From day 7, a new pomegranate grows on the tree after every finished task.")
-                        )
-                        
-                        guideRuleCard(
-                            icon: "drop.fill",
-                            iconColor: Paper.lapis,
-                            title: language == .armenian ? "3. Երկնային առավոտյան ցող" : (language == .russian ? "3. Небесная утренняя роса" : "3. Morning Heavenly Dew"),
-                            text: language == .armenian ?
-                            "Յուրաքանչյուր նոր օր ծառը ստանում է երկնային ցող: Սեղմեք «Ցողել», կարդացեք գլուխ կամ վառեք մոմ՝ ծառը սնելու համար:" :
-                            (language == .russian ?
-                             "Каждое утро дерево ожидает росы. Нажмите «Омыть», прочтите главу или зажгите свечу, чтобы напитать корни благодатью." :
-                             "Every morning the tree receives dew. Tap 'Water', read a chapter or light a candle to nourish its holy roots.")
-                        )
-                        
-                        guideRuleCard(
-                            icon: "leaf.arrow.triangle.circlepath",
-                            iconColor: Paper.moss,
-                            title: language == .armenian ? "4. 6 Սրբազան Փուլեր" : (language == .russian ? "4. 6 Ступеней роста" : "4. 6 Growth Stages"),
-                            text: language == .armenian ?
-                            "🌱 Սերմ (1-2 օր) ➔ 🌿 Ծիլ (3-6 օր) ➔ 🌳 Տնկի (7-13 օր) ➔ 🌺 Ծաղկած (14-29 օր) ➔ 🍎 Պտղաբեր (30-59 օր) ➔ ✨ Կենաց Ծառ (60+ օր):" :
-                            (language == .russian ?
-                             "🌱 Семя (1-2 дн.) ➔ 🌿 Росток (3-6 дн.) ➔ 🌳 Деревце (7-13 дн.) ➔ 🌺 Цветы (14-29 дн.) ➔ 🍎 Плоды (30-59 дн.) ➔ ✨ Древо Жизни (60+ дн.):" :
-                             "🌱 Seed (1-2 d) ➔ 🌿 Sprout (3-6 d) ➔ 🌳 Young Tree (7-13 d) ➔ 🌺 Blooming (14-29 d) ➔ 🍎 Fruitful (30-59 d) ➔ ✨ Tree of Life (60+ d):")
-                        )
-                        
-                        guideRuleCard(
-                            icon: "heart.fill",
-                            iconColor: Paper.cinnabar,
-                            title: language == .armenian ? "5. Հոգու 9 Պտուղները (Գաղ. 5:22-23)" : (language == .russian ? "5. 9 Плодов Духа (Гал. 5:22-23)" : "5. 9 Fruits of the Spirit"),
-                            text: language == .armenian ?
-                            "14-րդ օրվանից ծառի ճյուղերին հասունանում են նռան պտուղները: Սեղմեք նռանը՝ բացելու համար Սիրո, Խնդության, Խաղաղության օրհնությունները:" :
-                            (language == .russian ?
-                             "С 14 дня на ветвях созревают настоящие плоды граната. Коснитесь плода, чтобы открыть благословение Любви, Радости, Мира, Веры и других плодов Духа." :
-                             "From day 14, ripe pomegranates appear on the tree. Tap any fruit to reveal holy blessings of Love, Joy, Peace, and Faith.")
-                        )
-                        
-                        guideRuleCard(
-                            icon: "shield.lefthalf.filled",
-                            iconColor: Paper.gold,
-                            title: language == .armenian ? "6. Ողորմության Օրենք (Անմահ Ծառ)" : (language == .russian ? "6. Закон Милосердия (Дерево не умирает)" : "6. Law of Grace (Tree Never Dies)"),
-                            text: language == .armenian ?
-                            "Եթե բաց եք թողել մի օր, ծառը չի մահանում: Այն պարզապես սպասում է ձեր վերադարձին և արթնանում է հենց որ կարդաք Աստծո Խոսքը:" :
-                            (language == .russian ?
-                             "Если вы пропустили день, дерево не погибает! Оно лишь ждет росы и сразу оживает, как только вы возвращаетесь к чтению Писания." :
-                             "If you miss a day, the tree does not perish! It only waits for morning dew and revives the moment you return to God's Word.")
-                        )
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 4)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .navigationTitle(language == .armenian ? "Ինչպե՞ս է աճում" : (language == .russian ? "Руководство" : "Guide"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(language == .armenian ? "Փակել" : (language == .russian ? "Понятно" : "Done")) {
-                        dismiss()
-                    }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.cinnabar)
-                }
+                LuysCloseItem(language: language) { dismiss() }
             }
         }
     }
     
-    private func guideRuleCard(icon: String, iconColor: Color, title: String, text: String) -> some View {
+    private func guideRuleCard(icon: String, pigment: LuysPigment, title: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(iconColor.opacity(0.12))
-                    .frame(width: 42, height: 42)
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(iconColor)
-            }
+            LuysIconNiche(symbol: icon, pigment: pigment, width: 40)
             
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(title)
-                    .font(PaperFont.font(size: 14, weight: .semibold))
+                    .font(PaperFont.font(size: 17, weight: .semibold))
                     .foregroundColor(Paper.ink)
-                
                 Text(text)
-                    .font(PaperFont.font(size: 12.5))
+                    .font(PaperFont.font(size: 15))
                     .foregroundColor(Paper.inkSecondary)
-                    .lineSpacing(3)
+                    .lineSpacing(AIChatText.spacing(15, line: 1.45, language: language))
             }
-            Spacer()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Paper.sheet)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(iconColor.opacity(0.25), lineWidth: 1)
-        )
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1161,121 +766,86 @@ struct PomegranateStageDetailSheetView: View {
     let currentStreak: Int
     let language: AppLanguage
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     
     private var isCompleted: Bool { stage < currentStage }
     private var isCurrent: Bool { stage == currentStage }
     private var isLocked: Bool { stage > currentStage }
     
     var body: some View {
-        VStack(spacing: 20) {
-            // Иконка стадии
-            PomegranateTreeView(stage: stage, style: .compact(height: 96))
-                .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(Paper.page)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(isCurrent ? Paper.cinnabar.opacity(0.5) : Paper.hairline, lineWidth: 1)
-                )
-                .saturation(isLocked ? 0 : 1)
-                .opacity(isLocked ? 0.5 : 1)
-                .padding(.top, 20)
+        ZStack {
+            PaperBackground()
             
-            VStack(spacing: 6) {
-                Text(stage.title(for: language))
-                    .font(PaperFont.font(size: 24, weight: .semibold))
-                    .foregroundColor(Paper.ink)
-                
-                // Бейдж статуса
-                HStack(spacing: 6) {
-                    if isCompleted {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(Paper.moss)
-                        Text(language == .armenian ? "Անցած փուլ" : (language == .russian ? "Пройденный этап" : "Completed Stage"))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.moss)
-                    } else if isCurrent {
-                        Image(systemName: "flame.fill")
-                            .foregroundColor(Paper.cinnabar)
-                        Text(language == .armenian ? "Ընթացիկ փուլ" : (language == .russian ? "Текущий этап" : "Current Stage"))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.cinnabar)
-                    } else {
-                        Image(systemName: "lock.fill")
-                            .foregroundColor(Paper.inkSecondary)
-                        let daysNeeded = max(0, stage.requiredDays - currentStreak)
-                        Text(language == .armenian ? "Կբացվի \(daysNeeded) օրից" : (language == .russian ? "Откроется через \(daysNeeded) дн." : "Unlocks in \(daysNeeded) d"))
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Paper.sheetRaised))
-            }
-            
-            // Описание стадии
-            VStack(spacing: 12) {
-                Text(stage.description(for: language))
-                    .font(PaperFont.font(size: 14, weight: .medium))
-                    .foregroundColor(Paper.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(5)
-                
-                Divider()
-                    .opacity(0.4)
-                
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(language == .armenian ? "Պահանջվող ընթերցում:" : (language == .russian ? "Требуется дней в Слове:" : "Required days in Word:"))
-                            .font(PaperFont.font(size: 11, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        Text("\(stage.requiredDays) " + (language == .armenian ? "օր անընդմեջ" : (language == .russian ? "дней подряд" : "consecutive days")))
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(Paper.cinnabar)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    HomeNiche(art: .tree(stage, isThirsty: false), width: 112)
+                        .saturation(isLocked ? 0 : 1)
+                        .opacity(isLocked ? 0.55 : 1)
+                        .padding(.top, 26)
+
+                    VStack(spacing: 6) {
+                        LuysScreenTitle(title: stage.title(for: language), subtitle: stage.description(for: language), language: language)
+                        status
+                            .font(PaperFont.font(size: 15, weight: .semibold))
+                            .padding(.top, 4)
                     }
                     
-                    Spacer()
-                    
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text(language == .armenian ? "Հասանելի պտուղներ:" : (language == .russian ? "Доступно плодов:" : "Available fruits:"))
-                            .font(PaperFont.font(size: 11, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                        Text("\(fruitsUnlocked(for: stage))/9 " + (language == .armenian ? "պտուղ" : (language == .russian ? "плодов" : "fruits")))
-                            .font(PaperFont.font(size: 14, weight: .semibold))
-                            .foregroundColor(Paper.moss)
+                    VStack(spacing: 0) {
+                        fact(
+                            title: language.pick(hy: "Պահանջվող ընթերցում", ru: "Требуется дней в Слове", en: "Required days in Word"),
+                            value: "\(stage.requiredDays) " + language.pick(hy: "օր անընդմեջ", ru: "дней подряд", en: "consecutive days")
+                        )
+                        LuysDivider(inset: 16)
+                        fact(
+                            title: language.pick(hy: "Հասանելի պտուղներ", ru: "Доступно плодов", en: "Available fruits"),
+                            value: "\(fruitsUnlocked(for: stage)) / 9"
+                        )
                     }
+                    .paperSheet(cornerRadius: 20)
+                    
+                    Button(language.pick(hy: "Լավ", ru: "Понятно", en: "Close")) {
+                        dismiss()
+                    }
+                    .buttonStyle(LuysButtonStyle())
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Paper.fillSubtle)
-            )
-            .padding(.horizontal, 20)
-            
-            Spacer()
-            
-            Button {
-                dismiss()
-            } label: {
-                Text(language == .armenian ? "Լավ" : (language == .russian ? "Понятно" : "Close"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .background(Paper.terracotta)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
         }
     }
     
+    /// Пройдена, сейчас здесь или ещё впереди
+    @ViewBuilder
+    private var status: some View {
+        if isCompleted {
+            Text(language.pick(hy: "Անցած փուլ", ru: "Пройденный этап", en: "Completed Stage"))
+                .foregroundColor(Paper.moss)
+        } else if isCurrent {
+            Text(language.pick(hy: "Ընթացիկ փուլ", ru: "Текущий этап", en: "Current Stage"))
+                .foregroundColor(Paper.gold)
+        } else {
+            let daysNeeded = max(0, stage.requiredDays - currentStreak)
+            Text(language.pick(hy: "Կբացվի \(daysNeeded) օրից", ru: "Откроется через \(daysNeeded) дн.", en: "Unlocks in \(daysNeeded) d"))
+                .foregroundColor(Paper.inkSecondary)
+        }
+    }
+
+    private func fact(title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(PaperFont.font(size: 15.5))
+                .foregroundColor(Paper.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(value)
+                .font(PaperFont.font(size: 15.5, weight: .semibold))
+                .foregroundColor(Paper.ink)
+                .fixedSize()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+    }
     
     private func fruitsUnlocked(for stage: PomegranateStage) -> Int {
         switch stage {

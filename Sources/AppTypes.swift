@@ -33,6 +33,12 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable {
         if code.hasPrefix("ru") { return .russian }
         return .english
     }
+
+    /// Заглавными буквами этого языка. Армянскую «և» заранее раскрываем в «եվ»: иначе вместо «ԵՎ» получается «ԵՒ»
+    func capitals(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{0587}", with: "\u{0565}\u{057E}")
+            .uppercased(with: Locale(identifier: localeCode))
+    }
 }
 
 // MARK: - Язык виджета
@@ -138,9 +144,9 @@ enum VerseCardStyle: String, CaseIterable, Identifiable {
 
     var id: String { self.rawValue }
 
-    /// Пока человек сам не выбрал, вид идёт за темой: в тёмной фото на всю карточку, в светлой сверху
-    static func resolved(_ raw: String, isLightTheme: Bool) -> VerseCardStyle {
-        VerseCardStyle(rawValue: raw) ?? (isLightTheme ? .photoTop : .full)
+    /// Пока человек сам не выбрал, стих стоит прямо на фото, в любой теме
+    static func resolved(_ raw: String) -> VerseCardStyle {
+        VerseCardStyle(rawValue: raw) ?? .full
     }
 
     func localizedName(for language: AppLanguage) -> String {

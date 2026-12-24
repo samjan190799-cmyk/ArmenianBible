@@ -13,8 +13,6 @@ struct BibleChapterReaderView: View {
     @State private var animateHint = false
     @State private var showingChapterSheet = false
     
-    @Environment(\.colorScheme) private var colorScheme
-    
     private var accentColor: Color {
         manager.accentTheme.color
     }
@@ -31,6 +29,8 @@ struct BibleChapterReaderView: View {
             ) { book, chapter, targetV in
                 BibleSingleChapterView(book: book, chapter: chapter, targetVerse: targetV)
             }
+            // Страница доходит до нижнего края экрана: текст гаснет там сам (ReaderPageFade)
+            .ignoresSafeArea(.container, edges: .bottom)
             // Статистика: сколько открывают главы и листают дальше (Funnel, анонимно; без названий книг)
             .onAppear {
                 Funnel.track("feature_used", ["feature": "bible_open"])
@@ -216,54 +216,9 @@ struct BibleChapterReaderView: View {
             }
         }
         .sheet(isPresented: $showingChapterSheet) {
-            VStack(spacing: 0) {
-                // Заголовок шторки выбора глав
-                HStack(spacing: 12) {
-                    Button {
-                        showingChapterSheet = false
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    Text("\(book.name)")
-                        .font(PaperFont.font(size: 21, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 24)
-                .padding(.bottom, 16)
-                
-                Divider()
-                    .padding(.horizontal, 24)
-                
-                ScrollView {
-                    let gridItems = Array(repeating: GridItem(.flexible(), spacing: 10), count: 5)
-                    
-                    LazyVGrid(columns: gridItems, spacing: 12) {
-                        ForEach(1...book.chaptersCount, id: \.self) { ch in
-                            let isCurrent = currentChapterIndex == ch - 1
-                            let isRead = manager.isChapterRead(bookId: book.id, chapter: ch)
-                            ChapterSelectionCell(
-                                chapter: ch,
-                                isCurrent: isCurrent,
-                                isRead: isRead,
-                                accentColor: accentColor,
-                                colorScheme: colorScheme
-                            ) {
-                                triggerHaptic(.light)
-                                currentChapterIndex = ch - 1
-                                showingChapterSheet = false
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
-                    .padding(.bottom, 24)
-                }
+            BibleChapterPicker(book: book, currentChapter: currentChapterIndex + 1) { chapter in
+                currentChapterIndex = chapter - 1
             }
-            .background(PaperBackground())
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
@@ -273,56 +228,3 @@ struct BibleChapterReaderView: View {
         Haptics.impact(style)
     }
 }
-
-// MARK: - Ячейка выбора главы в шторке (быстрая компиляция)
-
-struct ChapterSelectionCell: View {
-    let chapter: Int
-    let isCurrent: Bool
-    let isRead: Bool
-    let accentColor: Color
-    let colorScheme: ColorScheme
-    let onSelect: () -> Void
-    
-    private var textColor: Color {
-        if isCurrent { return Paper.sheet }
-        return Paper.ink
-    }
-    
-    private var backgroundColor: Color {
-        if isCurrent { return accentColor }
-        return Paper.sheet
-    }
-    
-    private var borderColor: Color {
-        if isCurrent { return accentColor }
-        if isRead { return accentColor.opacity(0.35) }
-        return Paper.hairline
-    }
-    
-    var body: some View {
-        Button(action: onSelect) {
-            ZStack(alignment: .topTrailing) {
-                Text("\(chapter)")
-                    .font(PaperFont.font(size: 17, weight: isCurrent ? .semibold : .regular))
-                    .foregroundColor(textColor)
-                    .frame(width: 55, height: 55)
-                    .background(backgroundColor)
-                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .stroke(borderColor, lineWidth: 1.0)
-                    )
-
-                if isRead && !isCurrent {
-                    Circle()
-                        .fill(Paper.accentFill)
-                        .frame(width: 5, height: 5)
-                        .padding(6)
-                }
-            }
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.92))
-    }
-}
-

@@ -826,11 +826,14 @@ class BibleManager: ObservableObject {
                 chapter: nil,
                 verseNumber: nil,
                 textHy: verse.textHy,
+                // Без этого в Избранном вместо текста, который человек сохранил, стоял бы другой перевод
+                textHyArarat: verse.textHyArarat,
                 textRu: verse.textRu,
                 textEn: verse.textEn,
                 refHy: verse.refHy,
                 refRu: verse.refRu,
-                refEn: verse.refEn
+                refEn: verse.refEn,
+                savedAt: Date()
             )
             favoriteVerses.append(favorite)
             saveFavorites()
@@ -840,9 +843,9 @@ class BibleManager: ObservableObject {
     
     func addToFavorites(verseText: BibleVerseText, bookName: String) {
         if !favoriteVerses.contains(where: { $0.bookId == verseText.bookId && $0.chapter == verseText.chapter && $0.verseNumber == verseText.verseNumber }) {
-            let refHy = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
-            let refRu = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
-            let refEn = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
+            // Подпись на каждом языке своя: раньше во все три записывалось название на языке, который стоял в ту минуту
+            let book = BibleDatabase.shared.getBook(id: verseText.bookId)
+            let place = "\(verseText.chapter):\(verseText.verseNumber)"
             
             let favorite = FavoriteItem(
                 id: UUID(),
@@ -854,9 +857,10 @@ class BibleManager: ObservableObject {
                 textHyArarat: verseText.textHyArarat,
                 textRu: verseText.textRu,
                 textEn: verseText.textEn,
-                refHy: refHy,
-                refRu: refRu,
-                refEn: refEn
+                refHy: "\(book?.nameHy ?? bookName) \(place)",
+                refRu: "\(book?.nameRu ?? bookName) \(place)",
+                refEn: "\(book?.nameEn ?? bookName) \(place)",
+                savedAt: Date()
             )
             favoriteVerses.append(favorite)
             saveFavorites()
@@ -879,6 +883,16 @@ class BibleManager: ObservableObject {
         saveFavorites()
     }
     
+    /// Возвращает только что убранные стихи на прежние места
+    func restoreFavorites(_ removed: [(offset: Int, element: FavoriteItem)]) {
+        guard !removed.isEmpty else { return }
+        for item in removed.sorted(by: { $0.offset < $1.offset })
+        where !favoriteVerses.contains(where: { $0.id == item.element.id }) {
+            favoriteVerses.insert(item.element, at: min(item.offset, favoriteVerses.count))
+        }
+        saveFavorites()
+    }
+
     func isFavorite(_ verse: BibleVerse) -> Bool {
         favoriteVerses.contains(where: { $0.textHy == verse.textHy || $0.textRu == verse.textRu })
     }
@@ -887,6 +901,15 @@ class BibleManager: ObservableObject {
         favoriteVerses.contains(where: { $0.bookId == verseText.bookId && $0.chapter == verseText.chapter && $0.verseNumber == verseText.verseNumber })
     }
     
+    /// Избранное могла изменить кнопка ♥ на большом виджете, пока приложение было в памяти. Перечитываем общий список,
+    /// иначе экран показывал старый, а следующее сохранение из приложения стирало стих, добавленный с виджета
+    func reloadFavoritesFromSharedStore() {
+        guard let data = AppGroupConstants.sharedDefaults.data(forKey: favoritesKey),
+              let items = try? JSONDecoder().decode([FavoriteItem].self, from: data),
+              items != favoriteVerses else { return }
+        favoriteVerses = items
+    }
+
     private func saveFavorites() {
         if let encoded = try? JSONEncoder().encode(favoriteVerses) {
             AppGroupConstants.syncToAll { defaults in

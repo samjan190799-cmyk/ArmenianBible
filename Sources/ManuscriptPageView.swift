@@ -81,6 +81,10 @@ struct ManuscriptGold {
     let sheen: CGPoint
     /// 0 — звёздочки блика не рисуются (камень), 1 — как на золоте
     var glintScale: CGFloat = 1
+    /// Участок, по диагонали которого идёт блик: по умолчанию вся страница рукописи,
+    /// у заставки и буквицы в чтении Библии — сам рисунок
+    var origin: CGPoint = .zero
+    var span: CGSize = ManuscriptGeometry.size
 
     var center: CGFloat {
         min(0.96, max(0.04, 0.5 + 0.38 * sheen.x + 0.2 * sheen.y))
@@ -100,15 +104,15 @@ struct ManuscriptGold {
         ]
         return .linearGradient(
             Gradient(stops: stops),
-            startPoint: .zero,
-            endPoint: CGPoint(x: ManuscriptGeometry.size.width, y: ManuscriptGeometry.size.height)
+            startPoint: origin,
+            endPoint: CGPoint(x: origin.x + span.width, y: origin.y + span.height)
         )
     }
 
     /// Яркость искры в точке: вспыхивает, когда через неё проходит блик
     func glint(at point: CGPoint) -> CGFloat {
-        let w = ManuscriptGeometry.size.width, h = ManuscriptGeometry.size.height
-        let t = (point.x * w + point.y * h) / (w * w + h * h)
+        let w = span.width, h = span.height
+        let t = ((point.x - origin.x) * w + (point.y - origin.y) * h) / (w * w + h * h)
         return max(0, 1 - abs(t - center) / 0.07) * glintScale
     }
 }
@@ -416,6 +420,8 @@ struct ManuscriptPageView: View {
     var isLiveWriting = false
     var parchmentSeed: UInt32?
     var quillLift: CGFloat?
+    /// Своя запись внизу листа вместо памятной: у новогодней записки (WinterNote.swift)
+    var colophon: (opening: String, name: String, date: String)?
 
     var body: some View {
         let layout = ManuscriptTextLayout.cached(for: page, pen: pen, prayer: isLiveWriting)
@@ -432,7 +438,8 @@ struct ManuscriptPageView: View {
                 ManuscriptRenderer.drawInitial(initial, progress: reveal.initial, offsetY: layout.offsetY, style: look, gold: gold, in: context)
                 ManuscriptRenderer.drawText(layout, progress: reveal.text, lift: quillLift ?? reveal.colophon, pen: pen, look: look, in: context)
                 ManuscriptRenderer.drawMarginOrnament(progress: reveal.margin, style: look, gold: gold, in: context)
-                ManuscriptRenderer.drawEnding(page: page, layout: layout, progress: reveal.colophon, gold: gold, in: context)
+                ManuscriptRenderer.drawEnding(page: page, layout: layout, colophon: colophon ?? page.colophonLines,
+                                              progress: reveal.colophon, gold: gold, in: context)
                 ManuscriptRenderer.drawGlints(reveal: reveal, initialOffsetY: layout.offsetY, gold: gold, in: context)
                 if showsWatermark {
                     ManuscriptRenderer.drawWatermark(palette: page.look.palette, in: context)
@@ -469,22 +476,22 @@ enum ManuscriptRenderer {
         min(1, max(0, x))
     }
 
-    private static func c(_ hex: UInt32, _ alpha: Double = 1) -> Color {
+    static func c(_ hex: UInt32, _ alpha: Double = 1) -> Color {
         ManuscriptPalette.color(hex, alpha)
     }
 
-    private static func circle(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
+    static func circle(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
         CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
     }
 
     // Золото прямо на пергаменте обводится тёмной охрой, как в рукописях: иначе в момент блика
     // светлое золото сливается с листом
-    private static func strokeGold(_ path: Path, width: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func strokeGold(_ path: Path, width: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
         ctx.stroke(path, with: .color(c(gold.palette.goldDark, 0.5)), style: StrokeStyle(lineWidth: width + 0.9, lineCap: .round))
         ctx.stroke(path, with: gold.shading, style: StrokeStyle(lineWidth: width, lineCap: .round))
     }
 
-    private static func fillGold(_ path: Path, gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func fillGold(_ path: Path, gold: ManuscriptGold, in ctx: GraphicsContext) {
         ctx.fill(path, with: gold.shading)
         ctx.stroke(path, with: .color(c(gold.palette.goldDark, 0.75)), lineWidth: 0.5)
     }
@@ -584,7 +591,7 @@ enum ManuscriptRenderer {
     }
 
     // MARK: Лист: миндалевидный, с золотой жилкой
-    private static func leafPath(at base: CGPoint, angle: CGFloat, length: CGFloat, width: CGFloat) -> Path {
+    static func leafPath(at base: CGPoint, angle: CGFloat, length: CGFloat, width: CGFloat) -> Path {
         let tip = CGPoint(x: base.x + cos(angle) * length, y: base.y + sin(angle) * length)
         let normal = CGPoint(x: -sin(angle) * width, y: cos(angle) * width)
         let mid = CGPoint(x: (base.x + tip.x) / 2, y: (base.y + tip.y) / 2)
@@ -595,8 +602,8 @@ enum ManuscriptRenderer {
         return path
     }
 
-    private static func drawLeaf(at base: CGPoint, angle: CGFloat, length: CGFloat, width: CGFloat,
-                                 color: Color, gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawLeaf(at base: CGPoint, angle: CGFloat, length: CGFloat, width: CGFloat,
+                         color: Color, gold: ManuscriptGold, in ctx: GraphicsContext) {
         let leaf = leafPath(at: base, angle: angle, length: length, width: width)
         ctx.fill(leaf, with: .color(color))
         var vein = Path()
@@ -741,8 +748,8 @@ enum ManuscriptRenderer {
     }
 
     // MARK: Павлин у креста (повёрнут к центру)
-    private static func drawPeacock(foot: CGPoint, facingRight: Bool, palette P: ManuscriptPalette,
-                                    gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawPeacock(foot: CGPoint, facingRight: Bool, palette P: ManuscriptPalette,
+                            gold: ManuscriptGold, in ctx: GraphicsContext) {
         var bird = ctx
         bird.translateBy(x: foot.x, y: foot.y)
         if !facingRight { bird.scaleBy(x: -1, y: 1) }
@@ -804,8 +811,9 @@ enum ManuscriptRenderer {
     }
 
     // MARK: Буквица: золотая буква на цветном поле в золотой раме
+    /// `withSprig` — веточка на левом поле под буквицей: в чтении Библии поля для неё нет
     static func drawInitial(_ letter: String, progress p: CGFloat, offsetY: CGFloat, style: ManuscriptLook,
-                            gold: ManuscriptGold, in ctx: GraphicsContext) {
+                            gold: ManuscriptGold, withSprig: Bool = true, in ctx: GraphicsContext) {
         guard p > 0 else { return }
         let P = style.palette
         let box = ManuscriptGeometry.initialBox.offsetBy(dx: 0, dy: offsetY)
@@ -849,7 +857,7 @@ enum ManuscriptRenderer {
 
         // Веточка на левом поле под буквицей
         let sprig = clamp((p - 0.55) / 0.45)
-        guard sprig > 0 else { return }
+        guard withSprig, sprig > 0 else { return }
         let x: CGFloat = 32
         var stem = Path()
         stem.move(to: CGPoint(x: x, y: box.maxY - 8))
@@ -1138,8 +1146,8 @@ enum ManuscriptRenderer {
     }
 
     // MARK: Ссылка, концовка и памятная запись
-    static func drawEnding(page: ManuscriptPage, layout: ManuscriptTextLayout, progress p: CGFloat,
-                           gold: ManuscriptGold, in ctx: GraphicsContext) {
+    static func drawEnding(page: ManuscriptPage, layout: ManuscriptTextLayout, colophon lines: (opening: String, name: String, date: String),
+                           progress p: CGFloat, gold: ManuscriptGold, in ctx: GraphicsContext) {
         guard p > 0 else { return }
         let P = page.look.palette
         let cx = ManuscriptGeometry.textRect.midX
@@ -1183,7 +1191,6 @@ enum ManuscriptRenderer {
         strokeGold(rule, width: 0.8, gold: gold, in: colophon)
         fillGold(blossomCross(center: CGPoint(x: cx, y: dividerY), size: 13), gold: gold, in: colophon)
 
-        let lines = page.colophonLines
         var y = dividerY + 21
         let opening = ctx.resolve(Text(lines.opening).font(PaperFont.font(size: 12.5, weight: .medium)).foregroundColor(c(P.rubric)))
         colophon.draw(opening, at: CGPoint(x: cx, y: y), anchor: .center)

@@ -25,7 +25,7 @@ struct CartoonCaptionText {
 }
 
 struct CartoonStory: Identifiable {
-    /// Начало названий событий статистики и ключей настроек: «nativity», «noah», «baptism»
+    /// Начало названий событий статистики и ключей настроек: «nativity», «noah», «baptism», «jonah», «david»
     let id: String
     let scenes: [CartoonScene]
     let title: (AppLanguage) -> String
@@ -42,7 +42,7 @@ struct CartoonStory: Identifiable {
     let render: (Int, Double, Double, CGSize, inout GraphicsContext) -> Void
 
     /// Когда в конце какого мультфильма предлагали Premium
-    static let offerKeys = ["nativity_offer_last", "noah_offer_last", "baptism_offer_last"]
+    static let offerKeys = ["nativity_offer_last", "noah_offer_last", "baptism_offer_last", "jonah_offer_last", "david_offer_last"]
     var offerKey: String { "\(id)_offer_last" }
 
     var total: Double { scenes.reduce(0) { $0 + $1.duration } }
@@ -300,9 +300,7 @@ struct CartoonStoryView: View {
         return ZStack {
             Color.black.opacity(0.66).ignoresSafeArea()
             VStack(spacing: 16) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 34))
-                    .foregroundColor(NP.gold)
+                HomeNiche(art: .premium, width: 84)
                 Text(language.pick(hy: "Բացեք Luys-ը ամբողջությամբ", ru: "Откройте Luys целиком", en: "Unlock all of Luys"))
                     .font(PaperFont.font(size: 24, weight: .semibold))
                     .foregroundColor(.white)
@@ -312,31 +310,27 @@ struct CartoonStoryView: View {
                     ru: "Рукопись и кодекс, молитвенные свечи, весь Нарекаци, карта святынь и безлимитный ИИ. Отмена в любой момент.",
                     en: "Manuscript and codex, prayer candles, all of Narekatsi, the map of sanctuaries and unlimited AI. Cancel anytime."
                 ))
-                .font(PaperFont.font(size: 15))
+                .font(PaperFont.font(size: 16))
                 .foregroundColor(Color.white.opacity(0.85))
                 .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                Button {
+                .lineSpacing(AIChatText.spacing(16, line: 1.42, language: language))
+                Button(language.pick(hy: "Ձեռք բերել Premium", ru: "Оформить Premium", en: "Get Premium")) {
                     Haptics.impact(.medium)
                     acceptOffer()
-                } label: {
-                    Text(language.pick(hy: "Ձեռք բերել Premium", ru: "Оформить Premium", en: "Get Premium"))
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(Capsule().fill(NP.gold))
                 }
+                .buttonStyle(LuysButtonStyle())
                 .padding(.top, 4)
                 Button {
                     Haptics.impact(.light)
                     declineOffer()
                 } label: {
                     Text(language.pick(hy: "Հիմա ոչ", ru: "Не сейчас", en: "Not now"))
-                        .font(PaperFont.font(size: 15, weight: .medium))
+                        .font(PaperFont.font(size: 16, weight: .medium))
                         .foregroundColor(Color.white.opacity(0.7))
-                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .padding(.vertical, -8)
             }
             .padding(24)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(white: 0.09).opacity(0.96)))
@@ -368,9 +362,9 @@ struct CartoonStoryView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundColor(.white)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44)
                         .background(Circle().fill(Color.black.opacity(0.35)))
                 }
                 .accessibilityLabel(Text(manager.appLanguage.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))

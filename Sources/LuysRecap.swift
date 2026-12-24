@@ -213,20 +213,32 @@ struct LuysRecapView: View {
             PaperBackground()
 
             VStack(spacing: 0) {
-                header
+                LuysSheetBar(
+                    title: snapshot.hasEnoughToShow ? language.pick(hy: "Իմ ճանապարհը", ru: "Мой путь", en: "My journey") : "",
+                    language: language
+                ) {
+                    dismiss()
+                }
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
                         if snapshot.hasEnoughToShow {
                             posterPreview
-                            shareButton
                         } else {
                             emptyState
                         }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if snapshot.hasEnoughToShow {
+                        LuysBottomBar {
+                            shareButton
+                        }
+                    }
                 }
             }
         }
@@ -238,33 +250,6 @@ struct LuysRecapView: View {
         .sheet(isPresented: $isSharing) {
             ActivityView(activityItems: shareItems)
         }
-    }
-
-    private var header: some View {
-        HStack {
-            Button {
-                Haptics.impact(.light)
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
-            }
-            .buttonStyle(ScaleButtonStyle())
-
-            Spacer()
-
-            Text(language.pick(hy: "Իմ ճանապարհը", ru: "Мой путь", en: "My journey"))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
     }
 
     private var posterPreview: some View {
@@ -280,45 +265,31 @@ struct LuysRecapView: View {
         Button {
             share()
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "square.and.arrow.up.fill")
-                Text(language.pick(hy: "Կիսվել քարտով", ru: "Поделиться карточкой", en: "Share the card"))
-                    .font(PaperFont.font(size: 16, weight: .semibold))
-            }
-            .foregroundColor(Paper.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Paper.accentFill)
-            .cornerRadius(16)
+            LuysButtonLabel(
+                title: language.pick(hy: "Կիսվել քարտով", ru: "Поделиться карточкой", en: "Share the card"),
+                symbol: "square.and.arrow.up"
+            )
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(LuysButtonStyle())
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "book.closed.fill")
-                .font(.system(size: 34))
-                .foregroundColor(Paper.gold)
-            Text(language.pick(
+        LuysScreenHeader(
+            art: .recap,
+            title: language.pick(
                 hy: "Այստեղ կհայտնվի ձեր ճանապարհը",
                 ru: "Здесь появится ваш путь",
                 en: "Your journey will appear here"
-            ))
-            .font(PaperFont.font(size: 17, weight: .semibold))
-            .foregroundColor(Paper.ink)
-            Text(language.pick(
+            ),
+            subtitle: language.pick(
                 hy: "Կարդացեք մի քանի գլուխ, խաղացեք վիկտորինա կամ լուծեք օրվա հանելուկը, և այստեղ կերևա ձեր վիճակագրությունը",
                 ru: "Прочитайте несколько глав, сыграйте в викторину или решите головоломку дня, и здесь появится ваша статистика",
                 en: "Read a few chapters, play a quiz or solve the puzzle of the day, and your stats will appear here"
-            ))
-            .font(PaperFont.font(size: 13))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-        .paperSheet(cornerRadius: 22)
-        .padding(.top, 20)
+            ),
+            language: language,
+            nicheWidth: 130
+        )
+        .padding(.top, 60)
     }
 
     private func reload() {
@@ -347,18 +318,15 @@ struct LuysRecapBannerCardView: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HomeFeatureCard(
-            symbol: "rosette",
-            label: language.pick(hy: "ՁԵՐ ԱՄՓՈՓԸ", ru: "ВАШИ ИТОГИ", en: "YOUR RECAP"),
-            labelColor: Paper.terracotta,
+        HomeSectionCard(
+            art: .recap,
+            eyebrow: language.pick(hy: "ՁԵՐ ԱՄՓՈՓԸ", ru: "ВАШИ ИТОГИ", en: "YOUR RECAP"),
             title: language.pick(hy: "Իմ ճանապարհը Luys-ի հետ", ru: "Мой путь с Luys", en: "My journey with Luys"),
             subtitle: language.pick(
                 hy: "Ձեր վիճակագրությունը մեկ քարտով",
                 ru: "Ваша статистика одной карточкой",
                 en: "Your stats on one card"
             ),
-            primaryTextColor: primaryTextColor,
-            secondaryTextColor: secondaryAccentColor,
             onOpen: onOpen
         )
     }

@@ -97,65 +97,69 @@ struct ManuscriptComposeSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text(language.pick(
                         hy: "Գրեք օրհնություն, աղոթք կամ մաղթանք: Գրիչը կգրի այն մագաղաթի վրա:",
                         ru: "Напишите благословение, молитву или пожелание. Перо выпишет его на пергаменте.",
                         en: "Write a blessing, prayer or wish. The quill will write it on parchment."
                     ))
-                    .font(PaperFont.font(size: 14))
+                    .font(PaperFont.font(size: 15.5))
                     .foregroundColor(Paper.inkSecondary)
+                    .lineSpacing(AIChatText.spacing(15.5, line: 1.4, language: language))
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    occasionChips
+                    LuysChipStrip {
+                        ForEach(ManuscriptOccasion.allCases) { item in
+                            LuysChip(title: item.title(for: language), symbol: item.icon, isSelected: occasion == item) {
+                                occasion = item
+                                text = item.text(for: language)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, -20)
 
                     VStack(alignment: .trailing, spacing: 6) {
                         TextEditor(text: $text)
-                            .font(PaperFont.font(size: 16))
+                            .font(PaperFont.font(size: 17))
                             .foregroundColor(Paper.ink)
                             .scrollContentBackground(.hidden)
-                            .frame(minHeight: 150)
+                            .frame(minHeight: 170)
                             .padding(10)
-                            .paperField(cornerRadius: 14)
+                            .paperField(cornerRadius: 18)
                         Text("\(text.count)/\(Self.characterLimit)")
-                            .font(PaperFont.font(size: 11).monospacedDigit())
+                            .font(PaperFont.font(size: 13).monospacedDigit())
                             .foregroundColor(Paper.inkSecondary)
                     }
-
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                LuysBottomBar {
                     Button {
                         guard !trimmed.isEmpty else { return }
                         ManuscriptStats.track(occasion == nil ? "ms_compose_free" : "ms_compose_occasion")
                         onCreate(trimmed, caption)
                         dismiss()
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "pencil.and.outline")
-                                .font(.system(size: 15, weight: .semibold))
-                            Text(language.pick(hy: "Գրել մագաղաթի վրա", ru: "Написать на пергаменте", en: "Write on parchment"))
-                                .font(PaperFont.font(size: 16, weight: .semibold))
-                        }
-                        .foregroundColor(Paper.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(trimmed.isEmpty ? Paper.fillMuted : Paper.accentFill)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        LuysButtonLabel(
+                            title: language.pick(hy: "Գրել մագաղաթի վրա", ru: "Написать на пергаменте", en: "Write on parchment"),
+                            symbol: "pencil.and.outline"
+                        )
                     }
-                    .buttonStyle(ScaleButtonStyle())
+                    .buttonStyle(LuysButtonStyle())
                     .disabled(trimmed.isEmpty)
                 }
-                .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(PaperBackground())
             .navigationTitle(language.pick(hy: "Իմ տեքստը", ru: "Свой текст", en: "Your text"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button(language.pick(hy: "Չեղարկել", ru: "Отмена", en: "Cancel")) {
-                        dismiss()
-                    }
-                    .foregroundColor(Paper.inkSecondary)
-                }
+                LuysCloseItem(language: language) { dismiss() }
             }
             .onChange(of: text) { value in
                 if value.count > Self.characterLimit {
@@ -164,34 +168,6 @@ struct ManuscriptComposeSheet: View {
             }
             .onAppear {
                 ManuscriptStats.track("ms_compose")
-            }
-        }
-    }
-
-    private var occasionChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ManuscriptOccasion.allCases) { item in
-                    let isSelected = occasion == item
-                    Button {
-                        Haptics.selection()
-                        occasion = item
-                        text = item.text(for: language)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: 12, weight: .semibold))
-                            Text(item.title(for: language))
-                                .font(PaperFont.font(size: 13, weight: isSelected ? .semibold : .medium))
-                        }
-                        .foregroundColor(isSelected ? Paper.onAccent : Paper.ink)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(isSelected ? Paper.accentFill : Paper.fillSubtle))
-                        .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Paper.hairline, lineWidth: 1))
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
             }
         }
     }

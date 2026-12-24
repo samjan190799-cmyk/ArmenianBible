@@ -10,7 +10,7 @@ import UIKit
 // MARK: - Числа перетаскивания в одном месте
 enum HomeSectionLayout {
     /// Промежуток между карточками: тот же, что у колонки на главном экране
-    static let spacing: CGFloat = 24
+    static let spacing: CGFloat = 12
     /// Боковое поле карточки. Оно уже входит в рамку каждой карточки (`.padding(.horizontal, 20)` у всех карточек)
     static let cardInset: CGFloat = 20
     /// Сторона области нажатия ручки (не меньше 44 pt)

@@ -29,7 +29,6 @@ struct BibleQuizView: View {
     /// Подписку открыли с экрана итогов: в воронке это отдельный источник
     @State private var paywallFromResult = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     
     @State private var selectedCategory: QuizCategory = .all
     @State private var selectedQuestionCount = 10
@@ -78,470 +77,30 @@ struct BibleQuizView: View {
     @State private var timeRemaining: Int = 0
     @State private var questionCountdownTimer: Timer? = nil
     
-    private var accentColor: Color {
-        manager.accentTheme.color
+    private var language: AppLanguage { manager.appLanguage }
+
+    /// Идёт игра: в шапке номер вопроса и счёт
+    private var isPlaying: Bool {
+        quizStarted && !quizFinished && currentQuestionIndex < activeQuestions.count
     }
-    private var secondaryAccentColor: Color {
-        Paper.inkSecondary
-    }
-    private var backgroundColor: Color {
-        Paper.page
-    }
-    private var cardBackgroundColor: Color {
-        Paper.sheet
-    }
-    private var cardBorderColor: LinearGradient {
-        LinearGradient(colors: [Paper.hairline, Paper.hairline], startPoint: .top, endPoint: .bottom)
-    }
-    private var primaryTextColor: Color {
-        Paper.ink
-    }
-    
+
     var body: some View {
         ZStack {
             PaperBackground()
-            
+
             VStack(spacing: 0) {
-                // MARK: - Верхний Бар Навигации
-                HStack {
-                    Button {
-                        triggerHaptic(.light)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundColor(primaryTextColor.opacity(0.6))
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Spacer()
-                    
-                    Text("quiz_title".localized(for: manager.appLanguage))
-                        .font(PaperFont.font(size: 18, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                    
-                    Spacer()
-                    
-                    // Кнопка Наград в правом углу
-                    Button {
-                        triggerHaptic(.light)
-                        isShowingAchievements = true
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "trophy.fill")
-                                .font(.system(size: 20))
-                                .foregroundColor(Paper.gold)
-                            
-                            if achievements.unlockedCount > 0 {
-                                Circle()
-                                    .fill(Paper.terracotta)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 2, y: -2)
-                            }
-                        }
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
-                
-                if !quizStarted, let invite = pendingInvite {
-                    // MARK: - Друг бросил вызов
-                    QuizDuelInviteView(
-                        duel: invite,
-                        language: manager.appLanguage,
-                        accentColor: accentColor,
-                        primaryTextColor: primaryTextColor,
-                        onAccept: { acceptInvite(invite) }
-                    )
-                } else if !quizStarted, let result = incomingResult {
-                    // MARK: - Друг прислал итог дуэли
-                    QuizDuelResultView(
-                        duel: result,
-                        language: manager.appLanguage,
-                        accentColor: accentColor,
-                        primaryTextColor: primaryTextColor,
-                        onRematch: {
-                            selectedCategory = result.category
-                            incomingResult = nil
-                            startChallenge()
-                        },
-                        onClose: { dismiss() }
-                    )
-                } else if !quizStarted {
-                    // MARK: - Экран Старта и Выбора Категории
-                    QuizStartView(
-                        selectedCategory: $selectedCategory,
-                        selectedQuestionCount: $selectedQuestionCount,
-                        isAIGenerationEnabled: aiModeBinding,
-                        isAILocked: !subscriptionManager.isPremium,
-                        bestScore: manager.quizBestScore,
-                        unlockedBadgesCount: achievements.unlockedCount,
-                        totalBadgesCount: achievements.badges.count,
-                        language: manager.appLanguage,
-                        accentColor: accentColor,
-                        secondaryAccentColor: secondaryAccentColor,
-                        cardBackgroundColor: cardBackgroundColor,
-                        cardBorderColor: cardBorderColor,
-                        primaryTextColor: primaryTextColor,
-                        onOpenAchievements: {
-                            triggerHaptic(.light)
-                            isShowingAchievements = true
-                        },
-                        onStart: startQuiz,
-                        onChallenge: startChallenge,
-                        onLive: { showLiveEntry = true }
-                    )
-                } else if quizFinished, let duel = activeDuel {
-                    // MARK: - Итог дуэли
-                    QuizDuelFinishView(
-                        duel: duel,
-                        isResponder: isDuelResponder,
-                        myScore: score,
-                        language: manager.appLanguage,
-                        accentColor: accentColor,
-                        primaryTextColor: primaryTextColor,
-                        onShare: { shareDuel($0) },
-                        onRematch: {
-                            selectedCategory = duel.category
-                            finishDuelSession()
-                            startChallenge()
-                        },
-                        onClose: { finishDuelSession() }
-                    )
-                } else if quizFinished {
-                    // MARK: - Экран Итоговых Результатов
-                    QuizResultView(
-                        score: score,
-                        total: activeQuestions.count,
-                        bestScore: manager.quizBestScore,
-                        newlyUnlockedBadges: newlyUnlockedBadges,
-                        language: manager.appLanguage,
-                        accentColor: accentColor,
-                        secondaryAccentColor: secondaryAccentColor,
-                        cardBackgroundColor: cardBackgroundColor,
-                        cardBorderColor: cardBorderColor,
-                        primaryTextColor: primaryTextColor,
-                        onOpenAchievements: {
-                            triggerHaptic(.light)
-                            isShowingAchievements = true
-                        },
-                        onRestart: {
-                            quizStarted = false
-                            quizFinished = false
-                            newlyUnlockedBadges = []
-                            categoryBreakdown = [:]
-                        },
-                        showsPremiumOffer: !subscriptionManager.isPremium,
-                        showsReviewAsk: Double(score) / Double(max(1, activeQuestions.count)) >= 0.7
-                            && !ReviewManager.shared.hasAlreadyRated,
-                        onOpenPremium: {
-                            paywallFromResult = true
-                            isShowingPaywall = true
-                        }
-                    )
-                } else if currentQuestionIndex < activeQuestions.count {
-                    // MARK: - Игровой Процесс Тестирования
-                    let question = activeQuestions[currentQuestionIndex]
-                    
-                    ScrollViewReader { proxy in
-                        ScrollView(showsIndicators: false) {
-                            VStack(spacing: 20) {
-                                // Прогресс
-                                HStack {
-                                    Text("\(currentQuestionIndex + 1) / \(activeQuestions.count)")
-                                        .font(PaperFont.font(size: 14, weight: .semibold).monospacedDigit())
-                                        .foregroundColor(secondaryAccentColor)
-                                    
-                                    Spacer()
-                                    
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "star.fill")
-                                            .foregroundColor(Paper.gold)
-                                        Text("\(score)")
-                                            .font(PaperFont.font(size: 15, weight: .semibold))
-                                            .foregroundColor(primaryTextColor)
-                                    }
-                                }
-                                .padding(.horizontal, 20)
-                                
-                                ProgressView(value: Double(currentQuestionIndex + 1), total: Double(activeQuestions.count))
-                                    .tint(accentColor)
-                                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: currentQuestionIndex)
-                                    .padding(.horizontal, 20)
-                                
-                                // Индикатор таймера на ответ (если включен)
-                                if manager.quizTimerDuration > 0 && !showAnswerDetails {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "timer")
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundColor(timeRemaining <= 5 ? Paper.cinnabar : secondaryAccentColor)
-                                        
-                                        GeometryReader { geo in
-                                            ZStack(alignment: .leading) {
-                                                Capsule()
-                                                    .fill(Paper.ink.opacity(0.08))
-                                                
-                                                Capsule()
-                                                    .fill(
-                                                        timeRemaining <= 5 ?
-                                                        LinearGradient(colors: [Paper.cinnabar, Paper.gold], startPoint: .leading, endPoint: .trailing) :
-                                                        LinearGradient(colors: [accentColor, secondaryAccentColor], startPoint: .leading, endPoint: .trailing)
-                                                    )
-                                                    .frame(width: max(0, geo.size.width * (Double(timeRemaining) / Double(max(1, manager.quizTimerDuration)))))
-                                            }
-                                        }
-                                        .frame(height: 6)
-                                        
-                                        Text("\(timeRemaining)s")
-                                            .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                                            .foregroundColor(timeRemaining <= 5 ? Paper.cinnabar : primaryTextColor)
-                                            .scaleEffect(timeRemaining <= 5 ? 1.08 : 1.0)
-                                            .animation(.easeInOut(duration: 0.2), value: timeRemaining)
-                                    }
-                                    .padding(.horizontal, 20)
-                                    .transition(.opacity)
-                                }
-                                
-                                // Вопрос
-                                VStack(spacing: 12) {
-                                    // Бейдж происхождения вопроса: ИИ или База
-                                    HStack(spacing: 6) {
-                                        if question.isAIGenerated {
-                                            Image(systemName: "sparkles")
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundColor(Paper.gold)
-                                            Text("\("quiz_badge_ai_generated".localized(for: manager.appLanguage)) • \(question.aiProviderName ?? QuizAIEngine.shared.currentProviderDisplayName)")
-                                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                                .foregroundStyle(
-                                                    LinearGradient(
-                                                        colors: [Paper.gold, accentColor],
-                                                        startPoint: .leading,
-                                                        endPoint: .trailing
-                                                    )
-                                                )
-                                        } else {
-                                            Image(systemName: "book.closed.fill")
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundColor(Paper.inkSecondary)
-                                            Text("quiz_badge_offline_database".localized(for: manager.appLanguage))
-                                                .font(PaperFont.font(size: 11, weight: .medium))
-                                                .foregroundColor(Paper.inkSecondary)
-                                        }
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule()
-                                            .fill(question.isAIGenerated ? Paper.gold.opacity(0.12) : Paper.ink.opacity(0.06))
-                                    )
-                                    .overlay(
-                                        Capsule()
-                                            .stroke(question.isAIGenerated ? Paper.gold.opacity(0.35) : Color.clear, lineWidth: 1)
-                                    )
-                                    .padding(.bottom, 2)
-                                    
-                                    Image(systemName: "questionmark.bubble.fill")
-                                        .font(.system(size: 26))
-                                        .foregroundColor(accentColor)
-                                    
-                                    Text(question.question(for: manager.appLanguage))
-                                        .font(PaperFont.font(size: 18, weight: .semibold))
-                                        .foregroundColor(primaryTextColor)
-                                        .multilineTextAlignment(.center)
-                                        .lineSpacing(6)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .padding(24)
-                                .frame(maxWidth: .infinity)
-                                .paperSheet(cornerRadius: 22)
-                                .padding(.horizontal, 20)
-                                .id("questionTop")
-                                
-                                // 4 Варианта Ответа
-                                VStack(spacing: 12) {
-                                    ForEach(0..<question.options(for: manager.appLanguage).count, id: \.self) { idx in
-                                        let optionText = question.options(for: manager.appLanguage)[idx]
-                                        let isSelected = selectedAnswerIndex == idx
-                                        let isCorrect = idx == question.correctAnswerIndex
-                                        
-                                        Button {
-                                            if selectedAnswerIndex == nil {
-                                                selectAnswer(idx, question: question, proxy: proxy)
-                                            }
-                                        } label: {
-                                            HStack {
-                                                Text("\(letterPrefix(for: idx)).")
-                                                    .font(PaperFont.font(size: 15, weight: .semibold).monospacedDigit())
-                                                    .foregroundColor(optionTextColor(isSelected: isSelected, isCorrect: isCorrect))
-                                                
-                                                Text(optionText)
-                                                    .font(PaperFont.font(size: 15, weight: .medium))
-                                                    .foregroundColor(primaryTextColor)
-                                                    .multilineTextAlignment(.leading)
-                                                
-                                                Spacer()
-                                                
-                                                if selectedAnswerIndex != nil {
-                                                    if isCorrect {
-                                                        ZStack {
-                                                            Image(systemName: "checkmark.circle.fill")
-                                                                .foregroundColor(Paper.moss)
-                                                            GoldenSparkBurstView(isTriggered: true)
-                                                        }
-                                                        .transition(.scale.combined(with: .opacity))
-                                                    } else if isSelected {
-                                                        Image(systemName: "xmark.circle.fill")
-                                                            .foregroundColor(Paper.cinnabar)
-                                                            .transition(.scale.combined(with: .opacity))
-                                                    }
-                                                }
-                                            }
-                                            .padding(16)
-                                            .paperSheet(cornerRadius: 16)
-                                        }
-                                        .disabled(selectedAnswerIndex != nil)
-                                        .buttonStyle(ScaleButtonStyle())
-                                    }
-                                }
-                                .padding(.horizontal, 20)
-                                
-                                // Пояснение и Кнопка "Дальше"
-                                if showAnswerDetails {
-                                    VStack(alignment: .leading, spacing: 14) {
-                                        // Интерактивная плашка стиха
-                                        HStack {
-                                            Button {
-                                                triggerHaptic(.soft)
-                                                dismiss()
-                                                manager.openBibleReader()
-                                            } label: {
-                                                HStack(spacing: 6) {
-                                                    Image(systemName: "book.pages.fill")
-                                                        .font(.system(size: 12))
-                                                    Text(question.verseRef(for: manager.appLanguage))
-                                                        .font(PaperFont.font(size: 13, weight: .semibold).monospacedDigit())
-                                                    Image(systemName: "arrow.up.right")
-                                                        .font(.system(size: 10, weight: .semibold))
-                                                }
-                                                .foregroundColor(secondaryAccentColor)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 5)
-                                                .background(secondaryAccentColor.opacity(0.12))
-                                                .cornerRadius(8)
-                                            }
-                                            .buttonStyle(ScaleButtonStyle())
-                                            
-                                            Spacer()
-                                        }
-                                        
-                                        Text(question.explanation(for: manager.appLanguage))
-                                            .font(PaperFont.font(size: 14))
-                                            .foregroundColor(primaryTextColor.opacity(0.9))
-                                            .lineSpacing(5)
-                                        
-                                        Button {
-                                            triggerHaptic(.soft)
-                                            nextQuestion(proxy: proxy)
-                                        } label: {
-                                            Text("quiz_next_question".localized(for: manager.appLanguage))
-                                                .font(PaperFont.font(size: 15, weight: .semibold))
-                                                .foregroundColor(Paper.onAccent)
-                                                .frame(maxWidth: .infinity)
-                                                .padding(.vertical, 14)
-                                                .background(Paper.accentFill)
-                                                .cornerRadius(14)
-                                                .shadow(color: Paper.shadow, radius: 6, y: 3)
-                                        }
-                                        .buttonStyle(ScaleButtonStyle())
-                                        .padding(.top, 4)
-                                    }
-                                    .padding(18)
-                                    .paperSheet(cornerRadius: 18)
-                                    .padding(.horizontal, 20)
-                                    .id("answerDetailsAnchor")
-                                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                                }
-                            }
-                            .padding(.bottom, 30)
-                        }
-                    }
-                }
+                topBar
+                stage
             }
-            .frame(maxWidth: 680)
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
-            
-            // MARK: - Оверлей ожидания генерации вопросов через ИИ
+
             if isGeneratingAI {
-                Color.black.opacity(0.5)
-                    .ignoresSafeArea()
+                waitingOverlay
                     .transition(.opacity)
-                
-                VStack(spacing: 18) {
-                    ZStack {
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Paper.gold.opacity(0.25), accentColor.opacity(0.15)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 76, height: 76)
-                        
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 32, weight: .semibold))
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [Paper.gold, accentColor],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-                    
-                    VStack(spacing: 8) {
-                        Text("quiz_generating_title".localized(for: manager.appLanguage))
-                            .font(PaperFont.font(size: 18, weight: .semibold))
-                            .foregroundColor(primaryTextColor)
-                        
-                        Text(currentAIStepText)
-                            .font(PaperFont.font(size: 13, weight: .medium))
-                            .foregroundColor(Paper.inkSecondary)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .frame(height: 38)
-                            .padding(.horizontal, 14)
-                            .animation(.easeInOut(duration: 0.3), value: aiGenerationStep)
-                    }
-                    
-                    // Индикатор активного ИИ
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Paper.moss)
-                            .frame(width: 7, height: 7)
-                        Text(QuizAIEngine.shared.currentProviderDisplayName)
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Paper.ink.opacity(0.05))
-                    .cornerRadius(12)
-                    
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: accentColor))
-                        .scaleEffect(1.1)
-                        .padding(.top, 2)
-                }
-                .padding(24)
-                .paperSheet(cornerRadius: 24)
-                .shadow(color: Color.black.opacity(0.25), radius: 25, y: 10)
-                .padding(28)
-                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(PaperMotion.animation(PaperMotion.swap), value: isGeneratingAI)
         .sheet(isPresented: $isShowingAchievements) {
             BibleAchievementsView()
         }
@@ -554,8 +113,6 @@ struct BibleQuizView: View {
         .sheet(isPresented: $showLiveEntry) {
             LiveDuelEntryView(
                 language: manager.appLanguage,
-                accentColor: accentColor,
-                primaryTextColor: primaryTextColor,
                 categoryTitle: QuizDuelEngine.playableCategory(selectedCategory).title(for: manager.appLanguage),
                 onCreate: { createLiveRoom() },
                 onJoin: { joinLiveRoom($0) },
@@ -642,6 +199,307 @@ struct BibleQuizView: View {
         }
     }
     
+    // MARK: - Шапка
+    private var topBar: some View {
+        VStack(spacing: 0) {
+            LuysSheetBar(
+                title: isPlaying ? "\(currentQuestionIndex + 1) / \(activeQuestions.count)" : "",
+                language: language,
+                onClose: { dismiss() }
+            ) {
+                if isPlaying {
+                    scoreMark
+                }
+            }
+            if isPlaying {
+                LuysProgressBar(fraction: Double(currentQuestionIndex + 1) / Double(activeQuestions.count))
+                    .animation(PaperMotion.animation(PaperMotion.appear), value: currentQuestionIndex)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+            }
+        }
+    }
+
+    private var scoreMark: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "star.fill")
+                .font(.system(size: 13))
+                .foregroundColor(Paper.gold)
+            Text("\(score)")
+                .font(PaperFont.font(size: 17, weight: .semibold).monospacedDigit())
+                .foregroundColor(Paper.ink)
+        }
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(language.pick(
+            hy: "Ճիշտ պատասխաններ՝ \(score)",
+            ru: "Верных ответов: \(score)",
+            en: "Correct answers: \(score)"
+        )))
+    }
+
+    // MARK: - Что сейчас на экране
+    @ViewBuilder
+    private var stage: some View {
+        if !quizStarted, let invite = pendingInvite {
+            // Друг бросил вызов
+            QuizDuelInviteView(duel: invite, language: language, onAccept: { acceptInvite(invite) })
+        } else if !quizStarted, let result = incomingResult {
+            // Друг прислал итог дуэли
+            QuizDuelResultView(
+                duel: result,
+                language: language,
+                onRematch: {
+                    selectedCategory = result.category
+                    incomingResult = nil
+                    startChallenge()
+                },
+                onClose: { dismiss() }
+            )
+        } else if !quizStarted {
+            startScreen
+        } else if quizFinished, let duel = activeDuel {
+            QuizDuelFinishView(
+                duel: duel,
+                isResponder: isDuelResponder,
+                myScore: score,
+                language: language,
+                onShare: { shareDuel($0) },
+                onRematch: {
+                    selectedCategory = duel.category
+                    finishDuelSession()
+                    startChallenge()
+                },
+                onClose: { finishDuelSession() }
+            )
+        } else if quizFinished {
+            resultScreen
+        } else if currentQuestionIndex < activeQuestions.count {
+            questionScreen(activeQuestions[currentQuestionIndex])
+        }
+    }
+
+    private var startScreen: some View {
+        QuizStartView(
+            selectedCategory: $selectedCategory,
+            selectedQuestionCount: $selectedQuestionCount,
+            isAIGenerationEnabled: aiModeBinding,
+            isAILocked: !subscriptionManager.isPremium,
+            bestScore: manager.quizBestScore,
+            unlockedBadgesCount: achievements.unlockedCount,
+            totalBadgesCount: achievements.badges.count,
+            language: language,
+            onOpenAchievements: {
+                triggerHaptic(.light)
+                isShowingAchievements = true
+            },
+            onStart: startQuiz,
+            onChallenge: startChallenge,
+            onLive: { showLiveEntry = true }
+        )
+    }
+
+    private var resultScreen: some View {
+        QuizResultView(
+            score: score,
+            total: activeQuestions.count,
+            newlyUnlockedBadges: newlyUnlockedBadges,
+            language: language,
+            onOpenAchievements: {
+                triggerHaptic(.light)
+                isShowingAchievements = true
+            },
+            onRestart: {
+                quizStarted = false
+                quizFinished = false
+                newlyUnlockedBadges = []
+                categoryBreakdown = [:]
+            },
+            showsPremiumOffer: !subscriptionManager.isPremium,
+            showsReviewAsk: Double(score) / Double(max(1, activeQuestions.count)) >= 0.7
+                && !ReviewManager.shared.hasAlreadyRated,
+            onOpenPremium: {
+                paywallFromResult = true
+                isShowingPaywall = true
+            }
+        )
+    }
+
+    // MARK: - Вопрос
+    private func questionScreen(_ question: QuizQuestion) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    // Время на ответ, если оно включено в Настройках
+                    if manager.quizTimerDuration > 0 && !showAnswerDetails {
+                        QuizTimerBar(
+                            left: Double(timeRemaining),
+                            total: Double(manager.quizTimerDuration),
+                            isUrgent: timeRemaining <= 5
+                        )
+                        .transition(.opacity)
+                    }
+
+                    QuizQuestionTitle(
+                        category: question.category,
+                        text: question.question(for: language),
+                        note: originNote(question),
+                        language: language
+                    )
+                    .id("questionTop")
+
+                    options(question, proxy: proxy)
+
+                    if showAnswerDetails {
+                        explanation(question)
+                            .id("answerDetailsAnchor")
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showAnswerDetails {
+                    LuysBottomBar {
+                        Button(nextTitle) {
+                            triggerHaptic(.soft)
+                            nextQuestion(proxy: proxy)
+                        }
+                        .buttonStyle(LuysButtonStyle())
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+        }
+    }
+
+    /// Откуда вопрос. Для классической викторины это и так ясно; в режиме ИИ видно, если вместо ИИ ответила база
+    private func originNote(_ question: QuizQuestion) -> String? {
+        if question.isAIGenerated {
+            return "quiz_badge_ai_generated".localized(for: language)
+        }
+        return useAIQuestions && activeDuel == nil ? "quiz_badge_offline_database".localized(for: language) : nil
+    }
+
+    private var nextTitle: String {
+        if currentQuestionIndex + 1 < activeQuestions.count {
+            return "quiz_next_question".localized(for: language)
+        }
+        return language.pick(hy: "Տեսնել արդյունքը", ru: "Посмотреть итог", en: "See the result")
+    }
+
+    private func options(_ question: QuizQuestion, proxy: ScrollViewProxy) -> some View {
+        let texts = question.options(for: language)
+        return VStack(spacing: 10) {
+            ForEach(texts.indices, id: \.self) { index in
+                Button {
+                    if selectedAnswerIndex == nil {
+                        selectAnswer(index, question: question, proxy: proxy)
+                    }
+                } label: {
+                    QuizOptionCard(
+                        letter: letterPrefix(for: index),
+                        text: texts[index],
+                        look: optionLook(index, question)
+                    )
+                }
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
+                .disabled(selectedAnswerIndex != nil)
+            }
+        }
+    }
+
+    private func optionLook(_ index: Int, _ question: QuizQuestion) -> QuizOptionCard.Look {
+        guard let picked = selectedAnswerIndex else { return .idle }
+        if index == question.correctAnswerIndex { return .correct }
+        return index == picked ? .wrong : .dimmed
+    }
+
+    // MARK: - Пояснение
+    private func explanation(_ question: QuizQuestion) -> some View {
+        let reference = question.verseRef(for: language)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(question.explanation(for: language))
+                .font(PaperFont.font(size: 16))
+                .foregroundColor(Paper.ink)
+                .lineSpacing(AIChatText.spacing(16, line: 1.45, language: language))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let place = place(of: question) {
+                Button {
+                    triggerHaptic(.soft)
+                    dismiss()
+                    manager.openBibleReader(bookId: place.bookId, chapter: place.chapter, verse: place.verse)
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "book")
+                            .font(.system(size: 14, weight: .medium))
+                        Text(reference)
+                            .font(PaperFont.font(size: 15, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(Paper.gold)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else if !reference.isEmpty {
+                Text(reference)
+                    .font(PaperFont.font(size: 14))
+                    .foregroundColor(Paper.inkSecondary)
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 6)
+        .paperSheet(cornerRadius: 20)
+    }
+
+    /// Стих, на котором построен вопрос. У вопросов по истории Церкви его нет: тогда подпись остаётся просто текстом
+    private func place(of question: QuizQuestion) -> ScriptureLocation? {
+        for reference in [question.verseRefEn, question.verseRefRu, question.verseRefHy] {
+            if let place = ScriptureLocator.location(inReference: reference) { return place }
+        }
+        return nil
+    }
+
+    // MARK: - Ожидание, пока ИИ составляет вопросы
+    private var waitingOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                LuysIconNiche(symbol: "sparkles", pigment: .plum, width: 74)
+
+                Text("quiz_generating_title".heading(for: language))
+                    .font(PaperFont.font(size: 19, weight: .semibold))
+                    .foregroundColor(Paper.ink)
+
+                Text(currentAIStepText)
+                    .font(PaperFont.font(size: 14))
+                    .foregroundColor(Paper.inkSecondary)
+                    .lineLimit(3, reservesSpace: true)
+                    .animation(PaperMotion.animation(PaperMotion.swap), value: aiGenerationStep)
+
+                ProgressView()
+                    .tint(Paper.gold)
+            }
+            .multilineTextAlignment(.center)
+            .padding(24)
+            .frame(maxWidth: 320)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Paper.sheetRaised))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterDrift(cornerRadius: 24)
+            .shadow(color: Color.black.opacity(0.3), radius: 24, y: 10)
+            .padding(28)
+        }
+    }
+
     private func letterPrefix(for index: Int) -> String {
         switch index {
         case 0: return "A"
@@ -649,45 +507,6 @@ struct BibleQuizView: View {
         case 2: return "C"
         default: return "D"
         }
-    }
-    
-    private func optionBgColor(isSelected: Bool, isCorrect: Bool) -> Color {
-        if selectedAnswerIndex == nil {
-            return cardBackgroundColor
-        }
-        if isCorrect {
-            return Paper.moss.opacity(0.12)
-        }
-        if isSelected && !isCorrect {
-            return Paper.cinnabar.opacity(0.12)
-        }
-        return cardBackgroundColor
-    }
-    
-    private func optionBorderColor(isSelected: Bool, isCorrect: Bool) -> Color {
-        if selectedAnswerIndex == nil {
-            return primaryTextColor.opacity(0.08)
-        }
-        if isCorrect {
-            return Paper.moss
-        }
-        if isSelected && !isCorrect {
-            return Paper.cinnabar
-        }
-        return primaryTextColor.opacity(0.08)
-    }
-    
-    private func optionTextColor(isSelected: Bool, isCorrect: Bool) -> Color {
-        if selectedAnswerIndex == nil {
-            return secondaryAccentColor
-        }
-        if isCorrect {
-            return .green
-        }
-        if isSelected && !isCorrect {
-            return .red
-        }
-        return secondaryAccentColor
     }
     
     private func startAITimer() {

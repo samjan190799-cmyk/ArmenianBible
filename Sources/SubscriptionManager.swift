@@ -1,6 +1,7 @@
 import Foundation
 import StoreKit
 import SwiftUI
+import UIKit
 import Combine
 import WidgetKit
 
@@ -37,10 +38,13 @@ enum SubscriptionPlan: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Показывается, только пока App Store не отдал настоящие цены. Здесь цены армянского магазина: там живёт
+    /// большинство читателей, а в других странах после загрузки цена может стать только ниже, но не выше обещанной.
+    /// В США год и «Навсегда» дешевле (там цена без налога), поэтому сверять числа надо со страницей apps.apple.com/am
     func fallbackPrice(for language: AppLanguage) -> String {
         switch self {
         case .monthly:
-            return "$0.99"
+            return "$1.99"
         case .yearly:
             return "$11.99"
         case .lifetime:
@@ -74,7 +78,7 @@ final class SubscriptionManager: ObservableObject {
     // Ограничитель бесплатных ИИ запросов (3 вопроса в день)
     private let kDailyAiDateKey = "daily_ai_last_date_key"
     private let kDailyAiCountKey = "daily_ai_usage_count_key"
-    private let maxFreeDailyAiQueries = 3
+    let maxFreeDailyAiQueries = 3
     
     private let kPremiumOverrideKey = "armenian_bible_is_premium_cached"
     private let kLegacyPremiumKey   = "arm_bible_premium_unlocked"   // ключ из v1.x
@@ -291,13 +295,60 @@ final class SubscriptionManager: ObservableObject {
         return await executePurchase(product: product)
     }
     
+    /// Сколько секунд окно покупки Apple было открыто и чем кончилось: «buy_cancel_0_2s», «buy_ok_5_15s» и т. п.
+    /// Отмена быстрее двух секунд значит, что окно закрылось почти сразу, без человека; отмена за секунды — что человек
+    /// увидел цену и закрыл окно сам. Итог и время в одном слове: статистика считает каждый параметр отдельно.
+    /// Событие «feature_used» сервер уже принимает с любым коротким словом, его таблица «Функция» на странице статистики
+    private static func trackPurchaseWait(_ outcome: String, seconds: TimeInterval) {
+        let bucket: String
+        switch seconds {
+        case ..<2: bucket = "0_2s"
+        case ..<5: bucket = "2_5s"
+        case ..<15: bucket = "5_15s"
+        default: bucket = "15s_plus"
+        }
+        Funnel.track("feature_used", ["feature": "buy_\(outcome)_\(bucket)"])
+    }
+
+    /// Открывает окно оплаты Apple поверх экрана, на котором сейчас человек. С iOS 17 Apple просит для приложений на iPhone
+    /// указывать этот экран (purchase(confirmIn:)), вызов без него остаётся для iOS 16
+    private func openPurchaseWindow(for product: Product) async throws -> Product.PurchaseResult {
+        if #available(iOS 17.0, *), let scene = Self.sceneInUse {
+            return try await product.purchase(confirmIn: scene)
+        }
+        return try await product.purchase()
+    }
+
+    private static var sceneInUse: UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.session.role == .windowApplication }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    }
+
+    /// Есть ли у App Store действующая покупка именно этого товара
+    private func ownsProduct(_ productID: String) async -> Bool {
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let transaction) = result,
+               transaction.productID == productID,
+               transaction.revocationDate == nil {
+                return true
+            }
+        }
+        return false
+    }
+
     private func executePurchase(product: Product) async -> Bool {
+        let ownedBefore = await ownsProduct(product.id)
+        let started = Date()
         do {
-            let result = try await product.purchase()
-            
+            let result = try await openPurchaseWindow(for: product)
+            let waited = Date().timeIntervalSince(started)
+
             switch result {
             case .success(let verification):
                 let transaction = try Self.checkVerified(verification)
+                Self.trackPurchaseWait("ok", seconds: waited)
                 clearDeveloperFreeMode()
                 await updatePurchasedStatus()
                 await transaction.finish()
@@ -306,11 +357,24 @@ final class SubscriptionManager: ObservableObject {
                 return true
                 
             case .userCancelled:
+                // Разработчики жалуются Apple, что «отменено» иногда приходит и после оплаты, подтверждённой в банке.
+                // Поэтому сначала спрашиваем у App Store, не появилась ли покупка
+                let ownsNow = await ownsProduct(product.id)
+                if ownsNow && !ownedBefore {
+                    Self.trackPurchaseWait("ok", seconds: waited)
+                    clearDeveloperFreeMode()
+                    await updatePurchasedStatus()
+                    await refreshTrialEligibility()
+                    isPurchasing = false
+                    return true
+                }
+                Self.trackPurchaseWait("cancel", seconds: waited)
                 wasCancelled = true
                 isPurchasing = false
                 return false
-                
+
             case .pending:
+                Self.trackPurchaseWait("pending", seconds: waited)
                 // Покупка ждёт одобрения (например, «Попросить купить» в семье): подписка откроется сама через Transaction.updates.
                 // Без этого сообщения экран покупки показывал «не удалось связаться с App Store»
                 purchaseErrorMessage = BibleManager.shared.appLanguage.pick(
@@ -322,10 +386,12 @@ final class SubscriptionManager: ObservableObject {
                 return false
                 
             @unknown default:
+                Self.trackPurchaseWait("other", seconds: waited)
                 isPurchasing = false
                 return false
             }
         } catch {
+            Self.trackPurchaseWait("error", seconds: Date().timeIntervalSince(started))
             purchaseErrorMessage = error.localizedDescription
             isPurchasing = false
             return false

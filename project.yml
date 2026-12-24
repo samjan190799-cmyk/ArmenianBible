@@ -15,7 +15,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.24"
+        CFBundleShortVersionString: "5.0"
         CFBundlePackageType: APPL
         CFBundleExecutable: ArmenianBible
         ITSAppUsesNonExemptEncryption: "NO"
@@ -66,9 +66,11 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         DEVELOPMENT_TEAM: "V7J345DY58"
         CODE_SIGN_STYLE: "Automatic"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_PRIMARY_APPICON_SET_NAME: AppIcon
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-PitchBlack AppIcon-GoldenGlow AppIcon-RoyalIndigo AppIcon-RoyalPomegranate AppIcon-SacredEmerald AppIcon-SnowWhite AppIcon-Manuscript AppIcon-Codex AppIcon-Classic"
+        # Какой логотип главный. На праздники новогодний; после 14 января вернуть здесь AppIcon, а в списке ниже
+        # вместо AppIcon написать AppIcon-NewYear. То же у часов (LuysWatch). Код менять не нужно (AppIconManager.swift)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-NewYear
+        ASSETCATALOG_COMPILER_PRIMARY_APPICON_SET_NAME: AppIcon-NewYear
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon AppIcon-PitchBlack AppIcon-GoldenGlow AppIcon-RoyalIndigo AppIcon-RoyalPomegranate AppIcon-SacredEmerald AppIcon-SnowWhite AppIcon-Manuscript AppIcon-Codex AppIcon-Classic"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
@@ -104,7 +106,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible.watchkitapp
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.24"
+        CFBundleShortVersionString: "5.0"
         CFBundlePackageType: APPL
         CFBundleExecutable: LuysWatch
         ITSAppUsesNonExemptEncryption: "NO"
@@ -123,7 +125,8 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         DEVELOPMENT_TEAM: "V7J345DY58"
         CODE_SIGN_STYLE: "Automatic"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Новогодний логотип, как на телефоне. После 14 января вернуть AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-NewYear
         # Без этого архив получит два приложения рядом и не экспортируется
         SKIP_INSTALL: "YES"
 
@@ -149,7 +152,7 @@ targets:
         CFBundleDisplayName: Luys
         CFBundleIdentifier: com.samvel.armenianbible.watchkitapp.complications
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.24"
+        CFBundleShortVersionString: "5.0"
         CFBundlePackageType: XPC!
         CFBundleExecutable: LuysWatchComplications
         NSExtension:
@@ -213,7 +216,7 @@ targets:
         CFBundleDisplayName: BibleWidget
         CFBundleIdentifier: com.samvel.armenianbible.BibleWidget
         CFBundleVersion: "${BUILD_NUMBER:1}"
-        CFBundleShortVersionString: "4.3.24"
+        CFBundleShortVersionString: "5.0"
         CFBundlePackageType: XPC!
         CFBundleExecutable: BibleWidget
         UIAppFonts:

@@ -457,32 +457,24 @@ struct ManuscriptSurfaceSheet: View {
     var body: some View {
         ZStack {
             PaperBackground()
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(Paper.inkTertiary)
-                    }
-                    .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
-                    Text(language.pick(hy: "Էջի հիմք", ru: "Основа листа", en: "Page surface"))
-                        .font(PaperFont.font(size: 20, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                    Spacer()
+            VStack(spacing: 0) {
+                LuysSheetBar(title: language.pick(hy: "Էջի հիմք", ru: "Основа листа", en: "Page surface"), language: language) {
+                    dismiss()
                 }
 
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(spacing: 10) {
                         ForEach(ManuscriptSurface.allCases) { surface in
                             row(surface)
                         }
                     }
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .padding(16)
         }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(source: "manuscript_surface")
@@ -508,11 +500,11 @@ struct ManuscriptSurfaceSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(surface.title(for: language))
-                            .font(PaperFont.font(size: 15, weight: .semibold))
+                            .font(PaperFont.font(size: 16, weight: .semibold))
                             .foregroundColor(Paper.ink)
                         if !surface.isFree {
                             Text("Premium")
-                                .font(PaperFont.font(size: 10, weight: .semibold))
+                                .font(PaperFont.font(size: 12, weight: .medium))
                                 .foregroundColor(Paper.gold)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -520,7 +512,7 @@ struct ManuscriptSurfaceSheet: View {
                         }
                     }
                     Text(surface.summary(for: language))
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
@@ -529,22 +521,21 @@ struct ManuscriptSurfaceSheet: View {
                 Spacer(minLength: 0)
 
                 if locked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Paper.inkTertiary)
-                } else if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20))
+                    Image(systemName: "lock")
+                        .font(.system(size: 15))
                         .foregroundColor(Paper.gold)
+                } else {
+                    LuysCheck(isOn: isSelected)
                 }
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .paperSheet(cornerRadius: 16)
+            .paperSheet(cornerRadius: 16, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(isSelected ? Paper.gold : Color.clear, lineWidth: 1.5)
             )
+            .winterDrift(cornerRadius: 16)
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
     }

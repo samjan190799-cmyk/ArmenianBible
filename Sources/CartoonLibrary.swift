@@ -21,7 +21,7 @@ enum CartoonTestament: CaseIterable {
 
 enum CartoonCatalog {
     /// Все мультфильмы в порядке Библии
-    static var all: [CartoonStory] { [NoahStory.story, NativityStory.story, BaptismStory.story] }
+    static var all: [CartoonStory] { [NoahStory.story, DavidStory.story, JonahStory.story, NativityStory.story, BaptismStory.story] }
 
     /// Название раздела
     static func title(_ language: AppLanguage) -> String {
@@ -96,69 +96,16 @@ struct CartoonsBannerCardView: View {
 
     private var stories: [CartoonStory] { CartoonCatalog.all }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
         let fresh = progress.newest(in: stories)
         let latest = stories.max(by: { $0.release < $1.release })
-        let shown = fresh ?? latest
-        return HomeTileButton(onOpen: onOpen) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: shown?.tile ?? .nativity, side: 52)),
-                eyebrow: kicker(isNew: fresh != nil),
-                title: CartoonCatalog.title(language),
-                subtitle: subtitle(fresh: fresh),
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryAccentColor
-            )
-        }
-    }
-
-    private var listBody: some View {
-        let fresh = progress.newest(in: stories)
-        let latest = stories.max(by: { $0.release < $1.release })
-        let shown = fresh ?? latest
-        return Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: shown?.tile ?? .nativity)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(kicker(isNew: fresh != nil))
-                        .font(PaperFont.font(size: 10, weight: .semibold))
-                        .foregroundColor(Paper.cinnabar)
-                        .tracking(1.2)
-                    Text(CartoonCatalog.title(language))
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                    Text(subtitle(fresh: fresh))
-                        .font(PaperFont.font(size: 13))
-                        .foregroundColor(secondaryAccentColor)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .cartoon((fresh ?? latest)?.tile ?? .nativity),
+            eyebrow: kicker(isNew: fresh != nil),
+            title: CartoonCatalog.title(language),
+            subtitle: subtitle(fresh: fresh),
+            onOpen: onOpen
+        )
     }
 
     /// Над названием: «Новый мультфильм», пока самый новый не открывали, иначе сколько их всего
@@ -209,7 +156,9 @@ struct CartoonLibraryView: View {
             PaperBackground()
 
             VStack(spacing: 0) {
-                header
+                LuysSheetBar(title: "", language: language) {
+                    dismiss()
+                }
                 list
             }
         }
@@ -221,148 +170,111 @@ struct CartoonLibraryView: View {
         }
     }
 
-    // MARK: Верх экрана
-    private var header: some View {
-        HStack {
-            Button {
-                Haptics.impact(.light)
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(Paper.ink.opacity(0.6))
-            }
-            .buttonStyle(ScaleButtonStyle())
-            .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
-
-            Spacer()
-
-            Text(CartoonCatalog.title(language))
-                .font(PaperFont.font(size: 18, weight: .semibold))
-                .foregroundColor(Paper.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-
-            Spacer()
-
-            Color.clear.frame(width: 24, height: 24)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
-    }
-
     // MARK: Мультфильмы по Заветам
     private var list: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(language.pick(
-                    hy: "Աստվածաշնչյան պատմություններ շարժման մեջ։ Ենթագրերը Աստվածաշնչի համարներն են՝ հավելվածի լեզվով։",
-                    ru: "Библейские истории в движении. Подписи — стихи Библии на языке приложения.",
-                    en: "Bible stories in motion. The captions are verses from the Bible in the app's language."
-                ))
-                .font(PaperFont.font(size: 14))
-                .foregroundColor(Paper.inkSecondary)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 26) {
+                LuysScreenHeader(
+                    art: .cartoon(CartoonCatalog.all.max(by: { $0.release < $1.release })?.tile ?? .nativity),
+                    title: CartoonCatalog.title(language),
+                    subtitle: language.pick(
+                        hy: "Աստվածաշնչյան պատմություններ շարժման մեջ։ Ենթագրերը Աստվածաշնչի համարներն են՝ հավելվածի լեզվով։",
+                        ru: "Библейские истории в движении. Подписи — стихи Библии на языке приложения.",
+                        en: "Bible stories in motion. The captions are verses from the Bible in the app's language."
+                    ),
+                    language: language
+                )
 
                 ForEach(CartoonTestament.allCases, id: \.self) { testament in
                     let stories = CartoonCatalog.all.filter { $0.testament == testament }
                     if !stories.isEmpty {
-                        Text(testament.title(language).uppercased())
-                            .font(PaperFont.font(size: 11, weight: .semibold))
-                            .foregroundColor(Paper.inkTertiary)
-                            .tracking(1.2)
-                            .padding(.top, 8)
-                            .accessibilityAddTraits(.isHeader)
-
-                        ForEach(stories) { story in
-                            row(story)
+                        LuysGroup(title: testament.title(language), language: language) {
+                            ForEach(stories) { story in
+                                row(story)
+                                if story.id != stories.last?.id {
+                                    LuysDivider(inset: 92)
+                                }
+                            }
                         }
                     }
                 }
 
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Paper.gold)
-                    Text(language.pick(
-                        hy: "Նոր մուլտֆիլմներ կավելանան հաջորդ թարմացումներով",
-                        ru: "Новые мультфильмы появятся в следующих обновлениях",
-                        en: "New cartoons will come in future updates"
-                    ))
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(Paper.inkTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, 8)
+                Text(language.pick(
+                    hy: "Նոր մուլտֆիլմներ կավելանան հաջորդ թարմացումներով",
+                    ru: "Новые мультфильмы появятся в следующих обновлениях",
+                    en: "New cartoons will come in future updates"
+                ))
+                .font(PaperFont.font(size: 13.5))
+                .foregroundColor(Paper.inkSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
     }
 
     private func row(_ story: CartoonStory) -> some View {
-        let isNew = !progress.isOpened(story)
-        let isWatched = progress.isFinished(story)
-        return Button {
+        Button {
             Haptics.impact(.light)
             playing = story
         } label: {
             HStack(spacing: 14) {
-                HomeArtTile(art: story.tile, side: 64)
+                HomeNiche(art: .cartoon(story.tile), width: 62)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(story.title(language))
-                        .font(PaperFont.font(size: 16, weight: .semibold))
+                        .font(PaperFont.font(size: 17, weight: .medium))
                         .foregroundColor(Paper.ink)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
                     Text(story.blurb(language))
-                        .font(PaperFont.font(size: 13))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-
-                    HStack(spacing: 10) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "clock")
-                            Text(story.durationText)
-                        }
-                        .font(PaperFont.font(size: 12))
-                        .foregroundColor(Paper.inkTertiary)
-
-                        if isNew {
-                            Text(language.pick(hy: "Նոր", ru: "Новый", en: "New"))
-                                .font(PaperFont.font(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.cinnabar)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(Paper.cinnabar.opacity(0.6), lineWidth: 1))
-                        } else if isWatched {
-                            HStack(spacing: 4) {
-                                Image(systemName: "checkmark.circle.fill")
-                                Text(language.pick(hy: "Դիտված է", ru: "Просмотрен", en: "Watched"))
-                            }
-                            .font(PaperFont.font(size: 12, weight: .semibold))
-                            .foregroundColor(Paper.moss)
-                        }
-                    }
-                    .padding(.top, 2)
+                    status(story)
+                        .padding(.top, 2)
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Spacer(minLength: 0)
-
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 30))
+                Image(systemName: "play.fill")
+                    .font(.system(size: 14))
                     .foregroundColor(Paper.gold)
+                    .offset(x: 1)
+                    .frame(width: 40, height: 40)
+                    .overlay(Circle().strokeBorder(Paper.gold.opacity(0.55), lineWidth: 1))
+                    .accessibilityHidden(true)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .paperSheet(cornerRadius: 16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(ScaleButtonStyle())
+        .buttonStyle(PaperRowButtonStyle())
+    }
+
+    /// «1:29 · Новый»: длительность и отметка в одну строку
+    private func status(_ story: CartoonStory) -> some View {
+        var mark = ""
+        var color = Paper.inkSecondary
+        if !progress.isOpened(story) {
+            mark = language.pick(hy: "Նոր", ru: "Новый", en: "New")
+            color = Paper.gold
+        } else if progress.isFinished(story) {
+            mark = language.pick(hy: "Դիտված է", ru: "Просмотрен", en: "Watched")
+        }
+        return HStack(spacing: 7) {
+            Text(story.durationText)
+                .font(PaperFont.font(size: 13).monospacedDigit())
+                .foregroundColor(Paper.inkSecondary)
+            if !mark.isEmpty {
+                Text("·")
+                    .foregroundColor(Paper.inkTertiary)
+                Text(mark)
+                    .font(PaperFont.font(size: 13, weight: .semibold))
+                    .foregroundColor(color)
+            }
+        }
     }
 }

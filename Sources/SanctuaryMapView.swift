@@ -117,15 +117,8 @@ struct SanctuaryMapView: View {
                         .font(PaperFont.font(size: 17, weight: .semibold))
                         .foregroundColor(Paper.ink)
                 }
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Paper.inkSecondary)
-                    }
-                    .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
+                LuysCloseItem(language: language) {
+                    dismiss()
                 }
             }
         }
@@ -144,25 +137,23 @@ struct SanctuaryMapView: View {
 
     // MARK: Переключатели
     private var controls: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Picker("", selection: $mode) {
-                    Text(language.pick(hy: "Քարտեզ", ru: "Карта", en: "Map")).tag(Mode.map)
-                    Text(language.pick(hy: "Ցանկ", ru: "Список", en: "List")).tag(Mode.list)
-                }
-                .pickerStyle(.segmented)
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                LuysTabs<Mode>(
+                    items: [
+                        .init(value: Mode.map, title: language.pick(hy: "Քարտեզ", ru: "Карта", en: "Map")),
+                        .init(value: Mode.list, title: language.pick(hy: "Ցանկ", ru: "Список", en: "List"))
+                    ],
+                    selection: $mode
+                )
 
-                Button {
-                    Haptics.impact(.soft)
+                LuysRoundButton(
+                    symbol: location.location == nil ? "location" : "location.fill",
+                    label: language.pick(hy: "Մոտակայքում", ru: "Рядом со мной", en: "Near me"),
+                    color: location.location == nil ? Paper.inkSecondary : Paper.gold
+                ) {
                     location.request()
-                } label: {
-                    Image(systemName: location.location == nil ? "location" : "location.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Paper.ink)
-                        .frame(width: 40, height: 34)
-                        .paperField(cornerRadius: 10)
                 }
-                .accessibilityLabel(Text(language.pick(hy: "Մոտակայքում", ru: "Рядом со мной", en: "Near me")))
             }
 
             if let nearby = nearbySite, selected == nil {
@@ -170,27 +161,20 @@ struct SanctuaryMapView: View {
                     Haptics.impact(.soft)
                     select(nearby)
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundColor(Paper.cinnabar)
-                        Text(language.pick(hy: "Մոտակայքում՝ ", ru: "Рядом с вами: ", en: "Near you: ") + nearby.name(language))
-                            .font(PaperFont.font(size: 13, weight: .semibold))
-                            .foregroundColor(Paper.ink)
-                            .lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(Paper.inkTertiary)
+                    LuysRow(
+                        title: nearby.name(language),
+                        caption: language.pick(hy: "Մոտակայքում", ru: "Рядом с вами", en: "Near you")
+                    ) {
+                        LuysIconNiche(symbol: "mappin.and.ellipse", pigment: .garnet)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .paperField(cornerRadius: 10)
+                    .paperSheet(cornerRadius: 18)
                 }
-                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
+                .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.98))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .frame(maxWidth: 640)
     }
 
     // MARK: Карта
@@ -212,6 +196,7 @@ struct SanctuaryMapView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(site.name(language)))
             }
         }
         .ignoresSafeArea(edges: .bottom)
@@ -219,55 +204,54 @@ struct SanctuaryMapView: View {
 
     // MARK: Список
     private var listLayer: some View {
-        ScrollView {
-            LazyVStack(spacing: 10) {
-                ForEach(sortedSites) { site in
-                    Button {
-                        Haptics.impact(.light)
-                        mode = .map
-                        select(site)
-                    } label: {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                Circle().fill(Paper.gold.opacity(0.12))
-                                Image(appSymbol: "cross", size: 14)
-                                    .font(.system(size: 14, weight: .light))
-                                    .foregroundColor(Paper.gold)
-                            }
-                            .frame(width: 38, height: 38)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(site.name(language))
-                                    .font(PaperFont.font(size: 16, weight: .semibold))
-                                    .foregroundColor(Paper.ink)
-                                    .multilineTextAlignment(.leading)
-                                Text([site.region(language), site.era(language)].joined(separator: " · "))
-                                    .font(PaperFont.font(size: 12))
-                                    .foregroundColor(Paper.inkSecondary)
-                            }
-                            Spacer()
-                            if let distance = distanceText(site) {
-                                Text(distance)
-                                    .font(PaperFont.font(size: 12, weight: .medium))
-                                    .foregroundColor(Paper.inkTertiary)
-                            }
-                            if isLocked(site) {
-                                Image(systemName: "lock")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(Paper.inkTertiary)
-                            }
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(Paper.inkTertiary)
+        ScrollView(showsIndicators: false) {
+            LuysGroup(language: language) {
+                LazyVStack(spacing: 0) {
+                    ForEach(sortedSites) { site in
+                        siteRow(site)
+                        if site.id != sortedSites.last?.id {
+                            LuysDivider(inset: 67)
                         }
-                        .padding(12)
-                        .paperSheet(cornerRadius: 14)
                     }
-                    .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
+    }
+
+    private func siteRow(_ site: Sanctuary) -> some View {
+        Button {
+            Haptics.impact(.light)
+            mode = .map
+            select(site)
+        } label: {
+            LuysRow(
+                title: site.name(language),
+                caption: [site.region(language), site.era(language)].joined(separator: " · ")
+            ) {
+                LuysIconNiche(symbol: "cross", pigment: .lapis)
+            } trailing: {
+                HStack(spacing: 10) {
+                    if let distance = distanceText(site) {
+                        Text(distance)
+                            .font(PaperFont.font(size: 14).monospacedDigit())
+                            .foregroundColor(Paper.inkSecondary)
+                    }
+                    if isLocked(site) {
+                        Image(systemName: "lock")
+                            .font(.system(size: 13))
+                            .foregroundColor(Paper.inkTertiary)
+                    } else {
+                        LuysChevron()
+                    }
+                }
+            }
+        }
+        .buttonStyle(PaperRowButtonStyle())
     }
 
     // MARK: Карточка святыни
@@ -275,74 +259,67 @@ struct SanctuaryMapView: View {
         let locked = isLocked(site)
         let verse = locked ? nil : SanctuaryCatalog.verse(for: site, language: language)
         let feast = locked ? nil : SanctuaryCatalog.nextFeast(for: site)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(site.name(language))
-                        .font(PaperFont.font(size: 20, weight: .semibold))
+                        .font(PaperFont.font(size: 21, weight: .semibold))
                         .foregroundColor(Paper.ink)
-                        .fixedSize(horizontal: false, vertical: true)
                     Text([site.region(language), site.era(language), distanceText(site)].compactMap { $0 }.joined(separator: " · "))
-                        .font(PaperFont.font(size: 12))
+                        .font(PaperFont.font(size: 13.5))
                         .foregroundColor(Paper.inkSecondary)
                 }
-                Spacer()
-                Button {
-                    Haptics.impact(.soft)
-                    withAnimation(PaperMotion.appear) { selected = nil }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundColor(Paper.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                LuysRoundButton(symbol: "xmark", label: language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")) {
+                    withAnimation(PaperMotion.animation(PaperMotion.appear)) { selected = nil }
                 }
-                .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
             }
 
             if locked {
                 lockedBlock
             } else {
-                let content = VStack(alignment: .leading, spacing: 12) {
-                        Text(site.history(language))
-                            .font(PaperFont.font(size: 14))
-                            .foregroundColor(Paper.ink)
-                            .lineSpacing(4)
-                            .fixedSize(horizontal: false, vertical: true)
+                let content = VStack(alignment: .leading, spacing: 16) {
+                    Text(site.history(language))
+                        .font(PaperFont.font(size: 16.5))
+                        .foregroundColor(Paper.ink)
+                        .lineSpacing(AIChatText.spacing(16.5, line: 1.44, language: language))
+                        .fixedSize(horizontal: false, vertical: true)
 
-                        if let feast {
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "calendar")
-                                    .foregroundColor(Paper.gold)
-                                    .font(.system(size: 13))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(language.pick(hy: "Մոտակա տոնը", ru: "Ближайший праздник", en: "Next feast"))
-                                        .font(PaperFont.font(size: 10, weight: .semibold))
-                                        .foregroundColor(Paper.inkTertiary)
-                                        .tracking(1.0)
-                                    Text("\(feast.title(for: language)) · \(feast.formattedDate(for: language))")
-                                        .font(PaperFont.font(size: 13, weight: .medium))
-                                        .foregroundColor(Paper.ink)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
+                    if let feast {
+                        HStack(spacing: 13) {
+                            LuysIconNiche(symbol: "calendar", pigment: .garnet, width: 34)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(language.pick(hy: "Մոտակա տոնը", ru: "Ближайший праздник", en: "Next feast"))
+                                    .font(PaperFont.font(size: 13))
+                                    .foregroundColor(Paper.inkSecondary)
+                                Text("\(feast.title(for: language)) · \(feast.formattedDate(for: language))")
+                                    .font(PaperFont.font(size: 15.5, weight: .medium))
+                                    .foregroundColor(Paper.ink)
                             }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
 
-                        if let verse {
+                    if let verse {
+                        HStack(alignment: .top, spacing: 14) {
+                            Capsule()
+                                .fill(Paper.goldFill)
+                                .frame(width: 3)
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verse.text)
-                                    .font(PaperFont.font(size: 14).italic())
+                                    .font(PaperFont.font(size: 17))
                                     .foregroundColor(Paper.ink)
-                                    .lineSpacing(3)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                    .lineSpacing(AIChatText.spacing(17, line: 1.46, language: language))
                                 Text(verse.reference)
-                                    .font(PaperFont.font(size: 12, weight: .semibold))
-                                    .foregroundColor(Paper.cinnabar)
-                            }
-                            .padding(.leading, 12)
-                            .overlay(alignment: .leading) {
-                                Rectangle().fill(Paper.gold.opacity(0.7)).frame(width: 2)
+                                    .font(PaperFont.font(size: 14, weight: .semibold))
+                                    .foregroundColor(Paper.gold)
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 ViewThatFits(in: .vertical) {
                     content
@@ -350,12 +327,16 @@ struct SanctuaryMapView: View {
                 }
                 .frame(maxHeight: maxContentHeight)
 
-                HStack(spacing: 10) {
-                    cardButton(icon: "map", title: language.pick(hy: "Երթուղի", ru: "Маршрут", en: "Directions")) {
+                HStack(spacing: 12) {
+                    Button {
                         openInMaps(site)
+                    } label: {
+                        LuysButtonLabel(title: language.pick(hy: "Երթուղի", ru: "Маршрут", en: "Directions"), symbol: "map")
                     }
+                    .buttonStyle(LuysButtonStyle(kind: .secondary))
+
                     if let verse {
-                        cardButton(icon: "scroll", title: language.pick(hy: "Ձեռագրի վրա", ru: "На рукопись", en: "To manuscript")) {
+                        Button {
                             Haptics.impact(.soft)
                             let page = ManuscriptPage(
                                 text: verse.text,
@@ -365,70 +346,47 @@ struct SanctuaryMapView: View {
                                 name: ManuscriptPage.rememberedName
                             )
                             manuscriptLaunch = ManuscriptLaunch(source: .curated(first: page))
+                        } label: {
+                            LuysButtonLabel(title: language.pick(hy: "Ձեռագրի վրա", ru: "На рукопись", en: "To manuscript"), symbol: "scroll")
                         }
+                        .buttonStyle(LuysButtonStyle(kind: .secondary))
                     }
                 }
             }
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Paper.sheet)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(SanctuaryPalette.surface)
                 .shadow(color: Paper.shadow, radius: 18, x: 0, y: -4)
         )
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Paper.hairline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+        .winterDrift(cornerRadius: 26)
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
+        .frame(maxWidth: 640)
     }
 
     private var lockedBlock: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "lock")
-                .font(.system(size: 22))
-                .foregroundColor(Paper.gold)
+        VStack(spacing: 16) {
             Text(language.pick(
                 hy: "Այս սրբավայրը բաց է Premium-ով: Անվճար են Էջմիածինը, Խոր Վիրապը, Գեղարդը և Տաթևը:",
                 ru: "Эта святыня открыта с Premium. Бесплатно доступны Эчмиадзин, Хор Вирап, Гегард и Татев.",
                 en: "This sanctuary opens with Premium. Etchmiadzin, Khor Virap, Geghard and Tatev are free."
             ))
-            .font(PaperFont.font(size: 14))
-            .foregroundColor(Paper.inkSecondary)
-            .multilineTextAlignment(.center)
-            Button {
+            .font(PaperFont.font(size: 16))
+            .foregroundColor(Paper.ink)
+            .lineSpacing(AIChatText.spacing(16, line: 1.42, language: language))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(language.pick(hy: "Բացել Premium", ru: "Открыть Premium", en: "Unlock Premium")) {
                 Haptics.impact(.soft)
                 isShowingPaywall = true
-            } label: {
-                Text(language.pick(hy: "Բացել Premium", ru: "Открыть Premium", en: "Unlock Premium"))
-                    .font(PaperFont.font(size: 15, weight: .semibold))
-                    .foregroundColor(Paper.onAccent)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 11)
-                    .background(Capsule().fill(Paper.terracotta))
             }
-            .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
+            .buttonStyle(LuysButtonStyle())
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-    }
-
-    private func cardButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(title)
-                    .font(PaperFont.font(size: 14, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundColor(Paper.ink)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.fillSubtle))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Paper.hairline, lineWidth: 1))
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.95))
     }
 
     // MARK: Действия
@@ -471,25 +429,17 @@ struct SanctuaryPin: View {
     let isSelected: Bool
 
     var body: some View {
-        VStack(spacing: 3) {
-            ZStack {
-                Circle()
-                    .fill(isSelected ? Paper.terracotta : Paper.sheet)
-                    .frame(width: isSelected ? 36 : 28, height: isSelected ? 36 : 28)
-                    .overlay(Circle().strokeBorder(Paper.gold, lineWidth: isSelected ? 2 : 1.5))
-                    .shadow(color: Paper.shadow, radius: 4, y: 2)
-                Image(appSymbol: "cross.fill", size: isSelected ? 15 : 11)
-                    .font(.system(size: isSelected ? 15 : 11, weight: .regular))
-                    .foregroundColor(isSelected ? Paper.onAccent : Paper.gold)
-            }
+        VStack(spacing: 4) {
+            LuysIconNiche(symbol: "cross.fill", pigment: isSelected ? .garnet : .lapis, width: isSelected ? 40 : 29)
+                .shadow(color: Paper.shadow, radius: 4, y: 2)
             if isSelected {
                 Text(title)
-                    .font(PaperFont.font(size: 11, weight: .semibold))
+                    .font(PaperFont.font(size: 13, weight: .semibold))
                     .foregroundColor(Paper.ink)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Paper.sheet.opacity(0.95)))
-                    .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 1))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(SanctuaryPalette.surface))
+                    .overlay(Capsule().strokeBorder(SanctuaryPalette.border, lineWidth: 1))
                     .fixedSize()
             }
         }
@@ -522,73 +472,14 @@ struct SanctuaryMapBannerCardView: View {
                     )
     }
 
-    @Environment(\.homeTileMode) private var tileMode
-
     var body: some View {
-        if tileMode {
-            tileBody
-        } else {
-            listBody
-        }
-    }
-
-    private var tileBody: some View {
-        HomeTileButton(onOpen: onOpen) {
-            HomeTileFace(
-                icon: AnyView(HomeArtTile(art: .map, side: 52)),
-                eyebrow: eyebrowText,
-                title: titleText,
-                subtitle: subtitleText,
-                badge: subscription.isPremium ? nil : "PREMIUM",
-                primaryTextColor: primaryTextColor,
-                secondaryTextColor: secondaryAccentColor
-            )
-        }
-    }
-
-    private var listBody: some View {
-        Button {
-            onOpen()
-        } label: {
-            HStack(spacing: 14) {
-                HomeArtTile(art: .map)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(eyebrowText)
-                            .font(PaperFont.font(size: 10, weight: .semibold))
-                            .foregroundColor(Paper.cinnabar)
-                            .tracking(1.2)
-                        if !subscription.isPremium {
-                            Text("PREMIUM")
-                                .font(PaperFont.font(size: 8, weight: .semibold))
-                                .foregroundColor(Paper.gold)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.6), lineWidth: 0.8))
-                        }
-                    }
-                    Text(titleText)
-                        .font(PaperFont.font(size: 17, weight: .semibold))
-                        .foregroundColor(primaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(subtitleText)
-                    .font(PaperFont.font(size: 13))
-                    .foregroundColor(secondaryAccentColor)
-                    .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Paper.inkTertiary)
-            }
-            .padding(14)
-            .paperSheet(cornerRadius: 18)
-            .padding(.horizontal, 20)
-        }
-        .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.96))
+        HomeSectionCard(
+            art: .map,
+            eyebrow: eyebrowText,
+            title: titleText,
+            subtitle: subtitleText,
+            badge: subscription.isPremium ? nil : HomeCardBadge(text: "PREMIUM"),
+            onOpen: onOpen
+        )
     }
 }
