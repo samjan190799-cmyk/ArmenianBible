@@ -166,6 +166,22 @@ final class WinterSkyView: UIView {
         fill()
     }
 
+    /// Телефон встряхнули: всё, что было в воздухе, качнуло и подбросило
+    func gust() {
+        let aside = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        aside.values = [0, 20, -15, 9, -4, 0]
+        let up = CAKeyframeAnimation(keyPath: "transform.translation.y")
+        up.values = [0, -13, 6, -4, 1, 0]
+        for (key, push) in [("aside", aside), ("up", up)] {
+            push.keyTimes = [0, 0.1, 0.32, 0.56, 0.8, 1]
+            push.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 5)
+            push.duration = 1.7
+            // Поверх лёгкого ветра, а не вместо него
+            push.isAdditive = true
+            air.add(push, forKey: key)
+        }
+    }
+
     private func fill() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -187,8 +203,8 @@ final class WinterSkyView: UIView {
         air.add(Self.swing("transform.translation.x", from: -7, to: 7, seconds: 13.6, phase: 0), forKey: "breeze")
     }
 
-    /// Белая, с голубым ободком: её видно и на светлой бумаге, и на тёмной странице
-    private static func picture(radius: CGFloat, isCrystal: Bool, scale: CGFloat) -> UIImage {
+    /// Белая, с голубым ободком: её видно и на светлой бумаге, и на тёмной странице. Такая же и снежная пыль (WinterFall.swift)
+    static func picture(radius: CGFloat, isCrystal: Bool, scale: CGFloat) -> UIImage {
         let side = radius * 2 + 4
         let center = CGPoint(x: side / 2, y: side / 2)
         let rim = ManuscriptPalette.uiColor(0x7E99BC, 0.6).cgColor
