@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - Зимнее убранство на экране
 // Падающий снег идёт поверх всего приложения (WinterSky.swift). Здесь снег за окном со стихом, еловые ветви и всё, что уже
 // легло: на карточки, кнопки, поля и панель вкладок на любом экране. Чем дольше идёт снег, тем его больше (WinterPile.swift).
+// Встряхнули телефон, и он осыпается (WinterFall.swift).
 // До текста лежащий снег не доходит, нажатия пропускает, VoiceOver о нём не читает. Рисунки в WinterArt.swift, сроки и
 // выключатель в WinterSeason.swift.
 
@@ -118,7 +119,24 @@ private struct WinterSill: View {
     @ObservedObject private var pile = WinterPile.shared
 
     var body: some View {
-        let depth = pile.depth
+        WinterSillDrawing(isClosed: isClosed, zoom: zoom, depth: pile.depth)
+            // Падать ему некуда, он уже внизу: от встряски сугроб оседает
+            .animation(.easeIn(duration: 0.55), value: pile.clearings)
+            .frame(height: 98 * zoom)
+    }
+}
+
+private struct WinterSillDrawing: View, Animatable {
+    let isClosed: Bool
+    let zoom: CGFloat
+    var depth: CGFloat
+
+    var animatableData: CGFloat {
+        get { depth }
+        set { depth = newValue }
+    }
+
+    var body: some View {
         Canvas { context, size in
             WinterArt.drawSill(
                 size: size,
@@ -131,7 +149,6 @@ private struct WinterSill: View {
                 in: context
             )
         }
-        .frame(height: 98 * zoom)
     }
 }
 
@@ -179,6 +196,7 @@ private struct WinterWindowEdge: View {
             ctx.translateBy(x: WinterArt.bleed, y: WinterArt.bleed)
             WinterArt.drawWindowEdge(width: size.width - WinterArt.bleed * 2, pile: depth, in: ctx)
         }
+        .modifier(WinterWindowMark { WinterArt.windowEdgeSnow(width: $0, pile: depth) })
     }
 }
 
@@ -192,6 +210,27 @@ private struct WinterGarlandSnow: View {
             var ctx = context
             ctx.translateBy(x: WinterArt.bleed, y: WinterArt.bleed)
             WinterArt.drawGarlandSnow(width: size.width - WinterArt.bleed * 2, pile: depth, in: ctx)
+        }
+        .modifier(WinterWindowMark { WinterArt.garlandSnow(width: $0, pile: depth) })
+    }
+}
+
+/// Метка под снегом над окном. Рисунок окна описан в своём масштабе, `snow` получает его ширину
+private struct WinterWindowMark: ViewModifier {
+    let snow: (CGFloat) -> [WinterArt.Snow]
+
+    @ObservedObject private var pile = WinterPile.shared
+
+    func body(content: Content) -> some View {
+        content.background {
+            if pile.isBreaking {
+                WinterMark { width in
+                    let real = width - WinterArt.bleed * 2
+                    let zoom = HomeWindowArt.scale(for: real)
+                    let corner = CGPoint(x: WinterArt.bleed, y: WinterArt.bleed)
+                    return snow(real / zoom).map { $0.placed(at: corner, zoom: zoom) }
+                }
+            }
         }
     }
 }
@@ -265,6 +304,11 @@ private enum WinterPlace: Equatable {
         }
     }
 
+    var isBar: Bool {
+        if case .bar = self { return true }
+        return false
+    }
+
     /// Первый снег лежит не во всю ширину: слева, справа или почти до конца
     private static func start(_ number: Int, width: CGFloat) -> (from: CGFloat, to: CGFloat) {
         switch number % 3 {
@@ -288,7 +332,17 @@ private struct WinterDrift: View {
         let depth = place.isWatched ? pile.depth : (pile.depth * 40).rounded(.down) / 40
         WinterDriftDrawing(place: place, depth: depth)
             .equatable()
+            // Упавший снег пропадает отсюда сразу: вместо него уже летят куски. Без движения он тает на месте
+            .animation(pile.isMelting ? .easeOut(duration: 0.5) : nil, value: pile.clearings)
             .frame(height: Self.height)
+            .background {
+                if pile.isBreaking {
+                    WinterMark(isOnBar: place.isBar) { width in
+                        guard let snow = WinterArt.driftSnow(on: place.ledge(width: width), pile: depth) else { return [] }
+                        return [snow.placed(at: CGPoint(x: 0, y: Self.above))]
+                    }
+                }
+            }
             .offset(y: -Self.above)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -296,9 +350,14 @@ private struct WinterDrift: View {
 }
 
 /// Перерисовывается, только когда снега прибавилось
-private struct WinterDriftDrawing: View, Equatable {
+private struct WinterDriftDrawing: View, Animatable, Equatable {
     let place: WinterPlace
-    let depth: CGFloat
+    var depth: CGFloat
+
+    var animatableData: CGFloat {
+        get { depth }
+        set { depth = newValue }
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -384,6 +443,14 @@ final class WinterBar: ObservableObject {
     @Published var heights: [Int: CGFloat] = [:]
 
     private init() {}
+
+    /// Высота панели на этой вкладке, 0 — панели нет
+    func height(tab: Int) -> CGFloat {
+        // Вкладку ещё не открывали: панель на ней та же, что на Главной
+        let height = heights[tab] ?? heights[0] ?? 0
+        // Меньше 40 внизу только полоска жеста: читают главу Библии, или это iPad с панелью вверху. Больше 130 там уже клавиатура
+        return height > 40 && height < 130 ? height : 0
+    }
 }
 
 /// Стоит поверх всех вкладок: внутри вкладки панель закрыла бы его
@@ -403,10 +470,8 @@ struct WinterBarSnow: View {
     }
 
     var body: some View {
-        // Вкладку ещё не открывали: панель на ней та же, что на Главной
-        let height = bar.heights[tab] ?? bar.heights[0] ?? 0
-        // Меньше 40 внизу только полоска жеста: читают главу Библии, или это iPad с панелью вверху. Больше 130 там уже клавиатура
-        let isShown = weather.isOn && height > 40 && height < 130
+        let height = bar.height(tab: tab)
+        let isShown = weather.isOn && height > 0
         ZStack {
             if isShown {
                 VStack(spacing: 0) {

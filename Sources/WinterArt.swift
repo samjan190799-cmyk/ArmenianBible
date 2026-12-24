@@ -174,40 +174,51 @@ enum WinterArt {
         PomegranateRenderer.drawFruit(fruit, palette: .light, lineWidth: 0.6, withStem: false, in: ctx)
     }
 
-    /// Снег на верхнем крае окна, под ветвями: от углов к середине
-    static func drawWindowEdge(width real: CGFloat, pile: CGFloat, in context: GraphicsContext) {
-        let zoom = HomeWindowArt.scale(for: real)
-        let width = real / zoom
+    /// Снег на верхнем крае окна, под ветвями: от углов к середине. `width` — в точках рисунка
+    static func windowEdgeSnow(width: CGFloat, pile: CGFloat) -> [Snow] {
         let middle = width / 2
-        var ctx = context
-        ctx.scaleBy(x: zoom, y: zoom)
         let left = Ledge(width: width, corner: HomeWindowArt.corner, first: (from: 5, to: middle - 40),
                          full: (from: 3, to: middle - 26), hang: 8, seed: 1.3)
         let right = Ledge(width: width, corner: HomeWindowArt.corner, first: (from: middle + 40, to: width - 5),
                           full: (from: middle + 26, to: width - 3), hang: 8, seed: 4.1)
-        drawDrift(on: left, pile: pile, in: ctx)
-        drawDrift(on: right, pile: pile, in: ctx)
+        return [left, right].compactMap { driftSnow(on: $0, pile: pile) }
     }
 
-    /// Снег, который намело на ветви, гранаты и игрушки
-    static func drawGarlandSnow(width real: CGFloat, pile: CGFloat, in context: GraphicsContext) {
-        guard pile > 0.02 else { return }
+    static func drawWindowEdge(width real: CGFloat, pile: CGFloat, in context: GraphicsContext) {
         let zoom = HomeWindowArt.scale(for: real)
-        let width = real / zoom
-        let middle = width / 2
         var ctx = context
         ctx.scaleBy(x: zoom, y: zoom)
+        for snow in windowEdgeSnow(width: real / zoom, pile: pile) {
+            fillSnow(snow, in: ctx)
+        }
+    }
+
+    /// Снег, который намело на ветви, гранаты и игрушки. `width` — в точках рисунка
+    static func garlandSnow(width: CGFloat, pile: CGFloat) -> [Snow] {
+        guard pile > 0.02 else { return [] }
+        let middle = width / 2
+        var snow: [Snow] = []
         for side in [-1, 1] as [CGFloat] {
             // У самых гранатов на ветвях пусто: туда снег не достаёт
             let seed: CGFloat = side * 40
-            drawPad(along: Array(upperBranch(side, width: width).dropFirst(5)), thick: 6.5 * pile, seed: seed + 7, in: ctx)
-            drawPad(along: Array(lowerBranch(side, width: width).dropFirst(6)), thick: 7 * pile, seed: seed + 3, in: ctx)
-            drawPad(along: Array(mainBranch(side, width: width).dropFirst(6)), thick: 9 * pile, seed: seed, in: ctx)
-            drawCap(on: CGPoint(x: middle + side * 19, y: 17), radius: 10, pile: pile, seed: 1 + side, in: ctx)
-            drawCap(on: starPlace(side, middle: middle), radius: 6, pile: pile, seed: 2 + side, in: ctx)
-            drawCap(on: ballPlace(side, middle: middle), radius: 6.5, pile: pile, seed: 3 + side, in: ctx)
+            snow.append(padSnow(along: Array(upperBranch(side, width: width).dropFirst(5)), thick: 6.5 * pile, seed: seed + 7))
+            snow.append(padSnow(along: Array(lowerBranch(side, width: width).dropFirst(6)), thick: 7 * pile, seed: seed + 3))
+            snow.append(padSnow(along: Array(mainBranch(side, width: width).dropFirst(6)), thick: 9 * pile, seed: seed))
+            snow.append(capSnow(on: CGPoint(x: middle + side * 19, y: 17), radius: 10, pile: pile, seed: 1 + side))
+            snow.append(capSnow(on: starPlace(side, middle: middle), radius: 6, pile: pile, seed: 2 + side))
+            snow.append(capSnow(on: ballPlace(side, middle: middle), radius: 6.5, pile: pile, seed: 3 + side))
         }
-        drawCap(on: CGPoint(x: middle, y: 22), radius: 15, pile: pile, seed: 0.4, in: ctx)
+        snow.append(capSnow(on: CGPoint(x: middle, y: 22), radius: 15, pile: pile, seed: 0.4))
+        return snow
+    }
+
+    static func drawGarlandSnow(width real: CGFloat, pile: CGFloat, in context: GraphicsContext) {
+        let zoom = HomeWindowArt.scale(for: real)
+        var ctx = context
+        ctx.scaleBy(x: zoom, y: zoom)
+        for snow in garlandSnow(width: real / zoom, pile: pile) {
+            fillSnow(snow, in: ctx)
+        }
     }
 
     /// Две ветки с гранатами на верхнем валике новогодней записки (WinterNoteView.swift)
@@ -307,6 +318,24 @@ enum WinterArt {
         return corner - sqrt(max(0, corner * corner - rest * rest))
     }
 
+    /// Лежащий снег: верхняя и нижняя линии, точка под точкой. По ним его рисуют, по ним же он осыпается (WinterFall.swift)
+    struct Snow {
+        let top: [CGPoint]
+        let low: [CGPoint]
+        /// Толщина голубой тени снизу
+        let shade: CGFloat
+        /// Самый первый снег проступает понемногу, а не ложится сразу голубой чертой
+        var alpha: CGFloat = 1
+
+        /// Тот же снег на другом месте и в другом масштабе
+        func placed(at origin: CGPoint, zoom: CGFloat = 1) -> Snow {
+            let move = { (point: CGPoint) -> CGPoint in
+                CGPoint(x: origin.x + point.x * zoom, y: origin.y + point.y * zoom)
+            }
+            return Snow(top: top.map(move), low: low.map(move), shade: shade * zoom, alpha: alpha)
+        }
+    }
+
     /// Место, куда ложится снег: верхний край карточки, кнопки или панели
     struct Ledge {
         let width: CGFloat
@@ -323,11 +352,18 @@ enum WinterArt {
         var lift: CGFloat = 1
     }
 
-    /// Снег на верхнем крае: сверху ровный, снизу волнистый, к концам сходит на нет.
-    /// `pile` — сколько намело, 0…1: снег расходится до углов и становится выше и пышнее
     static func drawDrift(on ledge: Ledge, pile: CGFloat, in ctx: GraphicsContext) {
-        let start: CGFloat = ledge.isBare ? min(1, pile * 4) : 1
-        guard start > 0 else { return }
+        if let snow = driftSnow(on: ledge, pile: pile) {
+            fillSnow(snow, in: ctx)
+        }
+    }
+
+    /// Снег на верхнем крае: сверху ровный, снизу волнистый, к концам сходит на нет.
+    /// `amount` — сколько намело, −1…1: до нуля ложится первый снег, потом он расходится до углов, становится выше и пышнее
+    static func driftSnow(on ledge: Ledge, pile amount: CGFloat) -> Snow? {
+        let start: CGFloat = min(1, ledge.isBare ? amount * 4 : 1 + amount)
+        guard start > 0 else { return nil }
+        let pile: CGFloat = max(0, amount)
         let spread: CGFloat = min(1, pile / 0.4)
         let from = ledge.first.from + (ledge.full.from - ledge.first.from) * spread
         let to = ledge.first.to + (ledge.full.to - ledge.first.to) * spread
@@ -356,11 +392,11 @@ enum WinterArt {
             top.append(CGPoint(x: x, y: base - body * rise))
             low.append(CGPoint(x: x, y: base + body * drop))
         }
-        fillSnow(top: top, low: low, shade: 1.1 + 0.7 * pile, in: ctx)
+        return Snow(top: top, low: low, shade: (1.1 + 0.7 * pile) * start, alpha: min(1, start * 3))
     }
 
     /// Подушка снега поверх еловой ветки. На пологой части её больше, на крутой меньше
-    private static func drawPad(along points: [CGPoint], thick: CGFloat, seed: CGFloat, in ctx: GraphicsContext) {
+    private static func padSnow(along points: [CGPoint], thick: CGFloat, seed: CGFloat) -> Snow {
         let last = points.count - 1
         var top: [CGPoint] = []
         var low: [CGPoint] = []
@@ -379,11 +415,11 @@ enum WinterArt {
             top.append(CGPoint(x: here.x + up.x * swell, y: here.y + up.y * swell))
             low.append(CGPoint(x: here.x - up.x * swell * 0.35, y: here.y - up.y * swell * 0.35))
         }
-        fillSnow(top: top, low: low, shade: 0.9, in: ctx)
+        return Snow(top: top, low: low, shade: 0.9)
     }
 
     /// Шапка снега на круглом: гранате, шаре, звезде
-    private static func drawCap(on center: CGPoint, radius: CGFloat, pile: CGFloat, seed: CGFloat, in ctx: GraphicsContext) {
+    private static func capSnow(on center: CGPoint, radius: CGFloat, pile: CGFloat, seed: CGFloat) -> Snow {
         let steps = 20
         var top: [CGPoint] = []
         var low: [CGPoint] = []
@@ -397,17 +433,21 @@ enum WinterArt {
             top.append(CGPoint(x: center.x + cos(angle) * far, y: center.y + sin(angle) * far))
             low.append(CGPoint(x: center.x + cos(angle) * near, y: center.y + sin(angle) * near))
         }
-        fillSnow(top: top, low: low, shade: 0.8, in: ctx)
+        return Snow(top: top, low: low, shade: 0.8)
     }
 
-    /// Снег между двумя линиями. Снизу голубая тень, сверху тонкий край: без него белое не видно на светлой бумаге
-    private static func fillSnow(top: [CGPoint], low: [CGPoint], shade: CGFloat, in ctx: GraphicsContext) {
+    /// Снизу голубая тень, сверху тонкий край: без него белое не видно на светлой бумаге
+    private static func fillSnow(_ pad: Snow, in context: GraphicsContext) {
+        let top = pad.top
+        let low = pad.low
         guard let high = top.map(\.y).min(), let deep = low.map(\.y).max() else { return }
+        var ctx = context
+        ctx.opacity = Double(pad.alpha)
         var cap = Path()
         cap.addLines(top + low.reversed())
         cap.closeSubpath()
         var under = ctx
-        under.translateBy(x: 0, y: shade)
+        under.translateBy(x: 0, y: pad.shade)
         under.fill(cap, with: .color(ManuscriptRenderer.c(snowShade, 0.9)))
         ctx.fill(cap, with: .linearGradient(
             Gradient(colors: [ManuscriptRenderer.c(0xFFFFFF), ManuscriptRenderer.c(snow), ManuscriptRenderer.c(0xDCE7F3)]),
@@ -419,10 +459,43 @@ enum WinterArt {
         ctx.stroke(rim, with: .color(ManuscriptRenderer.c(snowShade, 0.6)), lineWidth: 0.6)
     }
 
+    /// То же самое, но для куска, который сорвался: он рисуется в картинку, а не на холсте экрана (WinterFall.swift).
+    /// `high` и `deep` — верх и низ сугроба, от которого он откололся
+    static func paint(_ pad: Snow, from high: CGFloat, to deep: CGFloat, in ctx: CGContext) {
+        let cap = CGMutablePath()
+        cap.addLines(between: pad.top + pad.low.reversed())
+        cap.closeSubpath()
+        ctx.setAlpha(pad.alpha)
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: pad.shade)
+        ctx.setFillColor(ManuscriptPalette.uiColor(snowShade, 0.9).cgColor)
+        ctx.addPath(cap)
+        ctx.fillPath()
+        ctx.restoreGState()
+        ctx.saveGState()
+        ctx.addPath(cap)
+        ctx.clip()
+        let tones: [UInt32] = [0xFFFFFF, snow, 0xDCE7F3]
+        let colors = tones.map { ManuscriptPalette.uiColor($0).cgColor } as CFArray
+        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
+            ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: high), end: CGPoint(x: 0, y: deep),
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        ctx.restoreGState()
+        ctx.setStrokeColor(ManuscriptPalette.uiColor(snowShade, 0.6).cgColor)
+        ctx.setLineWidth(0.6)
+        ctx.addLines(between: pad.top)
+        ctx.strokePath()
+    }
+
     /// Сугроб на подоконнике окна: в углах выше, в середине почти сходит на нет. Низ его прячется под рамой.
-    /// `pile` — сколько намело, 0…1: у стенок снег поднимается выше всего, `heap` там и `swell` в середине
-    static func drawSill(size: CGSize, floorY: CGFloat, side: CGFloat, height: CGFloat, pile: CGFloat, heap: CGFloat, swell: CGFloat,
-                         in ctx: GraphicsContext) {
+    /// `amount` — сколько намело, −1…1: до нуля ложится первый снег, потом у стенок он поднимается выше всего,
+    /// `heap` там и `swell` в середине
+    static func drawSill(size: CGSize, floorY: CGFloat, side: CGFloat, height full: CGFloat, pile amount: CGFloat, heap: CGFloat,
+                         swell: CGFloat, in ctx: GraphicsContext) {
+        guard amount > -1 else { return }
+        let height: CGFloat = full * min(1, 1 + amount)
+        let pile: CGFloat = max(0, amount)
         let steps = 90
         var top: [CGPoint] = []
         for step in 0...steps {

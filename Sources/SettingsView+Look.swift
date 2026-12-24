@@ -79,9 +79,9 @@ extension SettingsView {
                 pigment: .lapis,
                 title: language.pick(hy: "Ամանորյա ձևավորում", ru: "Новогоднее оформление", en: "New Year decorations"),
                 caption: language.pick(
-                    hy: "Ձյուն ամբողջ հավելվածում և եղևնու ճյուղեր գլխավոր էկրանին մինչև հունվարի 14-ը",
-                    ru: "Снег во всём приложении и еловые ветви на Главной, до 14 января",
-                    en: "Snow throughout the app and fir branches on the Home screen until January 14"
+                    hy: "Ձյուն ամբողջ հավելվածում և եղևնու ճյուղեր գլխավոր էկրանին մինչև հունվարի 14-ը։ Թափահարեք հեռախոսը, և ձյունը կթափվի",
+                    ru: "Снег во всём приложении и еловые ветви на Главной, до 14 января. Встряхните телефон, и снег осыплется",
+                    en: "Snow throughout the app and fir branches on the Home screen until January 14. Shake your phone and the snow falls off"
                 ),
                 isOn: Binding(
                     get: { isWinterDecorOn },
