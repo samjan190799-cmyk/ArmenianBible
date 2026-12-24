@@ -3,7 +3,9 @@ import UIKit
 
 // MARK: - Варианты иконок приложения
 enum AppIconOption: String, CaseIterable, Identifiable {
-    /// «Свет» — иконка по умолчанию (первичная, `AppIcon.appiconset`)
+    /// «Новогодняя» — та же книга и свет, но в снегу и под еловыми ветвями с гранатами. На праздники становится первичной
+    case newYear = "newYear"
+    /// «Свет» — обычная иконка приложения, первичная всё остальное время (`AppIcon.appiconset`)
     case light = "light"
     /// Прежняя иконка по умолчанию — каменный хачкар, теперь обычная альтернативная
     case classic = "classic"
@@ -18,11 +20,31 @@ enum AppIconOption: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Первичная иконка этой сборки. Какая она, решает project.yml (ASSETCATALOG_COMPILER_APPICON_NAME): к праздникам там
+    /// ставят «AppIcon-NewYear», после них возвращают «AppIcon». Код при этом не меняется
+    private static let primaryName: String = {
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+        return primary?["CFBundleIconName"] as? String ?? "AppIcon"
+    }()
+
+    /// Что предлагать в Настройках. Новогодняя видна в праздники, пока она первичная или пока стоит на телефоне
+    static func choices(current: AppIconOption) -> [AppIconOption] {
+        allCases.filter { $0 != .newYear || $0 == current || $0.iconName == nil || WinterSeason.isNow() }
+    }
+
     /// Имя иконки для передачи в UIApplication.shared.setAlternateIconName (nil = первичная)
     var iconName: String? {
+        assetName == Self.primaryName ? nil : assetName
+    }
+
+    /// Имя набора иконки в Assets.xcassets
+    private var assetName: String {
         switch self {
+        case .newYear:
+            return "AppIcon-NewYear"
         case .light:
-            return nil
+            return "AppIcon"
         case .classic:
             return "AppIcon-Classic"
         case .pitchBlack:
@@ -67,13 +89,15 @@ enum AppIconOption: String, CaseIterable, Identifiable {
             return "AppIcon-Codex"
         case .light:
             return "AppIcon-Light"
+        case .newYear:
+            return "AppIcon-NewYear"
         }
     }
 
     /// Является ли эксклюзивной Premium функцией
     var isPremium: Bool {
         switch self {
-        case .light, .classic, .pitchBlack, .snowWhite:
+        case .newYear, .light, .classic, .pitchBlack, .snowWhite:
             return false
         case .goldenGlow, .royalIndigo, .royalPomegranate, .sacredEmerald, .manuscript, .codex:
             return true
@@ -142,6 +166,12 @@ enum AppIconOption: String, CaseIterable, Identifiable {
             case .russian: return "Свет"
             case .english: return "Light"
             }
+        case .newYear:
+            switch language {
+            case .armenian: return "Ամանորյա"
+            case .russian: return "Новогодняя"
+            case .english: return "New Year"
+            }
         }
     }
     
@@ -207,6 +237,12 @@ enum AppIconOption: String, CaseIterable, Identifiable {
             case .russian: return "Открытая книга и свет над Араратом"
             case .english: return "Open book and light over Ararat"
             }
+        case .newYear:
+            switch language {
+            case .armenian: return "Ձյուն, նուռ և լույս Արարատի վրա"
+            case .russian: return "Снег, гранаты и свет над Араратом"
+            case .english: return "Snow, pomegranates and light over Ararat"
+            }
         }
     }
 }
@@ -230,7 +266,8 @@ final class AppIconManager: ObservableObject {
         if let matched = AppIconOption.allCases.first(where: { $0.iconName == systemIconName }) {
             self.currentOption = matched
         } else {
-            self.currentOption = .light
+            // Выбранной иконки в этой версии уже нет: система показывает первичную
+            self.currentOption = AppIconOption.allCases.first(where: { $0.iconName == nil }) ?? .light
         }
     }
     

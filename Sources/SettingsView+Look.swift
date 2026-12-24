@@ -232,7 +232,7 @@ extension SettingsView {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
-                    ForEach(AppIconOption.allCases) { option in
+                    ForEach(AppIconOption.choices(current: appIconManager.currentOption)) { option in
                         iconOption(option)
                     }
                 }
