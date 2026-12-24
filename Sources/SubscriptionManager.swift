@@ -38,14 +38,17 @@ enum SubscriptionPlan: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Показывается, только пока App Store не отдал настоящие цены. Здесь цены армянского магазина: там живёт
+    /// большинство читателей, а в других странах после загрузки цена может стать только ниже, но не выше обещанной.
+    /// В США год и «Навсегда» дешевле (там цена без налога), поэтому сверять числа надо со страницей apps.apple.com/am
     func fallbackPrice(for language: AppLanguage) -> String {
         switch self {
         case .monthly:
-            return "$0.99"
+            return "$1.99"
         case .yearly:
-            return "$9.99"
+            return "$11.99"
         case .lifetime:
-            return "$34.99"
+            return "$39.99"
         }
     }
 }
