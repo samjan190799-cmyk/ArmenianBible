@@ -323,7 +323,8 @@ struct ToggleFavoriteWidgetIntent: AppIntent {
                 textEn: verse.textEn,
                 refHy: verse.refHy,
                 refRu: verse.refRu,
-                refEn: verse.refEn
+                refEn: verse.refEn,
+                savedAt: Date()
             ), at: 0)
         }
 

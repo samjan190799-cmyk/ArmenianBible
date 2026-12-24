@@ -491,10 +491,6 @@ extension BibleManager {
         defaults.synchronize()
     }
     
-    var allAnnotations: [VerseAnnotation] {
-        annotations.values.sorted { $0.updatedAt > $1.updatedAt }
-    }
-    
     func setHighlight(
         bookId: Int,
         chapter: Int,

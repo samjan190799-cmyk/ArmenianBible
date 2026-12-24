@@ -6,6 +6,8 @@ struct VerseActionSheetView: View {
     let chapter: Int
     let verse: BibleVerseText
     let language: AppLanguage
+    /// Стоит ли сердечко. nil — лист спросит сам: он узнаёт стих по номерам, а у стиха, сохранённого с Главной, их нет
+    var isSaved: Bool? = nil
 
     @ObservedObject var manager = BibleManager.shared
     @Environment(\.dismiss) private var dismiss
@@ -98,7 +100,7 @@ struct VerseActionSheetView: View {
     // MARK: Быстрые действия
 
     private var actions: some View {
-        let isSaved = manager.isFavorite(verseText: verse)
+        let isSaved = self.isSaved ?? manager.isFavorite(verseText: verse)
         return HStack(alignment: .top, spacing: 8) {
             actionTile(
                 isSaved ? "heart.fill" : "heart",

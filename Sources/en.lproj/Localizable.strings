@@ -313,9 +313,7 @@
 "alert_amen" = "Amen";
 
 /* Notes & Tags */
-"notes_title" = "Notes & Highlights";
 "notes_tab_all" = "All";
-"notes_tab_favorites" = "Favorites";
 "notes_tab_notes" = "Notes";
 "notes_tab_highlights" = "Highlights";
 "add_note_placeholder" = "Add your personal thought or reflection...";
@@ -324,7 +322,6 @@
 "save_note_button" = "Save";
 "note_saved_toast" = "Note saved";
 "note_deleted_toast" = "Note deleted";
-"all_tags_filter" = "All Tags";
 "no_notes_found" = "No entries in this section yet";
 
 /* Interactive Widgets */

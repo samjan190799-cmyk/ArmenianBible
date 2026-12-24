@@ -154,7 +154,8 @@ private struct ReaderArchNumeral: View {
 // MARK: - Рисунки
 // Сравниваются по своим данным: пока краски те же, при прокрутке, выделении и маркерах рисунок не перерисовывается
 
-private struct ReaderOpeningArch: View, Equatable {
+/// Большая арка. Она же стоит над хораном в «Избранном» (FavoritesKhoran.swift)
+struct ReaderOpeningArch: View, Equatable {
     let style: ReaderChapterStyle
     let dark: Bool
 

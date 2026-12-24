@@ -313,9 +313,7 @@
 "alert_amen" = "Аминь";
 
 /* Notes & Tags */
-"notes_title" = "Заметки и Выделения";
 "notes_tab_all" = "Все";
-"notes_tab_favorites" = "Избранное";
 "notes_tab_notes" = "Заметки";
 "notes_tab_highlights" = "Маркеры";
 "add_note_placeholder" = "Добавьте личную мысль или духовное размышление...";
@@ -324,7 +322,6 @@
 "save_note_button" = "Сохранить";
 "note_saved_toast" = "Заметка сохранена";
 "note_deleted_toast" = "Заметка удалена";
-"all_tags_filter" = "Все теги";
 "no_notes_found" = "В этом разделе пока нет записей";
 
 /* Interactive Widgets */
