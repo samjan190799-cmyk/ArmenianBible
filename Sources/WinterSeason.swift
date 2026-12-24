@@ -24,8 +24,8 @@ enum WinterSeason {
     // MARK: Поздравление в шапке
 
     /// До Нового года шапка считает дни, потом поздравляет: с Новым годом, а с 6 января с Рождеством.
-    /// Армянская Церковь празднует его восемь дней, по 13 января. До 6 января отсюда открывается новогодняя записка:
-    /// до полуночи запечатанная, потом раскрытая (WinterNote.swift)
+    /// Армянская Церковь празднует его восемь дней, по 13 января. С 1 по 5 января отсюда можно перечитать новогоднюю
+    /// записку (WinterNote.swift). До полуночи о ней ни слова, это сюрприз: счёт дней открывает историю Рождества
     @MainActor
     static func greeting(language: AppLanguage, now: Date) -> HomeHint? {
         guard isAllowed, isNow(now) else { return nil }
@@ -36,7 +36,7 @@ enum WinterSeason {
                 id: "new_year_soon", symbol: "snowflake",
                 caption: language.pick(hy: "Մինչև Նոր տարի", ru: "До Нового года", en: "Until New Year"),
                 title: PaywallView.daysText(32 - day, language: language),
-                target: .newYearNote
+                target: .nativity
             )
         }
         if day < 6 {
