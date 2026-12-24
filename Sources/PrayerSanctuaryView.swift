@@ -249,12 +249,13 @@ struct CandleStandCellView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.94))
-        .paperSheet(cornerRadius: 20)
+        .paperSheet(cornerRadius: 20, hasSnow: false)
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(isSelectedForWidget ? Paper.gold.opacity(0.7) : Color.clear, lineWidth: 1.2)
                 .allowsHitTesting(false)
         )
+        .winterDrift(cornerRadius: 20)
     }
 }
 

@@ -70,7 +70,7 @@ extension SettingsView {
 
     // MARK: Новогоднее оформление
 
-    /// Снег, еловые ветви и поздравление в шапке Главной (WinterSeason.swift)
+    /// Снег во всём приложении, еловые ветви и поздравление в шапке Главной (WinterSeason.swift)
     var winterDecorSection: some View {
         let language = selectedLanguage
         return LuysGroup(language: language) {
@@ -79,15 +79,17 @@ extension SettingsView {
                 pigment: .lapis,
                 title: language.pick(hy: "Ամանորյա ձևավորում", ru: "Новогоднее оформление", en: "New Year decorations"),
                 caption: language.pick(
-                    hy: "Ձյուն և եղևնու ճյուղեր գլխավոր էկրանին մինչև հունվարի 14-ը",
-                    ru: "Снег и еловые ветви на Главной до 14 января",
-                    en: "Snow and fir branches on the Home screen until January 14"
+                    hy: "Ձյուն ամբողջ հավելվածում և եղևնու ճյուղեր գլխավոր էկրանին մինչև հունվարի 14-ը",
+                    ru: "Снег во всём приложении и еловые ветви на Главной, до 14 января",
+                    en: "Snow throughout the app and fir branches on the Home screen until January 14"
                 ),
                 isOn: Binding(
                     get: { isWinterDecorOn },
                     set: { newValue in
                         Haptics.impact(.light)
                         isWinterDecorOn = newValue
+                        // Снег идёт и над самими Настройками: он появляется и пропадает сразу
+                        WinterWeather.shared.refresh()
                     }
                 )
             )
@@ -152,12 +154,13 @@ extension SettingsView {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.vertical, 16)
             .padding(.horizontal, 10)
-            .paperSheet(cornerRadius: 20)
+            .paperSheet(cornerRadius: 20, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .strokeBorder(Paper.gold, lineWidth: 1.5)
                     .opacity(isSelected ? 1 : 0)
             )
+            .winterDrift(cornerRadius: 20)
             .contentShape(Rectangle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))

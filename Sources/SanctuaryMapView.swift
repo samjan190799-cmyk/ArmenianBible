@@ -362,6 +362,7 @@ struct SanctuaryMapView: View {
                 .shadow(color: Paper.shadow, radius: 18, x: 0, y: -4)
         )
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+        .winterDrift(cornerRadius: 26)
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
         .frame(maxWidth: 640)

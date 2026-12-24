@@ -275,6 +275,7 @@ struct ForceUpdateOverlayView: View {
             .frame(maxWidth: 420)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Paper.page))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterDrift(cornerRadius: 28)
             .shadow(color: Paper.shadow, radius: 30, y: 15)
             .padding(.horizontal, 24)
         }

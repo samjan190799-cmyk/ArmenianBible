@@ -425,6 +425,7 @@ struct BibleWallpaperMakerView: View {
                     RoundedRectangle(cornerRadius: 28, style: .continuous)
                         .strokeBorder(SanctuaryPalette.border, lineWidth: 1)
                 )
+                .winterDrift(cornerRadius: 28)
                 .padding(.horizontal, -1)
                 .padding(.bottom, -80)
         }
@@ -499,6 +500,7 @@ struct BibleWallpaperMakerView: View {
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(Capsule().fill(Paper.fillSubtle))
         .overlay(Capsule().strokeBorder(Paper.hairline, lineWidth: 1))
+        .winterCap()
         .contentShape(Capsule())
     }
 

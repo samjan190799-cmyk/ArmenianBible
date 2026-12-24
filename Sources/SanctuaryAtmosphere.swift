@@ -193,12 +193,15 @@ enum SanctuaryGrain {
 struct SacredTabBarFade: ViewModifier {
     /// Высота плавного перехода над панелью (0 — заливается только зона под панелью)
     var reach: CGFloat
+    /// Номер вкладки: снегу на панели нужно знать, где её верхний край (WinterViews.swift)
+    let tab: Int
 
     func body(content: Content) -> some View {
         content.overlay(
             GeometryReader { proxy in
                 // Панель спрятана (открыта глава Библии): внизу только полоска жеста, текст под ней не затемняем
-                let inset = proxy.safeAreaInsets.bottom > 40 ? proxy.safeAreaInsets.bottom : 0
+                let bottom = proxy.safeAreaInsets.bottom
+                let inset = bottom > 40 ? bottom : 0
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     LinearGradient(
@@ -212,6 +215,8 @@ struct SacredTabBarFade: ViewModifier {
                 }
                 // Слой выше содержимого на высоту безопасной зоны: его низ совпадает с низом экрана
                 .frame(width: proxy.size.width, height: proxy.size.height + inset, alignment: .top)
+                .onAppear { WinterBar.shared.heights[tab] = bottom }
+                .onChange(of: bottom) { WinterBar.shared.heights[tab] = $0 }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -221,8 +226,8 @@ struct SacredTabBarFade: ViewModifier {
 
 extension View {
     /// Мягкий край у панели вкладок (см. `SacredTabBarFade`)
-    func sacredTabBarFade(reach: CGFloat = 28) -> some View {
-        modifier(SacredTabBarFade(reach: reach))
+    func sacredTabBarFade(reach: CGFloat = 28, tab: Int) -> some View {
+        modifier(SacredTabBarFade(reach: reach, tab: tab))
     }
 }
 

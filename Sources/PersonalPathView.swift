@@ -236,12 +236,13 @@ struct PersonalPathView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        .paperSheet(cornerRadius: 18)
+        .paperSheet(cornerRadius: 18, hasSnow: false)
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(Paper.gold, lineWidth: 1.5)
                 .opacity(isSelected ? 1 : 0)
         )
+        .winterDrift(cornerRadius: 18)
         .contentShape(Rectangle())
     }
 
@@ -326,6 +327,7 @@ struct PersonalPathView: View {
         } label: {
             VStack(spacing: 6) {
                 LuysNumberArch(text: "\(number)", look: look, width: 40)
+                    .winterCap()
                 Circle()
                     .fill(Paper.goldFill)
                     .frame(width: 5, height: 5)

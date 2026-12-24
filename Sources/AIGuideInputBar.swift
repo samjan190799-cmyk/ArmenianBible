@@ -159,11 +159,12 @@ struct AIGuideInputBar: View {
         .padding(.vertical, 12)
         .padding(.leading, 17)
         .padding(.trailing, 13)
-        .paperSheet(cornerRadius: 22)
+        .paperSheet(cornerRadius: 22, hasSnow: false)
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Paper.gold.opacity(0.5), lineWidth: 1)
                 .allowsHitTesting(false)
         )
+        .winterDrift(cornerRadius: 22)
     }
 }

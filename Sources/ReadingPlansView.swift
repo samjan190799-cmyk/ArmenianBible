@@ -384,6 +384,7 @@ struct ReadingPlanDetailView: View {
                     look: isDone ? .done(plan.pigment) : (isNext ? .current : .empty),
                     width: 42
                 )
+                .winterCap()
                 .padding(.leading, 16)
                 .padding(.trailing, 14)
                 .frame(minHeight: 66)

@@ -197,12 +197,13 @@ struct WidgetStyleCardButton: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .paperSheet(cornerRadius: 20)
+            .paperSheet(cornerRadius: 20, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .strokeBorder(Paper.gold, lineWidth: 1.5)
                     .opacity(isSelected ? 1 : 0)
             )
+            .winterDrift(cornerRadius: 20)
             .contentShape(Rectangle())
         }
         .buttonStyle(FluidSpringButtonStyle(scaleDown: 0.97))

@@ -494,6 +494,7 @@ struct BibleQuizView: View {
             .frame(maxWidth: 320)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Paper.sheetRaised))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(SanctuaryPalette.border, lineWidth: 1))
+            .winterDrift(cornerRadius: 24)
             .shadow(color: Color.black.opacity(0.3), radius: 24, y: 10)
             .padding(28)
         }

@@ -370,6 +370,7 @@ struct AIMemoryNoteView: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Paper.fillSubtle))
+            .winterDrift(cornerRadius: 16)
         }
     }
 

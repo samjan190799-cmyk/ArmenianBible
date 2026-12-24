@@ -216,11 +216,12 @@ struct PaywallView: View {
     private func highlightCard(_ feature: Feature) -> some View {
         featureRow(feature)
             .padding(16)
-            .paperSheet(cornerRadius: 18)
+            .paperSheet(cornerRadius: 18, hasSnow: false)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Paper.gold.opacity(0.6), lineWidth: 1)
             )
+            .winterDrift(cornerRadius: 18)
             .padding(.horizontal, 20)
     }
 
@@ -466,6 +467,7 @@ struct PaywallView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(isSelected ? Paper.gold : Paper.hairline, lineWidth: isSelected ? 1.5 : 1)
             )
+            .winterDrift(cornerRadius: 16)
         }
         .buttonStyle(ScaleButtonStyle())
     }

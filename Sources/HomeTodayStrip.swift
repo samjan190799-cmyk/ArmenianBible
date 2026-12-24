@@ -43,7 +43,7 @@ struct HomeTodayStrip: View {
         TimelineView(.everyMinute) { _ in
             strip(at: Date())
         }
-        .paperSheet(cornerRadius: HomeSectionCard.cornerRadius)
+        .paperSheet(cornerRadius: HomeSectionCard.cornerRadius, hasSnow: false)
         .winterDrift("today")
         .background(
             GeometryReader { proxy in

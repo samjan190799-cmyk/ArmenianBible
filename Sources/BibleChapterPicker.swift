@@ -80,6 +80,7 @@ struct BibleChapterPicker: View {
                 look: isCurrent ? .current : (isRead ? .done(LuysPigment(bookId: book.id)) : .empty),
                 width: 52
             )
+            .winterCap()
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
