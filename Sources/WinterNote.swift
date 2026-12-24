@@ -5,7 +5,7 @@ import Foundation
 /// С этой полуночи и весь январь она встаёт первой у каждого, кто откроет приложение, один раз за год: и у новичка,
 /// и у того, кто выключил новогоднее оформление (WinterNoteWindow.swift). Перечитать можно из шапки Главной
 /// по 5 января. В тестовой сборке её в любой день показывает кнопка в начале Настроек.
-/// Экран записки в WinterNoteView.swift, рисунки в WinterNoteArt.swift.
+/// Экран записки в WinterNoteView.swift, рисунки в WinterNoteArt.swift, картинка для «Поделиться» в WinterNoteCard.swift.
 enum WinterNote {
     /// Когда человек видел записку в последний раз
     private static let openedKey = "winter_note_opened_at"

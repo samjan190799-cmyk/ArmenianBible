@@ -315,6 +315,12 @@ extension SettingsView {
                     Haptics.impact(.light)
                     WinterNoteWindow.shared.show()
                 }
+                LuysDivider(inset: 67)
+                // Людям его открывает файл на сайте, а в тестовой сборке сам он не появляется
+                aboutRow(title: "Показать экран обновления", symbol: "arrow.down", pigment: .lapis) {
+                    Haptics.impact(.light)
+                    AppUpdateManager.shared.showPreview(language: selectedLanguage)
+                }
             }
         }
     }

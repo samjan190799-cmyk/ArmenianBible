@@ -19,6 +19,9 @@ struct WinterNoteView: View {
     /// Записка дописана: пером или по нажатию на лист
     @State private var isWritten = false
     @State private var isLit = false
+    /// «Поделиться»: картинка рисуется, потом открывается окно iPhone
+    @State private var isPreparing = false
+    @State private var sharedCard: ShareItem?
 
     /// Сначала уходит печать, потом расходятся валики, потом начинает перо
     private static let unsealing: Double = 0.4
@@ -61,6 +64,9 @@ struct WinterNoteView: View {
             await unsealWhenSeen()
         }
         .task(id: openedAt) { await finishWriting(page: page) }
+        .sheet(item: $sharedCard) { card in
+            ActivityView(activityItems: [card.image, "\(WinterNote.greeting(language))\n\nLuys\n\(PairLink.appStoreURL)"])
+        }
     }
 
     /// Свиток с ветвями над ним должен поместиться целиком и на маленьком iPhone, и на iPad
@@ -74,23 +80,7 @@ struct WinterNoteView: View {
 
     private var night: some View {
         ZStack {
-            LinearGradient(
-                colors: [ManuscriptPalette.color(0x070C1E), ManuscriptPalette.color(0x1A2F60), ManuscriptPalette.color(0x0C142B)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            Canvas { context, size in
-                WinterNoteArt.drawStars(size: size, in: context)
-            }
-            // Свет разгорается, когда записка дописана
-            EllipticalGradient(
-                colors: [ManuscriptPalette.color(0xFFE9B8), ManuscriptPalette.color(0xEFA63E, 0.72), ManuscriptPalette.color(0x9A5A1C, 0)],
-                center: .center,
-                startRadiusFraction: 0.12,
-                endRadiusFraction: 0.68
-            )
-            .opacity(isLit ? 1 : 0)
-            .blendMode(.screen)
+            WinterNoteNight(isLit: isLit)
             if !reduceMotion {
                 WinterNightSnow(isMoving: front.isActive)
             }
@@ -102,6 +92,11 @@ struct WinterNoteView: View {
 
     private var topBar: some View {
         HStack {
+            // Появляется вместе со светом, когда записка дописана: перу не мешает и свиток не сдвигает
+            if isLit {
+                shareButton
+                    .transition(AnyTransition.opacity.animation(.easeOut(duration: 0.6)))
+            }
             Spacer()
             Button {
                 WinterNote.markOpened()
@@ -111,22 +106,41 @@ struct WinterNoteView: View {
             }
             .accessibilityLabel(Text(language.pick(hy: "Փակել", ru: "Закрыть", en: "Close")))
         }
+        .frame(height: 44)
         .padding(.horizontal, 13)
         .padding(.top, 5)
+    }
+
+    private var shareButton: some View {
+        Button(action: share) {
+            LuysButtonLabel(
+                title: language.pick(hy: "Կիսվել", ru: "Поделиться", en: "Share"),
+                symbol: "square.and.arrow.up",
+                isBusy: isPreparing
+            )
+        }
+        .buttonStyle(LuysButtonStyle(isWide: false))
+        .disabled(isPreparing)
+    }
+
+    /// Картинка рисуется на главном потоке, поэтому сначала даём кнопке показать ожидание
+    private func share() {
+        guard !isPreparing else { return }
+        isPreparing = true
+        Funnel.track("feature_used", ["feature": "new_year_note_share"])
+        Task { @MainActor in
+            await Self.sleep(0.05)
+            let image = ManuscriptExport.render(WinterNoteCard(language: language), scale: 3)
+            isPreparing = false
+            if let image { sharedCard = ShareItem(image: image) }
+        }
     }
 
     // MARK: Свиток
 
     private func scroll(page: ManuscriptPage) -> some View {
         VStack(spacing: 0) {
-            roll
-                .overlay {
-                    Canvas { context, size in
-                        WinterArt.drawSprig(at: CGPoint(x: size.width / 2, y: size.height / 2), in: context)
-                    }
-                    .frame(width: 260, height: 70)
-                    .offset(y: -6)
-                }
+            WinterNoteRoll(hasSprig: true)
                 // Ветви висят поверх листа, а не под ним
                 .zIndex(1)
             // Лист неподвижен, валики расходятся от его середины и открывают его в обе стороны
@@ -134,7 +148,7 @@ struct WinterNoteView: View {
                 .frame(height: ManuscriptGeometry.size.height * openness)
                 .clipped()
                 .accessibilityHidden(openedAt == nil)
-            roll
+            WinterNoteRoll()
         }
         // Тень бросает простой прямоугольник под свитком: от живого листа она пересчитывалась бы в каждом кадре
         .background {
@@ -165,14 +179,6 @@ struct WinterNoteView: View {
                 shine()
             }
         }
-    }
-
-    private var roll: some View {
-        Canvas { context, _ in
-            WinterNoteArt.drawRoll(in: context)
-        }
-        .frame(width: WinterNoteArt.roll.width, height: WinterNoteArt.roll.height)
-        .accessibilityHidden(true)
     }
 
     private func leaf(page: ManuscriptPage) -> some View {

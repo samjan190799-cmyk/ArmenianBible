@@ -63,6 +63,9 @@ class BibleManager: ObservableObject {
     private(set) var activeReading: (bookId: Int, chapter: Int)? = nil
     /// Ожидание, после которого прочитанная глава питает Гранатовое древо
     private var readingDewTask: Task<Void, Never>?
+    /// С тех пор как открыли книгу, хотя бы одну главу читали по-настоящему, а не листали
+    private var hasReadForReal = false
+    private var readerReviewTask: Task<Void, Never>?
     
     // MARK: - История чатов Духовного Помощника
     // Беседы хранит AIChatStore (файл на каждую беседу); здесь осталась только кнопка «Очистить всё» из настроек.
@@ -509,9 +512,12 @@ class BibleManager: ObservableObject {
     /// Глава питает древо, когда её читают хотя бы 20 секунд: простое пролистывание глав не считается
     private func scheduleTreeDewForReading(bookId: Int, chapter: Int) {
         readingDewTask?.cancel()
+        // Человек снова читает: с просьбой об оценке не мешаем
+        readerReviewTask?.cancel()
         readingDewTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 20_000_000_000)
             guard !Task.isCancelled else { return }
+            self.hasReadForReal = true
             PomegranateTreeManager.shared.record(.chapter(book: bookId, chapter: chapter))
             self.offerMorningVerseIfNeeded(after: "chapter")
         }
@@ -520,6 +526,43 @@ class BibleManager: ObservableObject {
     /// Человек ушёл с экрана чтения раньше, чем прошло время: глава древу не засчитывается
     func cancelReadingDew() {
         readingDewTask?.cancel()
+    }
+
+    /// Человек закрыл книгу после настоящего чтения. Того, кто читает уже не первый день, просим оценить приложение:
+    /// никогда посреди чтения и не поверх других окон
+    func offerReviewAfterReading() {
+        guard hasReadForReal else { return }
+        hasReadForReal = false
+        readerReviewTask?.cancel()
+        readerReviewTask = Task { @MainActor in
+            // Сначала страница уходит, и человек видит список книг
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled,
+                  UIApplication.shared.applicationState == .active,
+                  self.activeTabSelection == 3,
+                  !self.isShowingMorningVerseOffer,
+                  !self.isBiometricLockEnabled || self.isAppUnlocked,
+                  !WinterNoteWindow.shared.isShown,
+                  !AppUpdateManager.shared.isForceUpdateRequired,
+                  let top = NotificationRouter.topViewController(),
+                  top.presentingViewController == nil else { return }
+            let habit = self.readingHabit
+            ReviewManager.shared.askReader(days: habit.days, chapters: habit.chapters)
+        }
+    }
+
+    /// Сколько разных дней человек читал и сколько глав прочёл
+    private var readingHabit: (days: Int, chapters: Int) {
+        let calendar = Calendar.current
+        var days = Set<Date>()
+        var chapters = 0
+        for book in readingProgress.books.values {
+            chapters += book.read.count
+            for stamp in book.read.values where stamp > 0 {
+                days.insert(calendar.startOfDay(for: Date(timeIntervalSince1970: stamp)))
+            }
+        }
+        return (days: days.count, chapters: chapters)
     }
 
     // MARK: Прочитанные главы
