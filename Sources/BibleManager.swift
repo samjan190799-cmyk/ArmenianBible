@@ -832,7 +832,8 @@ class BibleManager: ObservableObject {
                 textEn: verse.textEn,
                 refHy: verse.refHy,
                 refRu: verse.refRu,
-                refEn: verse.refEn
+                refEn: verse.refEn,
+                savedAt: Date()
             )
             favoriteVerses.append(favorite)
             saveFavorites()
@@ -842,9 +843,9 @@ class BibleManager: ObservableObject {
     
     func addToFavorites(verseText: BibleVerseText, bookName: String) {
         if !favoriteVerses.contains(where: { $0.bookId == verseText.bookId && $0.chapter == verseText.chapter && $0.verseNumber == verseText.verseNumber }) {
-            let refHy = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
-            let refRu = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
-            let refEn = "\(bookName) \(verseText.chapter):\(verseText.verseNumber)"
+            // Подпись на каждом языке своя: раньше во все три записывалось название на языке, который стоял в ту минуту
+            let book = BibleDatabase.shared.getBook(id: verseText.bookId)
+            let place = "\(verseText.chapter):\(verseText.verseNumber)"
             
             let favorite = FavoriteItem(
                 id: UUID(),
@@ -856,9 +857,10 @@ class BibleManager: ObservableObject {
                 textHyArarat: verseText.textHyArarat,
                 textRu: verseText.textRu,
                 textEn: verseText.textEn,
-                refHy: refHy,
-                refRu: refRu,
-                refEn: refEn
+                refHy: "\(book?.nameHy ?? bookName) \(place)",
+                refRu: "\(book?.nameRu ?? bookName) \(place)",
+                refEn: "\(book?.nameEn ?? bookName) \(place)",
+                savedAt: Date()
             )
             favoriteVerses.append(favorite)
             saveFavorites()
@@ -881,6 +883,16 @@ class BibleManager: ObservableObject {
         saveFavorites()
     }
     
+    /// Возвращает только что убранные стихи на прежние места
+    func restoreFavorites(_ removed: [(offset: Int, element: FavoriteItem)]) {
+        guard !removed.isEmpty else { return }
+        for item in removed.sorted(by: { $0.offset < $1.offset })
+        where !favoriteVerses.contains(where: { $0.id == item.element.id }) {
+            favoriteVerses.insert(item.element, at: min(item.offset, favoriteVerses.count))
+        }
+        saveFavorites()
+    }
+
     func isFavorite(_ verse: BibleVerse) -> Bool {
         favoriteVerses.contains(where: { $0.textHy == verse.textHy || $0.textRu == verse.textRu })
     }

@@ -492,6 +492,8 @@ struct LuysChip: View {
     var symbol: String? = nil
     /// Золото или краска категории
     var tint: Color = Paper.gold
+    /// Сколько записей за этим чипом
+    var count: Int? = nil
     let isSelected: Bool
     let action: () -> Void
 
@@ -510,6 +512,11 @@ struct LuysChip: View {
                     .font(PaperFont.font(size: 13.5, weight: .medium))
                     .foregroundColor(isSelected ? Paper.ink : Paper.inkSecondary)
                     .lineLimit(1)
+                if let count {
+                    Text("\(count)")
+                        .font(PaperFont.font(size: 12, weight: .medium).monospacedDigit())
+                        .foregroundColor(isSelected ? Paper.inkSecondary : Paper.inkTertiary)
+                }
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -973,6 +980,9 @@ struct LuysPremiumNote: View {
 struct LuysToast: View {
     let text: String
     var symbol = "checkmark.circle.fill"
+    /// Кнопка справа: «Вернуть»
+    var actionTitle: String? = nil
+    var action: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 9) {
@@ -983,14 +993,26 @@ struct LuysToast: View {
                 .font(PaperFont.font(size: 14.5, weight: .medium))
                 .foregroundColor(Paper.ink)
                 .fixedSize(horizontal: false, vertical: true)
+            if let actionTitle {
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(PaperFont.font(size: 14.5, weight: .semibold))
+                        .foregroundColor(Paper.gold)
+                        .fixedSize()
+                        .padding(.leading, 8)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.vertical, actionTitle == nil ? 12 : 1)
         .background(Capsule().fill(Paper.sheetRaised))
         .overlay(Capsule().strokeBorder(Paper.gold.opacity(0.4), lineWidth: 1))
         .shadow(color: Color.black.opacity(0.28), radius: 14, y: 6)
         .padding(.horizontal, 24)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: actionTitle == nil ? .combine : .contain)
         .onAppear {
             UIAccessibility.post(notification: .announcement, argument: text)
         }
@@ -998,11 +1020,11 @@ struct LuysToast: View {
 }
 
 extension View {
-    /// Сообщение внизу экрана, пока текст не nil
-    func luysToast(_ text: String?, bottom: CGFloat = 24) -> some View {
+    /// Сообщение внизу экрана, пока текст не nil. С `actionTitle` в нём есть кнопка
+    func luysToast(_ text: String?, bottom: CGFloat = 24, actionTitle: String? = nil, action: @escaping () -> Void = {}) -> some View {
         overlay(alignment: .bottom) {
             if let text {
-                LuysToast(text: text)
+                LuysToast(text: text, actionTitle: actionTitle, action: action)
                     .padding(.bottom, bottom)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }

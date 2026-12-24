@@ -25,6 +25,8 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
     let refHy: String
     let refRu: String
     let refEn: String
+    /// Когда поставлено сердечко. До версии 5.0 это не записывалось
+    let savedAt: Date?
     
     init(
         id: UUID,
@@ -38,7 +40,8 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
         textEn: String,
         refHy: String,
         refRu: String,
-        refEn: String
+        refEn: String,
+        savedAt: Date? = nil
     ) {
         self.id = id
         self.isDailyVerse = isDailyVerse
@@ -52,12 +55,13 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
         self.refHy = refHy
         self.refRu = refRu
         self.refEn = refEn
+        self.savedAt = savedAt
     }
     
     enum CodingKeys: String, CodingKey {
         case id, isDailyVerse, bookId, chapter, verseNumber
         case textHy, textHyArarat, textRu, textEn
-        case refHy, refRu, refEn
+        case refHy, refRu, refEn, savedAt
     }
     
     init(from decoder: Decoder) throws {
@@ -74,6 +78,8 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
         refHy = try container.decode(String.self, forKey: .refHy)
         refRu = try container.decode(String.self, forKey: .refRu)
         refEn = try container.decode(String.self, forKey: .refEn)
+        // Из-за одной непонятной даты нельзя потерять всё избранное
+        savedAt = try? container.decodeIfPresent(Date.self, forKey: .savedAt)
     }
     
     var text: String {

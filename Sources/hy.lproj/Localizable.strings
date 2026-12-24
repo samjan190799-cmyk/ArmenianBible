@@ -313,9 +313,7 @@
 "alert_amen" = "Ամեն";
 
 /* Notes & Tags */
-"notes_title" = "Նշումներ & Ընդգծումներ";
 "notes_tab_all" = "Բոլորը";
-"notes_tab_favorites" = "Ընտրյալներ";
 "notes_tab_notes" = "Նշումներ";
 "notes_tab_highlights" = "Ընդգծումներ";
 "add_note_placeholder" = "Ավելացրեք ձեր անձնական միտքը կամ խորհրդածությունը...";
@@ -324,7 +322,6 @@
 "save_note_button" = "Պահպանել";
 "note_saved_toast" = "Նշումը պահպանված է";
 "note_deleted_toast" = "Նշումը հեռացված է";
-"all_tags_filter" = "Բոլոր թեգերը";
 "no_notes_found" = "Այս բաժնում նշումներ դեռ չկան";
 
 /* Interactive Widgets */
