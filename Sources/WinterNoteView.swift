@@ -1,16 +1,12 @@
 import SwiftUI
 
 // MARK: - Экран новогодней записки
-/// Ночь, снег и свиток на двух валиках. До полуночи на 1 января он перевязан лентой с печатью, под ним идут часы.
-/// В полночь (или сразу, если год уже наступил) печать уходит, валики расходятся, и перо пишет записку на листе
-/// рукописи. Когда она дописана, вокруг неё становится светлее. Экран стоит в своём окне: WinterNoteWindow.swift
+/// Ночь, снег и свиток на двух валиках, перевязанный лентой с печатью. Через секунду печать уходит сама, валики
+/// расходятся, и перо пишет записку на листе рукописи. Когда она дописана, вокруг неё становится светлее.
+/// Экран стоит в своём окне: WinterNoteWindow.swift
 struct WinterNoteView: View {
     let language: AppLanguage
-    /// Репетиция в тестовой сборке: ведёт себя так, будто год уже наступил
-    private let isRehearsal: Bool
-    /// Открыли до полуночи: под свитком идут часы
-    private let isEarly: Bool
-    private let onClose: () -> Void
+    let onClose: () -> Void
 
     @ObservedObject private var front = WinterNoteWindow.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,19 +19,11 @@ struct WinterNoteView: View {
     /// Записка дописана: пером или по нажатию на лист
     @State private var isWritten = false
     @State private var isLit = false
-    @State private var isNudged = false
 
     /// Сначала уходит печать, потом расходятся валики, потом начинает перо
     private static let unsealing: Double = 0.4
     private static let unrolling: Double = 1.4
     private static let ink = ManuscriptPalette.color(0xF2E8CF)
-
-    init(language: AppLanguage, isRehearsal: Bool, onClose: @escaping () -> Void) {
-        self.language = language
-        self.isRehearsal = isRehearsal
-        self.onClose = onClose
-        isEarly = !isRehearsal && WinterNote.arrivedYear() == nil
-    }
 
     var body: some View {
         let page = WinterNote.page(language)
@@ -46,11 +34,11 @@ struct WinterNoteView: View {
                 GeometryReader { geo in
                     let scale = Self.scale(in: geo.size)
                     ZStack {
-                        // Запечатанный свиток стоит по центру вместе с подписью, а раскрываясь, занимает середину сам.
+                        // Запечатанный свиток стоит по центру вместе с названием, а раскрываясь, занимает середину сам.
                         // Так всё помещается и на повёрнутом iPhone
                         scroll(page: page)
                             .scaleEffect(scale)
-                            .offset(y: -(21 * scale + 84) * (1 - openness))
+                            .offset(y: -(21 * scale + 30) * (1 - openness))
                         if openedAt == nil {
                             caption
                                 .offset(y: 66 * scale + 13)
@@ -70,7 +58,7 @@ struct WinterNoteView: View {
         .onDisappear { motion.stop() }
         .task(id: front.isActive) {
             guard front.isActive else { return }
-            await waitForMidnight()
+            await unsealWhenSeen()
         }
         .task(id: openedAt) { await finishWriting(page: page) }
     }
@@ -161,10 +149,9 @@ struct WinterNoteView: View {
                     WinterNoteArt.drawSeal(in: context)
                 }
                 .frame(width: WinterNoteArt.seal.width, height: WinterNoteArt.seal.height)
-                .rotationEffect(.degrees(isNudged ? 5 : 0))
                 .transition(.scale(scale: 1.3).combined(with: .opacity))
                 .accessibilityElement()
-                .accessibilityLabel(Text("\(WinterNote.title(language)). \(WinterNote.opening(language))"))
+                .accessibilityLabel(Text(WinterNote.title(language)))
             }
         }
         // Нажимать можно и на печать, и на концы ленты под ней. Раскрытый свиток ловит нажатия только на себе:
@@ -172,7 +159,7 @@ struct WinterNoteView: View {
         .contentShape(Rectangle().inset(by: openedAt == nil ? -60 : 0))
         .onTapGesture {
             if openedAt == nil {
-                touchSeal()
+                unseal()
             } else if !isWritten {
                 // Кто не хочет ждать пера, сразу видит всю записку
                 shine()
@@ -213,67 +200,14 @@ struct WinterNoteView: View {
     // MARK: Пока записка запечатана
 
     private var caption: some View {
-        VStack(spacing: 6) {
-            Text(WinterNote.title(language))
-                .font(PaperFont.font(size: 25, weight: .semibold))
-                .foregroundColor(Self.ink)
-            if isEarly {
-                Text(WinterNote.opening(language))
-                    .font(PaperFont.font(size: 15.5))
-                    .foregroundColor(Self.ink.opacity(0.78))
-                countdown
-                    .padding(.top, 14)
-            }
-        }
-        // Название стоит на одном месте и с часами под ним, и без них
-        .frame(height: 144, alignment: .top)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 24)
-        // Всё это уже сказано в подписи самого свитка
-        .accessibilityHidden(true)
-    }
-
-    private var countdown: some View {
-        // Отсчёт от целой секунды, чтобы цифры менялись вместе с часами телефона
-        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { timeline in
-            let left = WinterNote.timeLeft(at: timeline.date)
-            VStack(spacing: 2) {
-                if left.days > 0 {
-                    Text(PaywallView.daysText(left.days, language: language))
-                        .font(PaperFont.font(size: 17, weight: .medium))
-                        .foregroundColor(ManuscriptPalette.color(0xEDD17F))
-                }
-                Text(left.clock)
-                    .font(.system(size: 34, weight: .light, design: .serif).monospacedDigit())
-                    .foregroundColor(Self.ink)
-            }
-        }
-    }
-
-    /// До полуночи печать не поддаётся. В тестовой сборке она снимается сразу, чтобы записку можно было увидеть заранее,
-    /// а при следующем входе записка встанет первой сама
-    private func touchSeal() {
-        guard openedAt == nil else { return }
-        if hasArrived {
-            unseal()
-            return
-        }
-        if SubscriptionManager.devToolsAvailable {
-            WinterNote.isRehearsal = true
-            unseal()
-            return
-        }
-        Haptics.impact(.rigid)
-        withAnimation(.easeOut(duration: 0.08)) { isNudged = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            withAnimation(.interpolatingSpring(stiffness: 420, damping: 8)) { isNudged = false }
-        }
-    }
-
-    // MARK: Полночь
-
-    private var hasArrived: Bool {
-        isRehearsal || WinterNote.arrivedYear() != nil
+        Text(WinterNote.title(language))
+            .font(PaperFont.font(size: 25, weight: .semibold))
+            .foregroundColor(Self.ink)
+            .multilineTextAlignment(.center)
+            .frame(height: 36)
+            .padding(.horizontal, 24)
+            // Это уже сказано в подписи самого свитка
+            .accessibilityHidden(true)
     }
 
     private var isLocked: Bool {
@@ -281,13 +215,11 @@ struct WinterNoteView: View {
     }
 
     @MainActor
-    private func waitForMidnight() async {
-        // Год уже наступил, экран только поднялся: сначала видна печать
-        var pause = hasArrived ? 1.0 : 0
+    private func unsealWhenSeen() async {
+        // Экран только поднялся: сначала видна печать
+        var pause = 1.0
         while !Task.isCancelled && openedAt == nil {
-            if !hasArrived {
-                await Self.sleep(min(60, WinterNote.midnight(after: Date()).timeIntervalSinceNow))
-            } else if isLocked {
+            if isLocked {
                 // Поверх записки стоит замок: раскроется, когда её увидят
                 await Self.sleep(0.1)
             } else if pause > 0 {

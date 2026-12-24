@@ -73,25 +73,22 @@ final class WinterNoteWindow: ObservableObject {
     }
 
     private func showIfWaiting() {
-        // Репетиция начинается, только когда приложение открывают, а не посреди работы в нём
-        let isRehearsal = !isActive && WinterNote.isRehearsal
-        guard WinterNote.isWaiting() || isRehearsal else { return }
+        guard WinterNote.isWaiting() else { return }
         #if targetEnvironment(simulator)
         // Снимки экрана в CI: весь январь записка закрывала бы на них приложение. Увидеть её: -winter_note_auto YES
         guard UserDefaults.standard.bool(forKey: "winter_note_auto") else { return }
         #endif
-        show(isRehearsal: isRehearsal)
+        show()
     }
 
-    /// Сама после полуночи или по нажатию в шапке Главной
-    func show(isRehearsal: Bool = false) {
+    /// Сама после полуночи, потом по нажатию в шапке Главной. В тестовой сборке в любой день по кнопке в Настройках
+    func show() {
         guard window == nil,
               let scene = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.session.role == .windowApplication }),
               // Окна приложения ещё нет: записка не должна стать первым окном сцены, придём по следующему событию
               let app = Self.appWindow(in: scene) else { return }
-        if isRehearsal { WinterNote.isRehearsal = false }
         // Клавиатура живёт в своём окне, выше записки
         app.endEditing(true)
 
@@ -100,9 +97,7 @@ final class WinterNoteWindow: ObservableObject {
         note.windowLevel = .alert + 1.5
         note.overrideUserInterfaceStyle = .dark
         note.backgroundColor = ManuscriptPalette.uiColor(0x0C142B)
-        let content = WinterNoteView(language: BibleManager.shared.appLanguage, isRehearsal: isRehearsal) { [weak self] in
-            self?.close()
-        }
+        let content = WinterNoteView(language: BibleManager.shared.appLanguage, onClose: { [weak self] in self?.close() })
         let host = UIHostingController(rootView: content.paperMotionRoot())
         host.view.backgroundColor = .clear
         host.view.accessibilityViewIsModal = true
