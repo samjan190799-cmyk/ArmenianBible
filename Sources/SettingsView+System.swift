@@ -309,6 +309,12 @@ extension SettingsView {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
+                LuysDivider(inset: 67)
+                // У людей записка придёт сама после полуночи 1 января, а здесь её видно в любой день
+                aboutRow(title: "Показать новогоднюю записку", symbol: "scroll", pigment: .garnet) {
+                    Haptics.impact(.light)
+                    WinterNoteWindow.shared.show()
+                }
             }
         }
     }
