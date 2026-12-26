@@ -27,9 +27,14 @@ final class CandleManager: ObservableObject {
     /// Для скриншотов в CI (-candle_seed YES): четыре свечи на разных стадиях горения, без сохранения на диск
     func seedDemoCandlesIfRequested() {
         guard UserDefaults.standard.bool(forKey: "candle_seed") else { return }
-        // Имена на языке снимка: на английских кадрах русские подписи выглядели чужими
-        let english = UserDefaults.standard.string(forKey: "luys_debug_language") == "english"
-        let names = english ? ["Anna", "Armen", "Mary", "David"] : ["Анна", "Армен", "Мария", "Давид"]
+        // Имена на языке снимка: на английских и армянских кадрах русские подписи выглядели чужими.
+        // Язык снимка приходит в appLanguage из -luys_debug_language (BibleManager.init)
+        let names: [String]
+        switch BibleManager.shared.appLanguage {
+        case .armenian: names = ["Աննա", "Արմեն", "Մարիամ", "Դավիթ"]
+        case .russian: names = ["Анна", "Армен", "Мария", "Давид"]
+        case .english: names = ["Anna", "Armen", "Mary", "David"]
+        }
         let demo: [(CandleTier, CandleIntention, String, Double)] = [
             (.freeDaily, .health, names[0], 0.05),
             (.rewarded, .peace, names[1], 0.40),
