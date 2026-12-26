@@ -1247,11 +1247,23 @@ struct ManuscriptLibraryView: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             } else {
-                Text(page.createdAt, style: .date)
+                Text(createdDateText(page.createdAt))
                     .font(PaperFont.font(size: 12.5))
                     .foregroundColor(Paper.inkTertiary)
             }
         }
+    }
+
+    /// Дата листа на языке приложения: «26 դեկտեմբերի, 2026 թ.», «26 декабря 2026 г.», «December 26, 2026».
+    /// `Text(_, style: .date)` брал язык из окружения, а «Матенадаран» открыт листом поверх Главной:
+    /// `.environment(\.locale)` в ContentView стоит раньше `.sheet` и до окна не доходит. Выходил язык телефона,
+    /// а армянского языка в iOS нет, поэтому армянские читатели видели дату по-русски или по-английски.
+    private func createdDateText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeCode)
+        // Шаблон, а не dateStyle = .long: по-армянски тот пишет день с нулём, «05 հունվարի»
+        formatter.setLocalizedDateFormatFromTemplate("d MMMM y")
+        return formatter.string(from: date)
     }
 }
 
