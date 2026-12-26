@@ -207,9 +207,10 @@ jobs:
             # (запись экрана симулятора в CI рваная), ровно 30 кадров в секунду, архивом по сценам
             if [ "$SCOPE" = "promo" ]; then
               case "$STORE_LANG" in
-                armenian) PERSON="Սամվել" ;;
-                english) PERSON="Samvel" ;;
-                *) PERSON="Самвел" ;;
+                # Имя в памятной записи рукописи то же, что на снимках App Store
+                armenian) PERSON="Աննա" ;;
+                english) PERSON="Anna" ;;
+                *) PERSON="Анна" ;;
               esac
               export_frames() {
                 local KIND="$1"
@@ -460,8 +461,11 @@ jobs:
                   sleep 2
                 }
                 if [ "$SCOPE" = "appstore" ]; then
-                  shoot a01_home_light light -openTab home
-                  shoot a02_home_dark dark -openTab home
+                  # Главная без зимнего убранства (кадры App Store) и отдельно зимняя, с осевшим снегом (для ролика)
+                  shoot a01_home_light light -openTab home -winter_decor_enabled NO
+                  shoot a02_home_dark dark -openTab home -winter_decor_enabled NO
+                  shoot a01w_home_winter_light light -openTab home -winter_decor_enabled YES -winter_snow_seconds 1500
+                  shoot a02w_home_winter_dark dark -openTab home -winter_decor_enabled YES -winter_snow_seconds 1500
                   shoot a03_lock dark -openTab lockscreen -lock_export YES
                   local CONTAINER=$(xcrun simctl get_app_container "$UDID" com.samvel.armenianbible data)
                   cp "$CONTAINER/Documents/lock_widget.png" "$OUT_DIR/$L/lock_widget.png" || echo "⚠️ крупный виджет не найден"
