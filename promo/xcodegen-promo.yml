@@ -1,0 +1,24 @@
+# Проект для съёмки рекламного ролика (.github/workflows/promo-video.yml): project.yml как есть
+# плюс цель UI-теста, который сам проходит по экранам. Сам project.yml не меняется, поэтому
+# в сборки TestFlight и App Store эта цель не попадает.
+# Workflow копирует файл в корень репозитория (project-promo.yml), чтобы пути считались от корня.
+include:
+  - project.yml
+
+targets:
+  LuysPromoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: promo/PromoUITests
+    dependencies:
+      - target: ArmenianBible
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_NAME: LuysPromoUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible.PromoUITests
+        TEST_TARGET_NAME: ArmenianBible
+        CODE_SIGN_STYLE: "Automatic"
