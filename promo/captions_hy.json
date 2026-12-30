@@ -24,6 +24,7 @@
     {
       "id": "c3a",
       "plate": true,
+      "minWidth": 1000,
       "lines": [
         {
           "text": "Համարը հասկանալի չէ՞։",
@@ -34,6 +35,7 @@
     {
       "id": "c3b",
       "plate": true,
+      "minWidth": 1000,
       "lines": [
         {
           "text": "Համարը հասկանալի չէ՞։",

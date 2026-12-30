@@ -6,11 +6,13 @@ import XCTest
 final class PromoVideoUITests: XCTestCase {
     /// Ссылка на карточке «Стих дня» в Проводнике (AIGuideWelcome.swift)
     private let verseLink = "Հարցնել այս տողի մասին"
-    /// Медленная прокрутка ответа: доля высоты экрана и скорость в точках в секунду
+    /// Медленная прокрутка ответа: доля высоты экрана и скорость в точках в секунду. Короткая намеренно:
+    /// в прогоне 52770613274 на прокрутке примерно в 100 точек экран замер и приложение больше минуты
+    /// не отвечало (причина не установлена)
     private let dragFrom: CGFloat = 0.74
-    private let dragTo: CGFloat = 0.30
-    private let dragSpeed: CGFloat = 85
-    private let dragPress: TimeInterval = 0.12
+    private let dragTo: CGFloat = 0.672
+    private let dragSpeed: CGFloat = 40
+    private let dragPress: TimeInterval = 0.05
     private let dragHold: TimeInterval = 0.6
 
     private let environment = ProcessInfo.processInfo.environment
@@ -43,7 +45,8 @@ final class PromoVideoUITests: XCTestCase {
         dismissSystemAlerts()
 
         // 1. Главная со стихом дня
-        pause(4.0)
+        waitForFreshHeader(in: app, width: window.frame.size.width, timeout: 30)
+        pause(0.5)
         mark("home")
         pause(4.4)
 
@@ -81,6 +84,16 @@ final class PromoVideoUITests: XCTestCase {
         mark("scroll_after", extra: ["drag": drag, "press": dragPress, "hold": dragHold])
         pause(1.5)
         mark("end")
+
+        // Диагностика после кадров ролика (PROMO_DIAG=1): прежняя длинная прокрутка, на которой приложение
+        // замирало. Workflow в это время снимает стек процесса. Монтаж эту часть не берёт
+        if environment["PROMO_DIAG"] == "1" {
+            pause(1.0)
+            mark("diag")
+            let far = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
+            start.press(forDuration: 0.12, thenDragTo: far, withVelocity: XCUIGestureVelocity(rawValue: 85), thenHoldForDuration: 0.6)
+            mark("diag_after")
+        }
     }
 
     // MARK: - Помощники
@@ -97,6 +110,39 @@ final class PromoVideoUITests: XCTestCase {
             alert.buttons[label].tap()
             pause(1.0)
         }
+    }
+
+    /// Шапка Главной показывает дату, потом по очереди подсказки (HomeHeaderTicker.swift). Ждём свежую смену,
+    /// чтобы в первые секунды ролика там ничего не дёргалось, и не берём предложение Premium
+    private func waitForFreshHeader(in app: XCUIApplication, width: CGFloat, timeout: TimeInterval) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = header(in: app, width: width)
+        while Date() < deadline {
+            pause(0.2)
+            let now = header(in: app, width: width)
+            if now != last, !now.isEmpty, !now.contains("Premium") {
+                print("PROMO_HEADER " + now)
+                return
+            }
+            last = now
+        }
+        print("PROMO_HEADER_TIMEOUT " + last)
+    }
+
+    /// Надписи левой части шапки (шестерёнка настроек справа не в счёт)
+    private func header(in app: XCUIApplication, width: CGFloat) -> String {
+        guard let root = try? app.snapshot() else { return "" }
+        var result: [String] = []
+        func walk(_ node: XCUIElementSnapshot) {
+            let frame = node.frame
+            if node.elementType == .button || node.elementType == .staticText,
+               frame.midY > 50, frame.midY < 140, frame.midX < width * 0.75, !node.label.isEmpty {
+                result.append(node.label)
+            }
+            for child in node.children { walk(child) }
+        }
+        walk(root)
+        return result.joined(separator: " | ")
     }
 
     private func pause(_ seconds: TimeInterval) {

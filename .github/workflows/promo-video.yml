@@ -147,7 +147,9 @@ jobs:
             sleep 8
             xcrun simctl io "$UDID" screenshot "$OUT/widget.png"
             xcrun simctl terminate "$UDID" "$BUNDLE" || true
-            echo "WIDGET_ARGS=" >> "$GITHUB_ENV"
+            # Кадр берётся ниже выреза камеры (иначе приближение режет его пополам), приближение идёт
+            # почти от верха, чтобы замок и дата не уезжали за край и виджет не налезал на подпись
+            echo "WIDGET_ARGS=--widget-top 0.06 --widget-focus 0.5,0.11" >> "$GITHUB_ENV"
           fi
           sleep 2
 
@@ -165,7 +167,19 @@ jobs:
           for i in $(seq 1 100); do grep -q "Recording started" "$LOG" && break; sleep 0.1; done
           cat "$LOG"
           sleep 1
-          TEST_RUNNER_PROMO_MARKS="$OUT/marks.json" TEST_RUNNER_PROMO_THEME="$THEME" \
+          # Диагностика: после кадров ролика тест повторяет длинную прокрутку, на которой приложение замирало
+          # (метка diag). Через несколько секунд после неё снимаем стек процесса приложения
+          (
+            for i in $(seq 1 600); do grep -q '"diag"' "$OUT/marks.json" 2>/dev/null && break; sleep 1; done
+            sleep 6
+            PID=$(pgrep -f 'ArmenianBible\.app/ArmenianBible' | head -n 1)
+            if [ -n "$PID" ]; then
+              ps -o pid,%cpu,rss,state -p "$PID" > "$OUT/logs/app_ps.txt"
+              sudo sample "$PID" 5 -mayDie -file "$OUT/logs/app_sample.txt" > /dev/null 2>&1
+            fi
+          ) &
+          WATCHER=$!
+          TEST_RUNNER_PROMO_MARKS="$OUT/marks.json" TEST_RUNNER_PROMO_THEME="$THEME" TEST_RUNNER_PROMO_DIAG=1 \
           xcodebuild test-without-building \
             -project ArmenianBible.xcodeproj \
             -scheme LuysPromoUITests \
@@ -181,6 +195,12 @@ jobs:
           sleep 1
           pkill -INT -f "simctl io $UDID recordVideo" || true
           for i in $(seq 1 60); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 0.5; done
+          for i in $(seq 1 30); do kill -0 "$WATCHER" 2>/dev/null || break; sleep 0.5; done
+          kill "$WATCHER" 2>/dev/null
+          # Только ошибки приложения: репозиторий публичный, лишнему в артефактах не место
+          xcrun simctl spawn "$UDID" log show --last 8m --style compact \
+            --predicate 'process == "ArmenianBible" AND (messageType == error OR messageType == fault)' 2>/dev/null \
+            | tail -n 2000 > "$OUT/logs/app_errors.log"
           cat "$LOG"
           ls -la "$OUT"
           exit "$STATUS"

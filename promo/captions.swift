@@ -17,6 +17,8 @@ struct Line: Decodable {
 struct Caption: Decodable {
     let id: String
     let plate: Bool
+    /// Наименьшая ширина плашки: чтобы она закрывала всю строку экрана под ней, а не торчали края
+    let minWidth: Int?
     let lines: [Line]
 }
 
@@ -195,7 +197,7 @@ func renderCaption(_ caption: Caption) throws -> (Int, Int) {
     }
     let textWidth = rows.map(\.width).max() ?? 0
     let textHeight = rows.reduce(CGFloat(0)) { $0 + $1.box + $1.gapBefore }
-    let width = even(textWidth + 2 * padX)
+    let width = max(even(textWidth + 2 * padX), caption.minWidth ?? 0)
     let height = even(textHeight + 2 * padY)
     let context = try makeContext(width: width, height: height)
 
