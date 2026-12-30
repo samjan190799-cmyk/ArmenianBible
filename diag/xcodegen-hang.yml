@@ -1,0 +1,23 @@
+# Проверка зависания прокрутки (.github/workflows/scroll-hang.yml): project.yml как есть плюс цель UI-теста.
+# Сам project.yml не меняется, поэтому в сборки TestFlight и App Store эта цель не попадает.
+# Workflow копирует файл в корень репозитория, чтобы пути считались от корня.
+include:
+  - project.yml
+
+targets:
+  LuysHangUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: diag/UITests
+    dependencies:
+      - target: ArmenianBible
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_NAME: LuysHangUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.armenianbible.HangUITests
+        TEST_TARGET_NAME: ArmenianBible
+        CODE_SIGN_STYLE: "Automatic"

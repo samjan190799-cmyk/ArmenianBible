@@ -1,0 +1,92 @@
+name: Scroll hang check (AI chat)
+
+# Разовая проверка ветки fix/ai-scroll-hang: долгая прокрутка ответа ИИ до исправления (экран чата
+# из main, со снятием стека) и после. Запускается пушем в эту ветку; в main не сливается
+on:
+  push:
+    branches: [ "fix/ai-scroll-hang" ]
+
+concurrency:
+  group: scroll-hang
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hang:
+    name: Прокрутка ответа до и после
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      OUT: ${{ github.workspace }}/hang-out
+      BUNDLE: com.samvel.armenianbible
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XCODE" ] && XCODE="/Applications/Xcode.app"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project with the UI test
+        run: |
+          set -euo pipefail
+          cp diag/xcodegen-hang.yml project-hang.yml
+          xcodegen generate --spec project-hang.yml
+
+      - name: Boot iPhone simulator
+        run: |
+          set -euo pipefail
+          LINE=$(xcrun simctl list devices available | grep -iE "iPhone 17 Pro Max|iPhone 16 Pro Max|iPhone 15 Pro Max" | head -1 || true)
+          if [ -z "$LINE" ]; then
+            echo "❌ Нет симулятора iPhone Pro Max"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          UDID=$(echo "$LINE" | grep -oE "\([A-F0-9-]{36}\)" | tr -d '()')
+          echo "Симулятор: $LINE"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          # Чтобы lldb подключался к приложению без запроса разрешения
+          sudo DevToolsSecurity -enable || true
+
+      - name: Before the fix (chat screen as in main)
+        run: |
+          set -euo pipefail
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:Sources/AIGuideView.swift > Sources/AIGuideView.swift
+          bash diag/run.sh before NO
+
+      - name: After the fix
+        run: |
+          set -euo pipefail
+          git checkout -q -- Sources/AIGuideView.swift
+          bash diag/run.sh after NO
+
+      - name: After the fix, with New Year decorations
+        if: success() || failure()
+        run: |
+          git checkout -q -- Sources/AIGuideView.swift
+          bash diag/run.sh after_winter YES
+
+      - name: Upload screenshots, stacks and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scroll-hang
+          path: |
+            ${{ env.OUT }}
+            !${{ env.OUT }}/**/result.xcresult/**
+          retention-days: 7
+          if-no-files-found: warn
