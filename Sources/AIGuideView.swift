@@ -576,7 +576,9 @@ private struct AIConversationScroll<Content: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 0) {
+                // Обычный стек, а не ленивый: с LazyVStack приложение зависало, когда длинный ответ прокручивали
+                // и вопрос уходил за верхний край. Реплик в беседе немного, ленивость тут ничего не даёт
+                VStack(spacing: 0) {
                     Color.clear
                         .frame(height: 1)
                         .id(Marker.start)
@@ -633,7 +635,7 @@ private struct AIConversationScroll<Content: View>: View {
             }
         }
         guard !isSmooth else { return }
-        // Настоящая высота строк длинной беседы известна, только когда они появились: уточняем место
+        // Длинная беседа могла ещё не разложиться целиком: уточняем место
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             proxy.scrollTo(id, anchor: anchor)
         }
