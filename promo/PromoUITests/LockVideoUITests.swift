@@ -135,6 +135,7 @@ final class LockVideoUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         pause(2.0)
         lockAndWake()
+        clearNotifications()
         mark("locked"); snap("locked"); dump("locked")
 
         var customize: XCUIElement?
@@ -154,55 +155,62 @@ final class LockVideoUITests: XCTestCase {
         pause(2.5)
         snap("after_customize"); dump("after_customize")
 
-        // iOS может спросить, что настраивать: экран блокировки или «Домой»
-        if element(["Add Widgets"], timeout: 2) == nil, let choice = element(["Lock Screen"], timeout: 3) {
+        // Кнопка на экране подписана «ADD WIDGETS», а метка у неё «Add Widget»: ищем по идентификатору
+        var area = widgetArea(timeout: 6)
+        if area == nil, let choice = element(["Lock Screen"], timeout: 3) {
             mark("choose_lock", point: choice)
             tap(choice)
             pause(2.5)
             snap("editor"); dump("editor")
+            area = widgetArea(timeout: 6)
         }
-
-        guard let addArea = element(["Add Widgets"], timeout: 8) else { stop("нет Add Widgets"); return }
-        pause(1.0)
+        guard let addArea = area else { stop("нет области виджетов"); return }
+        pause(1.5)
         mark("add_widgets", point: addArea)
         tap(addArea)
-        pause(2.5)
+        pause(3.0)
         snap("gallery"); dump("gallery")
 
-        var luys = element(["Luys"], timeout: 3)
+        var luys = element(["Luys"], timeout: 3) ?? element(["Luys"], timeout: 1, contains: true)
         var swipes = 0
         while luys == nil && swipes < 8 {
             let from = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
             let to = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            mark("gallery_scroll")
             from.press(forDuration: 0.05, thenDragTo: to)
             pause(1.0)
-            luys = element(["Luys"], timeout: 1)
+            luys = element(["Luys"], timeout: 1) ?? element(["Luys"], timeout: 0.5, contains: true)
             swipes += 1
         }
         guard let luysRow = luys else { stop("нет Luys в списке виджетов"); return }
-        pause(1.0)
+        pause(1.5)
         mark("luys", point: luysRow)
         tap(luysRow)
-        pause(2.5)
+        pause(3.0)
         snap("luys_widgets"); dump("luys_widgets")
 
-        // Прямоугольный виджет с цитатой
-        if let card = element(["Աստվածաշունչ"], timeout: 4, contains: true) {
-            mark("widget_pick", point: card)
-            tap(card)
-        } else {
-            mark("widget_pick_blind")
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        // Прямоугольный виджет с цитатой. Добавлен он или нет, видно по новой кнопке «Remove …»
+        let before = removeButtons()
+        var added = false
+        for point in widgetPoints() {
+            pause(1.0)
+            mark("widget_pick", at: point)
+            springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            pause(2.5)
+            added = removeButtons() > before
+            if added { break }
         }
-        pause(3.0)
+        print("LOCK_WIDGET добавлен: \(added)")
         snap("picked"); dump("picked")
 
+        // Закрыть список виджетов (крестик)
         if let close = element(["Close"], timeout: 3) {
+            mark("close_gallery", point: close)
             tap(close)
             pause(1.5)
         }
         snap("closed"); dump("closed")
-        if let done = element(["Done"], timeout: 5) {
+        if let done = identified("editing-done", timeout: 5) ?? element(["Done"], timeout: 2) {
             mark("done", point: done)
             tap(done)
             pause(3.0)
@@ -216,7 +224,108 @@ final class LockVideoUITests: XCTestCase {
         mark("end_lock")
     }
 
+    // MARK: - Как часто меняется стих
+
+    func testA2_Interval() throws {
+        marksName = "interval"
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = appArguments
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 90)
+        dismissSystemAlerts()
+        pause(2.0)
+        guard let gear = find(button: "Կարգավորումներ", in: app, swipes: 0) else { stop("нет кнопки настроек"); return }
+        gear.tap()
+        pause(2.0)
+        guard let row = find(button: "Օրվա տողը", in: app, begins: true) else { stop("нет строки стиха дня"); return }
+        pause(1.5)
+        mark("settings_row", point: row); snap("settings_row")
+        pause(2.5)
+        // Переход проверяем по кнопке, которой нет в списке настроек, и повторяем тап, если не открылось
+        let option = app.buttons["Ամեն ժամ"].firstMatch
+        for _ in 1...3 {
+            mark("verse_tap", point: row)
+            row.tap()
+            if option.waitForExistence(timeout: 4) { break }
+            pause(1.0)
+        }
+        pause(1.5)
+        mark("verse_page"); snap("verse_page"); dump("verse_page")
+        pause(2.0)
+        if option.exists && !option.isHittable {
+            mark("interval_scroll")
+            drag(in: app, from: 0.70, to: 0.45, speed: 200)
+            pause(1.0)
+        }
+        mark("interval"); snap("interval")
+        pause(4.0)
+        mark("end_interval")
+    }
+
     // MARK: - Помощники
+
+    /// Процессы, в которых живут экран блокировки и его редактор
+    private var hosts: [XCUIApplication] {
+        [posterBoard, springboard].filter { $0.state != .notRunning && $0.state != .unknown }
+    }
+
+    private func identified(_ identifier: String, timeout: TimeInterval) -> XCUIElement? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            for app in hosts {
+                let found = app.buttons.matching(identifier: identifier).firstMatch
+                if found.exists && !found.frame.isEmpty { return found }
+            }
+            pause(0.4)
+        } while Date() < deadline
+        return nil
+    }
+
+    private func widgetArea(timeout: TimeInterval) -> XCUIElement? {
+        identified("grouped-widgets-reticle-view", timeout: timeout) ?? element(["Add Widget", "Add Widgets"], timeout: 1)
+    }
+
+    private func removeButtons() -> Int {
+        let predicate = NSPredicate(format: "label BEGINSWITH 'Remove' AND NOT label CONTAINS 'Flashlight' AND NOT label CONTAINS 'Camera'")
+        return hosts.map { $0.buttons.matching(predicate).count }.max() ?? 0
+    }
+
+    /// Куда тапать за прямоугольным виджетом: карточки с названием, затем самые широкие кнопки листа, затем наугад
+    private func widgetPoints() -> [CGPoint] {
+        var named: [CGRect] = []
+        var wide: [CGRect] = []
+        let skip = ["Close", "Done", "Cancel", "Add Widget", "Add Quick Action", "Luys", "Flashlight", "Camera", "appearance", "Depth Effect", "Clock Widget"]
+        func walk(_ node: XCUIElementSnapshot) {
+            let frame = node.frame
+            if node.elementType == .button, frame.minY > 240, frame.maxY < 930, frame.width >= 110, frame.width <= 420,
+               frame.height >= 50, frame.height <= 220, !skip.contains(node.label), !node.label.hasPrefix("Remove") {
+                if node.label.contains("Աստվածաշունչ") { named.append(frame) } else { wide.append(frame) }
+            }
+            for child in node.children { walk(child) }
+        }
+        for app in hosts {
+            if let root = try? app.snapshot() { walk(root) }
+        }
+        wide.sort { $0.width > $1.width }
+        var points = (named + wide.prefix(3)).map { CGPoint(x: $0.midX, y: $0.midY) }
+        points += [CGPoint(x: 140, y: 690), CGPoint(x: 220, y: 690), CGPoint(x: 220, y: 760)]
+        return points
+    }
+
+    /// Уведомление на экране блокировки в кадре лишнее: смахиваем его влево
+    private func clearNotifications() {
+        guard let banner = element(["Apple Intelligence"], timeout: 2, contains: true) else { return }
+        let frame = banner.frame
+        let origin = springboard.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: min(frame.maxX - 20, 400), dy: frame.midY))
+        start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 2, dy: frame.midY)))
+        pause(1.0)
+        if let clear = element(["Clear"], timeout: 1) {
+            tap(clear)
+            pause(1.0)
+        }
+    }
 
     private func lockAndWake() {
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
@@ -293,12 +402,16 @@ final class LockVideoUITests: XCTestCase {
     }
 
     /// Время шага по часам Mac (запись экрана на тех же часах) и точка касания в точках экрана
-    private func mark(_ name: String, point element: XCUIElement? = nil) {
+    private func mark(_ name: String, point element: XCUIElement? = nil, at place: CGPoint? = nil) {
         var item: [String: Any] = ["name": name, "t": Date().timeIntervalSince1970]
         if let element {
             let frame = element.frame
             item["x"] = frame.midX
             item["y"] = frame.midY
+        }
+        if let place {
+            item["x"] = place.x
+            item["y"] = place.y
         }
         marks.append(item)
         print("LOCK_MARK \(marksName) \(name)")
