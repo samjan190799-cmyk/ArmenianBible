@@ -206,17 +206,25 @@ final class LockVideoUITests: XCTestCase {
         print("LOCK_WIDGET добавлен: \(added)")
         snap("picked"); dump("picked")
 
+        // Пока открыт лист виджетов, кнопки Done нет. Касание мимо листа у правого края закрывает его
+        // целиком (так вышло в прогоне 53026999228); запасные пути: крестик листа Luys, ручка списка
         var done = identified("editing-done", timeout: 1)
-        if done == nil, let grabber = element(["Sheet Grabber"], timeout: 3) {
-            mark("close_gallery", point: grabber)
-            let from = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
-            from.press(forDuration: 0.1, thenDragTo: bottom)
+        if done == nil {
+            mark("close_gallery")
+            springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 598, dy: 694)).tap()
             pause(2.0)
             done = identified("editing-done", timeout: 3)
         }
-        if done == nil {
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        if done == nil, let cross = element(["close"], timeout: 3) {
+            mark("close_luys", point: cross)
+            tap(cross)
+            pause(2.0)
+            done = identified("editing-done", timeout: 2)
+        }
+        if done == nil, let grabber = element(["Sheet Grabber"], timeout: 3) {
+            let from = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+            from.press(forDuration: 0.1, thenDragTo: bottom)
             pause(2.0)
             done = identified("editing-done", timeout: 3)
         }
@@ -234,6 +242,11 @@ final class LockVideoUITests: XCTestCase {
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         pause(3.0)
         mark("result"); snap("result"); dump("result")
+        pause(4.0)
+        // Настоящий экран блокировки с виджетом: заблокировать и разбудить
+        lockAndWake()
+        pause(1.0)
+        mark("lockscreen"); snap("lockscreen")
         pause(4.0)
         mark("end_lock")
     }
