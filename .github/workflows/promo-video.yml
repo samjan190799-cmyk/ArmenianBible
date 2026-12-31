@@ -178,6 +178,7 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 480 \
             -maximum-test-execution-time-allowance 600 \
+            -retry-tests-on-failure -test-iterations 2 \
             2>&1 | tee "$OUT/logs/test.log" | grep -E "LOCK_(STOP|MARK|MISSING|WIDGET)|Test Case|error:|TEST (SUCCEEDED|FAILED)|Executed"
           STATUS=${PIPESTATUS[0]}
           sleep 1

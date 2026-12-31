@@ -127,6 +127,9 @@ final class LockVideoUITests: XCTestCase {
     func testB_LockScreen() throws {
         marksName = "lock"
         continueAfterFailure = true
+        // При повторе после сбоя устройство может быть заблокировано
+        XCUIDevice.shared.press(.home)
+        pause(1.0)
         let app = XCUIApplication()
         app.launchArguments = appArguments
         app.launch()
@@ -277,7 +280,8 @@ final class LockVideoUITests: XCTestCase {
 
     /// Процессы, в которых живут экран блокировки и его редактор
     private var hosts: [XCUIApplication] {
-        [posterBoard, springboard].filter { $0.state != .notRunning && $0.state != .unknown }
+        // Приостановленный в фоне процесс не отвечает на запросы, и тест падает (kAXErrorServerNotFound)
+        [posterBoard, springboard].filter { $0.state == .runningForeground || $0.state == .runningBackground }
     }
 
     private func identified(_ identifier: String, timeout: TimeInterval) -> XCUIElement? {
@@ -324,7 +328,10 @@ final class LockVideoUITests: XCTestCase {
 
     /// Уведомление на экране блокировки в кадре лишнее: смахиваем его влево
     private func clearNotifications() {
-        guard let banner = element(["Apple Intelligence"], timeout: 2, contains: true) else { return }
+        // Уведомления живут в SpringBoard: PosterBoard здесь не спрашиваем, он может спать
+        let news = NSPredicate(format: "label CONTAINS[c] %@", "Apple Intelligence")
+        let banner = springboard.buttons.matching(news).firstMatch
+        guard banner.waitForExistence(timeout: 2) else { return }
         let frame = banner.frame
         let origin = springboard.coordinate(withNormalizedOffset: .zero)
         let start = origin.withOffset(CGVector(dx: min(frame.maxX - 20, 400), dy: frame.midY))
@@ -354,7 +361,7 @@ final class LockVideoUITests: XCTestCase {
         let format = contains ? "label CONTAINS[c] %@" : "label ==[c] %@"
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            for app in [posterBoard, springboard] where app.state != .notRunning && app.state != .unknown {
+            for app in hosts {
                 for label in labels {
                     let predicate = NSPredicate(format: format, label)
                     let queries = [app.buttons, app.staticTexts, app.cells, app.otherElements]
@@ -436,7 +443,7 @@ final class LockVideoUITests: XCTestCase {
 
     private func dump(_ name: String) {
         var text = "=== springboard\n" + springboard.debugDescription
-        if posterBoard.state != .notRunning && posterBoard.state != .unknown {
+        if posterBoard.state == .runningForeground || posterBoard.state == .runningBackground {
             text += "\n=== PosterBoard\n" + posterBoard.debugDescription
         }
         write(Data(text.utf8), "dumps/\(name).txt")
