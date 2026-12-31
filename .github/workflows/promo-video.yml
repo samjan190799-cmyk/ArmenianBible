@@ -1,16 +1,16 @@
-name: Promo Video (Armenian, 15 s)
+name: Lock Screen Video (raw footage)
 
-# Рекламный ролик Luys 15 с, 1080×1920, на армянском (файлы в promo/):
-# UI-тест сам проходит по экранам приложения на симуляторе iPhone, simctl пишет экран,
-# ffmpeg монтирует ролик и накладывает подписи — PNG-картинки армянским шрифтом приложения.
-# Запуск только вручную. Секреты не нужны: объяснение стиха приходит обычным бесплатным
-# вопросом через сервер ИИ приложения, ключей в коде, workflow и журналах нет.
+# Съёмка для ролика о цитатах на экране блокировки (ветка shots/lock-video, в main не сливать).
+# UI-тест promo/PromoUITests/LockVideoUITests.swift проходит по настройкам виджета в приложении
+# и пробует добавить виджет на экран блокировки самой iOS; simctl пишет экран.
+# Монтаж делается не здесь: из артефакта берутся запись, метки, снимки и подписи.
+# Запуск только вручную. Секреты не нужны.
 
 on:
   workflow_dispatch:
     inputs:
       icon:
-        description: 'Значок в концовке: newyear — новогодний (основной в 5.0), regular — обычный'
+        description: 'Значок в концовке: newyear — новогодний, regular — обычный'
         required: true
         default: newyear
         type: choice
@@ -30,16 +30,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: promo-video
+  group: lock-video
   cancel-in-progress: false
 
 jobs:
-  promo:
-    name: Съёмка и монтаж ролика
+  shoot:
+    name: Съёмка экрана блокировки
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     env:
-      OUT: ${{ github.workspace }}/promo-out
+      OUT: ${{ github.workspace }}/lock-out
       BUNDLE: com.samvel.armenianbible
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -61,20 +61,19 @@ jobs:
           ICON_KIND: ${{ inputs.icon }}
         run: |
           set -euo pipefail
-          mkdir -p "$OUT/captions" "$OUT/logs"
+          mkdir -p "$OUT/captions" "$OUT/logs" "$OUT/shots" "$OUT/dumps"
           case "$ICON_KIND" in
             regular) ICON="Sources/Assets.xcassets/AppIcon.appiconset/icon_1024x1024@1x.png" ;;
             *)       ICON="Sources/Assets.xcassets/AppIcon-NewYear.appiconset/icon_1024x1024@1x.png" ;;
           esac
           xcrun swiftc -O -o "$RUNNER_TEMP/captions" promo/captions.swift
-          "$RUNNER_TEMP/captions" promo/captions_hy.json Sources/Fonts "$OUT/captions" "$ICON"
+          "$RUNNER_TEMP/captions" promo/captions_lock_hy.json Sources/Fonts "$OUT/captions" "$ICON"
           ls -la "$OUT/captions"
 
-      - name: Install XcodeGen and ffmpeg
-        run: brew install xcodegen ffmpeg
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      # project.yml не меняется: цель UI-теста добавляет отдельный файл promo/xcodegen-promo.yml
-      - name: Generate project with the promo UI test
+      - name: Generate project with the UI test
         run: |
           set -euo pipefail
           cp promo/xcodegen-promo.yml project-promo.yml
@@ -96,7 +95,7 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      - name: Build app and UI test for the simulator
+      - name: Build app, widget and UI test for the simulator
         run: |
           set -euo pipefail
           if ! xcodebuild build-for-testing \
@@ -114,153 +113,105 @@ jobs:
           tail -3 "$OUT/logs/build.log"
           APP=$(find DerivedData -type d -name "ArmenianBible.app" -path "*Debug-iphonesimulator*" | head -1)
           [ -n "$APP" ] || { echo "❌ ArmenianBible.app не найден"; exit 1; }
-          # Расширения ролику не нужны, а без CFBundleVersion симулятор их не ставит («Invalid placeholder attributes»)
-          rm -rf "$APP/PlugIns" "$APP/Watch"
+          rm -rf "$APP/Watch"
+          # Виджет нужен в ролике. Без CFBundleVersion симулятор расширение не ставит
+          # («Invalid placeholder attributes»): задаём версию и подписываем ad-hoc
+          APPEX="$APP/PlugIns/BibleWidget.appex"
+          [ -d "$APPEX" ] || { echo "❌ Расширения виджетов нет в сборке"; ls -R "$APP" | head -40; exit 1; }
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1" "$APPEX/Info.plist" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 1" "$APPEX/Info.plist"
+          # У самого приложения версию только дописываем, если её нет: поведение приложения не меняем
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" > /dev/null 2>&1 \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 1" "$APP/Info.plist"
+          codesign --force --sign - "$APPEX" || echo "⚠️ виджет не переподписан"
+          codesign --force --sign - "$APP" || echo "⚠️ приложение не переподписано"
           echo "APP=$APP" >> "$GITHUB_ENV"
 
-      - name: Prepare simulator and lock screen picture
+      - name: Prepare simulator
         env:
           THEME: ${{ inputs.theme }}
         run: |
           set -euo pipefail
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl spawn "$UDID" defaults write com.apple.Preferences ConnectHardwareKeyboard -bool true || true
-          # Как на снимках Apple: 9:41, полная батарея без молнии зарядки, полный сигнал
           xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
           xcrun simctl privacy "$UDID" deny user-tracking "$BUNDLE" || true
-          xcrun simctl privacy "$UDID" grant photos "$BUNDLE" || true
-          ARGS=(-luys_debug_language armenian -luys_debug_appearance "$THEME" -winter_decor_enabled NO)
-          echo "Прогрев первого запуска..."
+          ARGS=(-luys_debug_language armenian -luys_debug_appearance "$THEME" -winter_decor_enabled NO
+                -winter_note_opened_at "<date>2027-01-01T00:00:01Z</date>")
+          echo "Прогрев первого запуска: после него система видит виджет приложения"
           xcrun simctl launch "$UDID" "$BUNDLE" -openTab home "${ARGS[@]}"
           sleep 10
           xcrun simctl io "$UDID" screenshot "$OUT/warmup_home.png" || true
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
           sleep 2
-          if [ -f promo/widget.png ]; then
-            echo "Картинка виджета из репозитория: promo/widget.png"
-            cp promo/widget.png "$OUT/widget.png"
-            echo "WIDGET_ARGS=--widget-focus 0.5,0.45 --widget-zoom 1.2" >> "$GITHUB_ENV"
-          else
-            echo "Картинка виджета: экран блокировки приложения (-openTab lockscreen)"
-            xcrun simctl launch "$UDID" "$BUNDLE" -openTab lockscreen "${ARGS[@]}"
-            sleep 8
-            xcrun simctl io "$UDID" screenshot "$OUT/widget.png"
-            xcrun simctl terminate "$UDID" "$BUNDLE" || true
-            # Кадр берётся ниже выреза камеры (иначе приближение режет его пополам), приближение идёт
-            # почти от верха, чтобы замок и дата не уезжали за край и виджет не налезал на подпись
-            echo "WIDGET_ARGS=--widget-top 0.06 --widget-focus 0.5,0.11" >> "$GITHUB_ENV"
-          fi
+          # Запасной кадр: макет экрана блокировки с настоящими виджетами приложения
+          xcrun simctl launch "$UDID" "$BUNDLE" -openTab lockscreen "${ARGS[@]}"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$OUT/app_lock_mock.png"
+          xcrun simctl terminate "$UDID" "$BUNDLE" || true
           sleep 2
 
-      - name: Record the screen while the UI test walks through the app
+      - name: Record the screen while the UI tests run
         env:
           THEME: ${{ inputs.theme }}
         run: |
           # Без -e: запись надо остановить и дописать, даже если тест упал
           set +e -uo pipefail
           LOG="$OUT/logs/record.log"
-          # Каждая строка simctl с отметкой времени Mac: по «Recording started» монтаж сверяет запись с метками теста
           perl -MTime::HiRes=time -e 'printf "%.3f LAUNCH\n", time' > "$LOG"
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/raw.mp4" 2>&1 \
             | perl -MTime::HiRes=time -ne 'BEGIN { $| = 1 } printf "%.3f %s", time, $_' >> "$LOG" &
           for i in $(seq 1 100); do grep -q "Recording started" "$LOG" && break; sleep 0.1; done
           cat "$LOG"
           sleep 1
-          # Диагностика: после кадров ролика тест повторяет длинную прокрутку, на которой приложение замирало
-          # (метка diag). Через несколько секунд после неё снимаем стек процесса приложения
-          (
-            for i in $(seq 1 600); do grep -q '"diag"' "$OUT/marks.json" 2>/dev/null && break; sleep 1; done
-            sleep 6
-            PID=$(pgrep -f 'ArmenianBible\.app/ArmenianBible' | head -n 1)
-            if [ -n "$PID" ]; then
-              ps -o pid,%cpu,rss,state -p "$PID" > "$OUT/logs/app_ps.txt"
-              sudo sample "$PID" 5 -mayDie -file "$OUT/logs/app_sample.txt" > /dev/null 2>&1
-            fi
-          ) &
-          WATCHER=$!
-          TEST_RUNNER_PROMO_MARKS="$OUT/marks.json" TEST_RUNNER_PROMO_THEME="$THEME" TEST_RUNNER_PROMO_DIAG=1 \
+          TEST_RUNNER_LOCK_OUT="$OUT" TEST_RUNNER_PROMO_THEME="$THEME" \
           xcodebuild test-without-building \
             -project ArmenianBible.xcodeproj \
             -scheme LuysPromoUITests \
+            -only-testing:LuysPromoUITests/LockVideoUITests \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath DerivedData \
-            -resultBundlePath "$OUT/PromoTests.xcresult" \
+            -resultBundlePath "$OUT/LockTests.xcresult" \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 480 \
             -maximum-test-execution-time-allowance 600 \
-            2>&1 | tee "$OUT/logs/test.log" | grep -E "PROMO_|Test Case|error:|TEST (SUCCEEDED|FAILED)|Executed"
+            2>&1 | tee "$OUT/logs/test.log" | grep -E "LOCK_|Test Case|error:|TEST (SUCCEEDED|FAILED)|Executed"
           STATUS=${PIPESTATUS[0]}
           sleep 1
           pkill -INT -f "simctl io $UDID recordVideo" || true
           for i in $(seq 1 60); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 0.5; done
-          for i in $(seq 1 30); do kill -0 "$WATCHER" 2>/dev/null || break; sleep 0.5; done
-          kill "$WATCHER" 2>/dev/null
-          # Только ошибки приложения: репозиторий публичный, лишнему в артефактах не место
-          xcrun simctl spawn "$UDID" log show --last 8m --style compact \
-            --predicate 'process == "ArmenianBible" AND (messageType == error OR messageType == fault)' 2>/dev/null \
+          # Только ошибки приложения и виджета: репозиторий публичный, лишнему в артефактах не место
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact \
+            --predicate '(process == "ArmenianBible" OR process == "BibleWidget") AND (messageType == error OR messageType == fault)' 2>/dev/null \
             | tail -n 2000 > "$OUT/logs/app_errors.log"
-          cat "$LOG"
-          ls -la "$OUT"
+          {
+            echo "### Съёмка экрана блокировки"
+            echo
+            echo '```'
+            grep -E "LOCK_STOP|LOCK_MISSING|Test Case .*(passed|failed)" "$OUT/logs/test.log" || echo "остановок и пропусков нет"
+            echo '```'
+            echo "Снимки и деревья элементов: артефакт **lock-video-raw** (shots, dumps)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$OUT" "$OUT/shots"
           exit "$STATUS"
 
-      - name: Montage (ffmpeg)
-        run: |
-          set +e -uo pipefail
-          # shellcheck disable=SC2086
-          python3 promo/montage.py \
-            --raw "$OUT/raw.mp4" --marks "$OUT/marks.json" --xcodebuild-log "$OUT/logs/test.log" \
-            --record-log "$OUT/logs/record.log" --widget "$OUT/widget.png" $WIDGET_ARGS \
-            --captions "$OUT/captions" --work "$OUT/work" --out "$OUT/luys-promo-hy.mp4" \
-            > "$OUT/logs/montage.log" 2>&1
-          STATUS=$?
-          tr '\r' '\n' < "$OUT/logs/montage.log" | grep -vE "^frame=|^[[:space:]]*$" || true
-          [ "$STATUS" -eq 0 ] || exit "$STATUS"
-          set -e
-          {
-            echo "### Ролик Luys"
-            echo
-            echo "Артефакт **luys-promo-hy**: 15 с, 1080×1920. Кадры для проверки: артефакт luys-promo-raw → work/frames."
-            echo
-            echo '```'
-            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [print(k, ":", json.dumps(d[k], ensure_ascii=False)) for k in ("touch","scroll","windows","tap","stillness","frames")]' "$OUT/work/montage.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload video
-        uses: actions/upload-artifact@v4
-        with:
-          name: luys-promo-hy
-          path: ${{ env.OUT }}/luys-promo-hy.mp4
-          retention-days: 30
-          compression-level: 0
-          if-no-files-found: error
-
-      - name: Upload raw recording, frames and logs
+      - name: Upload recording, screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: luys-promo-raw
+          name: lock-video-raw
           path: |
             ${{ env.OUT }}/raw.mp4
-            ${{ env.OUT }}/marks.json
-            ${{ env.OUT }}/widget.png
-            ${{ env.OUT }}/warmup_home.png
+            ${{ env.OUT }}/marks_app.json
+            ${{ env.OUT }}/marks_lock.json
+            ${{ env.OUT }}/shots/
+            ${{ env.OUT }}/dumps/
             ${{ env.OUT }}/captions/
-            ${{ env.OUT }}/work/frames/
-            ${{ env.OUT }}/work/montage.json
-            ${{ env.OUT }}/work/filtergraph.txt
+            ${{ env.OUT }}/warmup_home.png
+            ${{ env.OUT }}/app_lock_mock.png
             ${{ env.OUT }}/logs/
           retention-days: 7
           compression-level: 0
           if-no-files-found: warn
-
-      - name: Upload test result (on failure)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: luys-promo-xcresult
-          path: ${{ env.OUT }}/PromoTests.xcresult
-          retention-days: 7
-          if-no-files-found: ignore
