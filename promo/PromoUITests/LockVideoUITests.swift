@@ -203,17 +203,28 @@ final class LockVideoUITests: XCTestCase {
         print("LOCK_WIDGET добавлен: \(added)")
         snap("picked"); dump("picked")
 
-        // Закрыть список виджетов (крестик)
-        if let close = element(["Close"], timeout: 3) {
-            mark("close_gallery", point: close)
-            tap(close)
-            pause(1.5)
+        var done = identified("editing-done", timeout: 1)
+        if done == nil, let grabber = element(["Sheet Grabber"], timeout: 3) {
+            mark("close_gallery", point: grabber)
+            let from = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+            from.press(forDuration: 0.1, thenDragTo: bottom)
+            pause(2.0)
+            done = identified("editing-done", timeout: 3)
+        }
+        if done == nil {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            pause(2.0)
+            done = identified("editing-done", timeout: 3)
         }
         snap("closed"); dump("closed")
-        if let done = identified("editing-done", timeout: 5) ?? element(["Done"], timeout: 2) {
+        if let done {
+            pause(1.5)
             mark("done", point: done)
             tap(done)
             pause(3.0)
+        } else {
+            stop("нет кнопки Done")
         }
         snap("after_done"); dump("after_done")
         // После настройки iOS может показать выбор обоев: касание по центру возвращает на экран блокировки
@@ -242,20 +253,19 @@ final class LockVideoUITests: XCTestCase {
         pause(1.5)
         mark("settings_row", point: row); snap("settings_row")
         pause(2.5)
-        // Переход проверяем по кнопке, которой нет в списке настроек, и повторяем тап, если не открылось
-        let option = app.buttons["Ամեն ժամ"].firstMatch
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Օրվա տողը"))
         for _ in 1...3 {
             mark("verse_tap", point: row)
             row.tap()
-            if option.waitForExistence(timeout: 4) { break }
-            pause(1.0)
+            pause(2.5)
+            if !rows.firstMatch.exists || !rows.firstMatch.isHittable { break }
         }
         pause(1.5)
         mark("verse_page"); snap("verse_page"); dump("verse_page")
         pause(2.0)
-        if option.exists && !option.isHittable {
-            mark("interval_scroll")
-            drag(in: app, from: 0.70, to: 0.45, speed: 200)
+        mark("interval_scroll")
+        if find(button: "Ամեն ժամ", in: app) != nil {
+            drag(in: app, from: 0.70, to: 0.52, speed: 200)
             pause(1.0)
         }
         mark("interval"); snap("interval")
@@ -287,8 +297,7 @@ final class LockVideoUITests: XCTestCase {
     }
 
     private func removeButtons() -> Int {
-        let predicate = NSPredicate(format: "label BEGINSWITH 'Remove' AND NOT label CONTAINS 'Flashlight' AND NOT label CONTAINS 'Camera'")
-        return hosts.map { $0.buttons.matching(predicate).count }.max() ?? 0
+        hosts.map { $0.buttons.matching(identifier: "DeleteButton").count }.max() ?? 0
     }
 
     /// Куда тапать за прямоугольным виджетом: карточки с названием, затем самые широкие кнопки листа, затем наугад

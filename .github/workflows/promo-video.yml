@@ -207,6 +207,7 @@ jobs:
             ${{ env.OUT }}/raw.mp4
             ${{ env.OUT }}/marks_app.json
             ${{ env.OUT }}/marks_lock.json
+            ${{ env.OUT }}/marks_interval.json
             ${{ env.OUT }}/shots/
             ${{ env.OUT }}/dumps/
             ${{ env.OUT }}/captions/
