@@ -141,31 +141,34 @@ final class LockVideoUITests: XCTestCase {
         clearNotifications()
         mark("locked"); snap("locked"); dump("locked")
 
-        var customize: XCUIElement?
-        for attempt in 1...3 {
+        // Долгое нажатие → «Customize» → редактор с областью виджетов. Кнопку берём по identifier:
+        // во время анимации мелькает другой элемент с той же подписью. Редактор не открылся — заново
+        var area: XCUIElement?
+        for attempt in 1...3 where area == nil {
             let spot = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
             spot.press(forDuration: attempt == 1 ? 1.2 : 2.5)
-            customize = element(["Customize"], timeout: 6)
+            var customize = identified("posterboard-customize-button", timeout: 6)
+            if customize == nil { customize = element(["Customize"], timeout: 2) }
             snap("longpress\(attempt)")
-            if customize != nil { break }
-            dump("longpress\(attempt)")
-            lockAndWake()
-        }
-        guard let customizeButton = customize else { stop("нет кнопки Customize"); return }
-        pause(1.0)
-        mark("customize", point: customizeButton)
-        tap(customizeButton)
-        pause(2.5)
-        snap("after_customize"); dump("after_customize")
-
-        // Кнопка на экране подписана «ADD WIDGETS», а метка у неё «Add Widget»: ищем по идентификатору
-        var area = widgetArea(timeout: 6)
-        if area == nil, let choice = element(["Lock Screen"], timeout: 3) {
-            mark("choose_lock", point: choice)
-            tap(choice)
-            pause(2.5)
-            snap("editor"); dump("editor")
-            area = widgetArea(timeout: 6)
+            if let customize {
+                pause(1.5)
+                mark("customize", point: customize)
+                tap(customize)
+                pause(2.5)
+                snap("after_customize"); dump("after_customize")
+                // Кнопка на экране подписана «ADD WIDGETS», а метка у неё «Add Widget»: ищем по идентификатору
+                area = widgetArea(timeout: 10)
+                if area == nil, let choice = element(["Lock Screen"], timeout: 3) {
+                    mark("choose_lock", point: choice)
+                    tap(choice)
+                    pause(2.5)
+                    snap("editor"); dump("editor")
+                    area = widgetArea(timeout: 6)
+                }
+            } else {
+                dump("longpress\(attempt)")
+            }
+            if area == nil { lockAndWake() }
         }
         guard let addArea = area else { stop("нет области виджетов"); return }
         pause(1.5)
@@ -206,25 +209,25 @@ final class LockVideoUITests: XCTestCase {
         print("LOCK_WIDGET добавлен: \(added)")
         snap("picked"); dump("picked")
 
-        // Пока открыт лист виджетов, кнопки Done нет. Касание мимо листа у правого края закрывает его
-        // целиком (так вышло в прогоне 53026999228); запасные пути: крестик листа Luys, ручка списка
+        // Пока открыт лист виджетов, кнопки Done нет. Сначала крестик листа Luys (назад к списку),
+        // потом ручка списка тянется вниз; касание мимо листа у правого края остаётся запасным
         var done = identified("editing-done", timeout: 1)
-        if done == nil {
-            mark("close_gallery")
-            springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 598, dy: 694)).tap()
-            pause(2.0)
-            done = identified("editing-done", timeout: 3)
-        }
         if done == nil, let cross = element(["close"], timeout: 3) {
             mark("close_luys", point: cross)
             tap(cross)
             pause(2.0)
             done = identified("editing-done", timeout: 2)
         }
-        if done == nil, let grabber = element(["Sheet Grabber"], timeout: 3) {
-            let from = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        if done == nil, let grabber = element(["Sheet Grabber"], timeout: 3), let grip = try? grabber.snapshot().frame {
+            mark("close_gallery")
+            let from = springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: grip.midX, dy: grip.midY))
             let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
             from.press(forDuration: 0.1, thenDragTo: bottom)
+            pause(2.0)
+            done = identified("editing-done", timeout: 3)
+        }
+        if done == nil {
+            springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 598, dy: 694)).tap()
             pause(2.0)
             done = identified("editing-done", timeout: 3)
         }
@@ -302,7 +305,7 @@ final class LockVideoUITests: XCTestCase {
         repeat {
             for app in hosts {
                 let found = app.buttons.matching(identifier: identifier).firstMatch
-                if found.exists && !found.frame.isEmpty { return found }
+                if found.exists, let shape = try? found.snapshot().frame, !shape.isEmpty { return found }
             }
             pause(0.4)
         } while Date() < deadline
@@ -345,7 +348,7 @@ final class LockVideoUITests: XCTestCase {
         let news = NSPredicate(format: "label CONTAINS[c] %@", "Apple Intelligence")
         let banner = springboard.buttons.matching(news).firstMatch
         guard banner.waitForExistence(timeout: 2) else { return }
-        let frame = banner.frame
+        guard let frame = try? banner.snapshot().frame else { return }
         let origin = springboard.coordinate(withNormalizedOffset: .zero)
         let start = origin.withOffset(CGVector(dx: min(frame.maxX - 20, 400), dy: frame.midY))
         start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 2, dy: frame.midY)))
@@ -380,7 +383,7 @@ final class LockVideoUITests: XCTestCase {
                     let queries = [app.buttons, app.staticTexts, app.cells, app.otherElements]
                     for query in queries {
                         let found = query.matching(predicate).firstMatch
-                        if found.exists && !found.frame.isEmpty { return found }
+                        if found.exists, let shape = try? found.snapshot().frame, !shape.isEmpty { return found }
                     }
                 }
             }
@@ -390,8 +393,11 @@ final class LockVideoUITests: XCTestCase {
     }
 
     /// Касание по центру элемента: на экране блокировки isHittable часто врёт
+    /// Координата берётся из снимка: элемент, исчезнувший во время анимации, просто не нажимается,
+    /// а не роняет тест («No matches found»)
     private func tap(_ element: XCUIElement) {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard let shape = try? element.snapshot().frame, !shape.isEmpty else { return }
+        springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: shape.midX, dy: shape.midY)).tap()
     }
 
     private func firstHittable(_ query: XCUIElementQuery) -> XCUIElement? {
@@ -433,8 +439,7 @@ final class LockVideoUITests: XCTestCase {
     /// Время шага по часам Mac (запись экрана на тех же часах) и точка касания в точках экрана
     private func mark(_ name: String, point element: XCUIElement? = nil, at place: CGPoint? = nil) {
         var item: [String: Any] = ["name": name, "t": Date().timeIntervalSince1970]
-        if let element {
-            let frame = element.frame
+        if let element, let frame = try? element.snapshot().frame {
             item["x"] = frame.midX
             item["y"] = frame.midY
         }
